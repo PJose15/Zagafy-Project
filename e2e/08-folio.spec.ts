@@ -39,3 +39,40 @@ test('a draft, its note and bookmark survive Library, reload and explicit Desk n
   await page.locator('.wordmark').click();
   await expect(page.locator('.folio-hero h2')).toHaveText('Chapter 1');
 });
+
+test('a lighting change and a book switch preserve rich text in the correct book', async ({ page }) => {
+  await gotoApp(page, '/');
+  await page.clock.setFixedTime(new Date(2026, 11, 17, 18, 59));
+  // Returning from a background tab is one of the clock refresh triggers.
+  const refresh = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await page.getByLabel('Book title').fill('Letters to June');
+  await page.getByRole('button', { name: 'Blank page' }).click();
+  const draft = page.locator('#draft-text');
+  await draft.pressSequentially('June found the key.');
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.locator('.folio-editor button').first().click();
+  const bold = draft.locator('strong');
+  await expect(bold).toHaveText('June found the key.');
+  await refresh();
+  await expect(page.locator('body')).toHaveAttribute('data-folio', 'day');
+  await page.clock.setFixedTime(new Date(2026, 11, 17, 19, 0));
+  await refresh();
+  await expect(page.locator('body')).toHaveAttribute('data-folio', 'night');
+  await expect(bold).toHaveText('June found the key.');
+
+  const library = page.locator('.workspace-header a[href="/projects"]');
+  await library.click();
+  await page.getByRole('button', { name: 'New book', exact: true }).click();
+  await page.getByLabel('Book title').fill('The Salt Archive');
+  await page.getByRole('button', { name: 'Blank page' }).click();
+  await draft.pressSequentially('Low tide.');
+  await library.click();
+
+  const openBook = (title: string) => page.locator('.library-card').filter({ hasText: title })
+    .getByRole('button', { name: /Continue/ }).click();
+  await openBook('Letters to June');
+  await expect(bold).toHaveText('June found the key.');
+  await library.click();
+  await openBook('The Salt Archive');
+  await expect(draft).toHaveText('Low tide.');
+});
