@@ -200,6 +200,14 @@ describe('dexie-db', () => {
       expect(sessions[0].id).toBe('s1');
     });
 
+    it('keeps the active book separate and includes other books only on request', async () => {
+      await putSession({ id: 'local', wordsAdded: 1 });
+      await putSession({ id: 'second', projectId: 'other-book', wordsAdded: 9 });
+      expect((await getSessions()).map(s => s.id)).toEqual(['local']);
+      expect((await getSessions('other-book')).map(s => s.id)).toEqual(['second']);
+      expect(await getSessions(null)).toHaveLength(2);
+    });
+
     it('putSession overwrites existing session with same id', async () => {
       await putSession({ id: 's1', wordsAdded: 100 });
       await putSession({ id: 's1', wordsAdded: 200 });

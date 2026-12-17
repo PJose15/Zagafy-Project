@@ -1,3 +1,4 @@
+import { practiceKey } from './practice';
 import { getActiveProjectId } from '@/lib/projects/active-project';
 
 export interface Bookmark {
@@ -31,7 +32,7 @@ export function remember(id: string, project = getActiveProjectId(), position?: 
 }
 
 export function forgetBook(project: string) {
-  try { localStorage.removeItem(key(project)); } catch { /* optional */ }
+  try { localStorage.removeItem(key(project)); localStorage.removeItem(practiceKey(project)); } catch { /* optional */ }
 }
 
 export function recentChapters<T extends { id: string }>(chapters: T[], marks = bookmarks()) {

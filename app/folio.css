@@ -493,7 +493,7 @@ body:has(.writing[data-focus=true]) :is(.folio-side,.folio-bottom,.workspace-hea
   background:var(--dust),var(--page);background-blend-mode:soft-light;
 }
 .writing[data-focus=true] :is(.draft-heading,.format-strip,.chapter-step),
-.writing[data-focus=true] .draft-bar>:not(.focus-title,.focus-trigger,.type-button,dialog){display:none}
+.writing[data-focus=true] .draft-bar>:not(.focus-title,.focus-trigger,.type-button,.session-trigger,dialog){display:none}
 .writing[data-focus=true] .draft-bar{
   position:sticky;top:0;z-index:4;max-width:952px;margin:0 auto 7dvh;min-height:60px;
   background:var(--page);flex-wrap:nowrap;

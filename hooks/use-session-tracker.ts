@@ -15,6 +15,8 @@ import { getActiveHeteronymId, readHeteronyms } from '@/lib/types/heteronym';
 import type { MetricsCollector } from '@/lib/flow-metrics';
 import { readGamification, writeGamification, GAMIFICATION_UPDATED_EVENT } from '@/lib/types/gamification';
 import { awardXP, XP_RATES } from '@/lib/gamification/xp';
+import { EDIT, FINISH, RECORDED, setLive } from '@/lib/folio/practice';
+import { formatDateKey } from '@/lib/gamification/date-utils';
 import { wordCount } from '@/lib/editor/serialization';
 
 const MIN_WORDS_TO_START = 10;
@@ -34,7 +36,7 @@ interface SessionTrackerState {
 
 export function useSessionTracker(options?: SessionTrackerOptions): SessionTrackerState {
   const metricsRef = options?.metricsCollectorRef;
-  const { state } = useStory();
+  const { state, projectId = getProjectId() } = useStory();
   const pathname = usePathname();
 
   const [pendingFlowScore, setPendingFlowScore] = useState<{ sessionId: string } | null>(null);
@@ -58,17 +60,22 @@ export function useSessionTracker(options?: SessionTrackerOptions): SessionTrack
   const heartbeatTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const lastWordCountRef = useRef(totalWordCount);
   const pathnameRef = useRef(pathname);
+  const owner = useRef(projectId);
+  const editedAt = useRef<number | null>(null);
 
   // endSession reads stable refs and module-level helpers, so manual memoization
   // is intentional — it must keep a stable identity to feed useEffect deps below
   // without re-firing them on every render. The React Compiler heuristic can't
   // infer that, so we suppress its hint for this one callback.
   // eslint-disable-next-line react-hooks/preserve-manual-memoization
-  const endSession = useCallback(() => {
+  const endSession = useCallback((idle = false) => {
     if (!isActiveRef.current || !sessionIdRef.current || !sessionStartRef.current) return;
 
     const wordsEnd = lastWordCountRef.current;
-    const wordsAdded = wordsEnd - wordsAtStartRef.current;
+    const wordsAdded = Math.max(0, wordsEnd - wordsAtStartRef.current);
+    const edited = editedAt.current;
+    editedAt.current = null;
+    if (edited !== null) setLive(null);
 
     isActiveRef.current = false;
 
@@ -82,16 +89,17 @@ export function useSessionTracker(options?: SessionTrackerOptions): SessionTrack
       heartbeatTimerRef.current = null;
     }
 
-    clearWipSession();
+    clearWipSession(edited !== null);
 
-    // Only save if meaningful writing occurred
-    if (wordsAdded < MIN_SESSION_WORDS) {
+    // In the manuscript and Flow we know an edit happened, even if it
+    // shortened a sentence. Legacy bulk chapter updates keep their threshold.
+    if (edited === null && wordsAdded < MIN_SESSION_WORDS) {
       sessionIdRef.current = null;
       sessionStartRef.current = null;
       return;
     }
 
-    const endedAt = new Date().toISOString();
+    const endedAt = new Date(idle && edited !== null ? edited : Date.now()).toISOString();
     const durationMs = new Date(endedAt).getTime() - new Date(sessionStartRef.current).getTime();
     const durationMinutes = durationMs / 60_000;
 
@@ -103,7 +111,7 @@ export function useSessionTracker(options?: SessionTrackerOptions): SessionTrack
 
     const session: WritingSession = {
       id: sessionIdRef.current,
-      projectId: getProjectId(),
+      projectId: owner.current,
       projectName: projectNameRef.current,
       startedAt: sessionStartRef.current,
       endedAt,
@@ -126,10 +134,14 @@ export function useSessionTracker(options?: SessionTrackerOptions): SessionTrack
       // `wordsAdded` let a writer farm XP by deleting then re-typing the same
       // words (the baseline resets on navigation); gating on a persistent
       // per-project high-water blocks that while still rewarding real new words.
-      const projectId = getProjectId();
+      const projectId = owner.current;
       const awards = gam.awards ?? { streakMilestoneAwarded: 0, chapterHighWater: 0, wordHighWaterByProject: {} };
       const hwByProject = awards.wordHighWaterByProject ?? {};
-      const highWater = hwByProject[projectId] ?? 0;
+      // An existing draft should not grant XP on its first tiny revision.
+      const highWater = hwByProject[projectId] ?? (edited === null ? 0 : wordsAtStartRef.current);
+      if (edited !== null && hwByProject[projectId] === undefined) {
+        gam = { ...gam, awards: { ...awards, wordHighWaterByProject: { ...hwByProject, [projectId]: highWater } } };
+      }
       const newWords = Math.max(0, wordsEnd - highWater);
       const awardedWords = Math.floor(newWords / 100) * 100;
       if (awardedWords > 0) {
@@ -156,6 +168,7 @@ export function useSessionTracker(options?: SessionTrackerOptions): SessionTrack
     // only). Dispatched after the session commit settles so the provider's
     // re-evaluation sees both the new session and the XP written above.
     addSession(session)
+      .then(() => window.dispatchEvent(new Event(RECORDED)))
       .catch(() => { /* best effort */ })
       .finally(() => {
         window.dispatchEvent(new Event(GAMIFICATION_UPDATED_EVENT));
@@ -174,6 +187,7 @@ export function useSessionTracker(options?: SessionTrackerOptions): SessionTrack
     if (isActiveRef.current) return;
 
     isActiveRef.current = true;
+    owner.current = projectId;
     sessionIdRef.current = crypto.randomUUID();
     sessionStartRef.current = new Date().toISOString();
     wordsAtStartRef.current = wordsAtStart;
@@ -191,7 +205,8 @@ export function useSessionTracker(options?: SessionTrackerOptions): SessionTrack
       if (sessionIdRef.current && sessionStartRef.current) {
         saveWipSession({
           id: sessionIdRef.current,
-          projectId: getProjectId(),
+          projectId: owner.current,
+          ...(editedAt.current !== null ? { lastEdit: new Date(editedAt.current).toISOString() } : {}),
           projectName: projectNameRef.current,
           startedAt: sessionStartRef.current,
           wordsStart: wordsAtStartRef.current,
@@ -201,21 +216,63 @@ export function useSessionTracker(options?: SessionTrackerOptions): SessionTrack
         });
       }
     }, HEARTBEAT_INTERVAL_MS);
-  }, [state.title]);
+  }, [state.title, projectId]);
 
   const resetIdleTimer = useCallback(() => {
     if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
     idleTimerRef.current = setTimeout(() => {
-      endSession();
+      endSession(true);
     }, IDLE_TIMEOUT_MS);
   }, [endSession]);
 
-  // Watch totalWordCount changes — auto-start and idle detection
+  // Changes from real editors arrive before a render or the Flow save
+  // debounce. Imports and changes to project metadata never fire this event.
   useEffect(() => {
+    function onEdit(event: Event) {
+      const detail = (event as CustomEvent<{ projectId: string; delta: number }>).detail;
+      if (detail.projectId !== projectId || !Number.isSafeInteger(detail.delta)) return;
+      const now = Date.now();
+      if (editedAt.current !== null && (now - editedAt.current >= IDLE_TIMEOUT_MS ||
+          formatDateKey(new Date(editedAt.current)) !== formatDateKey(new Date(now)))) endSession(true);
+      if (!isActiveRef.current) startSession(lastWordCountRef.current);
+      editedAt.current = now;
+      lastWordCountRef.current = Math.max(0, lastWordCountRef.current + detail.delta);
+      setLive({ id: sessionIdRef.current!, project: projectId, start: Date.parse(sessionStartRef.current!),
+        words: Math.max(0, lastWordCountRef.current - wordsAtStartRef.current) });
+      resetIdleTimer();
+    }
+    const finish = () => endSession();
+    function visibility() {
+      if (document.hidden && editedAt.current !== null) endSession(true);
+    }
+    window.addEventListener(EDIT, onEdit);
+    window.addEventListener(FINISH, finish);
+    document.addEventListener('visibilitychange', visibility);
+    return () => {
+      window.removeEventListener(EDIT, onEdit);
+      window.removeEventListener(FINISH, finish);
+      document.removeEventListener('visibilitychange', visibility);
+    };
+  }, [projectId, startSession, resetIdleTimer, endSession]);
+
+  // Close the original book before a new project's total can replace its count.
+  useEffect(() => {
+    if (pathname !== pathnameRef.current || owner.current !== projectId) {
+      endSession();
+      pathnameRef.current = pathname;
+      owner.current = projectId;
+      lastWordCountRef.current = totalWordCount;
+      baselineWordCountRef.current = null;
+    }
+  }, [pathname, projectId, totalWordCount, endSession]);
+
+  // Only the older chapter manager commits a batch without an edit signal.
+  useEffect(() => {
+    if (editedAt.current !== null) return;
     const delta = totalWordCount - lastWordCountRef.current;
     lastWordCountRef.current = totalWordCount;
 
-    if (delta > 0) {
+    if (pathname === '/manuscript' && delta > 0) {
       if (!isActiveRef.current) {
         // Initialize baseline on first observation
         if (baselineWordCountRef.current === null) {
@@ -233,32 +290,21 @@ export function useSessionTracker(options?: SessionTrackerOptions): SessionTrack
         resetIdleTimer();
       }
     }
-  }, [totalWordCount, startSession, resetIdleTimer]);
-
-  // End session on pathname change (navigation)
-  useEffect(() => {
-    if (pathname !== pathnameRef.current) {
-      pathnameRef.current = pathname;
-      if (isActiveRef.current) {
-        endSession();
-      }
-      // Reset baseline for new page context
-      baselineWordCountRef.current = null;
-    }
-  }, [pathname, endSession]);
+  }, [totalWordCount, pathname, startSession, resetIdleTimer]);
 
   // WIP recovery on mount
   useEffect(() => {
     const wip = readWipSession();
     if (wip) {
-      const wordsAdded = wip.currentWords - wip.wordsStart;
-      if (wordsAdded >= MIN_SESSION_WORDS) {
+      const wordsAdded = Math.max(0, wip.currentWords - wip.wordsStart);
+      const lastEdit = wip.lastEdit && Number.isFinite(Date.parse(wip.lastEdit)) ? wip.lastEdit : null;
+      if (lastEdit || wordsAdded >= MIN_SESSION_WORDS) {
         const recovered: WritingSession = {
           id: wip.id,
           projectId: wip.projectId,
           projectName: wip.projectName,
           startedAt: wip.startedAt,
-          endedAt: new Date().toISOString(),
+          endedAt: lastEdit ?? wip.startedAt,
           wordsStart: wip.wordsStart,
           wordsEnd: wip.currentWords,
           wordsAdded,
@@ -269,11 +315,10 @@ export function useSessionTracker(options?: SessionTrackerOptions): SessionTrack
           autoFlowScore: null,
           flowMoments: null,
         };
-        addSession(recovered).catch(() => { /* best effort */ });
+        addSession(recovered).then(() => window.dispatchEvent(new Event(RECORDED))).catch(() => { /* best effort */ });
       }
-      clearWipSession();
+      clearWipSession(!!lastEdit);
     }
-     
   }, []);
 
   // beforeunload — save WIP
@@ -282,7 +327,8 @@ export function useSessionTracker(options?: SessionTrackerOptions): SessionTrack
       if (isActiveRef.current && sessionIdRef.current && sessionStartRef.current) {
         saveWipSession({
           id: sessionIdRef.current,
-          projectId: getProjectId(),
+          projectId: owner.current,
+          ...(editedAt.current !== null ? { lastEdit: new Date(editedAt.current).toISOString() } : {}),
           projectName: projectNameRef.current,
           startedAt: sessionStartRef.current,
           wordsStart: wordsAtStartRef.current,

@@ -519,10 +519,12 @@ export async function deleteVersionById(id: string): Promise<void> {
 
 // ─── Sessions CRUD ───
 
+// An explicit null is reserved for the author's all-books history.
 export async function getSessions(
-  projectId: string = getActiveProjectId(),
+  projectId: string | null = getActiveProjectId(),
 ): Promise<Record<string, unknown>[]> {
-  const rows = await db.sessions.where('projectId').equals(projectId).toArray();
+  const rows = projectId === null ? await db.sessions.toArray()
+    : await db.sessions.where('projectId').equals(projectId).toArray();
   return rows.map(r => {
     try { return JSON.parse(r.data); }
     catch { return null; }

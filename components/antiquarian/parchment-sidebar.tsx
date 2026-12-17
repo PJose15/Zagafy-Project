@@ -28,6 +28,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useStory } from '@/lib/store';
 import { useGamification } from '@/hooks/use-gamification';
+import { useWorkspace } from '@/components/folio/preferences';
 import { StreakBadge } from '@/components/gamification/streak-badge';
 import { XPBar } from '@/components/gamification/xp-bar';
 import { ProjectSwitcher } from '@/components/projects/project-switcher';
@@ -83,6 +84,7 @@ export function ParchmentSidebar() {
   const writing = pathname === '/write' && state.chapters.length > 0;
   const requested = search.get('chapter');
   const chapter = writing ? (state.chapters.find(ch => ch.id === requested) ?? recentChapters(state.chapters)[0]).id : null;
+  const { achievements } = useWorkspace();
   const { gamification, xpProgress, streak } = useGamification();
 
   // M19: catch the level crossing without an effect (adjust-state-during-
@@ -156,10 +158,10 @@ export function ParchmentSidebar() {
           {links(['tools'])}
         </nav>
         <div className="side-foot">
-          <div className="side-progress">
+          {achievements && <div className="side-progress">
             <StreakBadge compact streak={streak.currentStreak} />
             <XPBar compact level={level} {...xpProgress} />
-          </div>
+          </div>}
           <ProfileBadge />
           <Link href="/settings" aria-label={t('settings')}><Settings size={17} /></Link>
         </div>

@@ -14,7 +14,10 @@ import { BeginBook, NewChapter } from '@/components/folio/start';
 import { useStory, type Chapter } from '@/lib/store';
 import { addVersion } from '@/lib/types/chapter-version';
 import { recentChapters, writeUrl } from '@/lib/folio/bookmark';
-import { isLexicalJson, wordCount } from '@/lib/editor/serialization';
+import { recordEdit } from '@/lib/folio/practice';
+import { usePractice } from '@/hooks/use-practice';
+import { SessionMenu } from '@/components/folio/session-menu';
+import { getPlainText, isLexicalJson, wordCount } from '@/lib/editor/serialization';
 
 const ReadingRoom = dynamic(() => import('@/components/assistant/reading-room').then(mod => mod.ReadingRoom), { ssr: false });
 
@@ -30,6 +33,8 @@ function Draft({ chapter }: { chapter: Chapter }) {
   const router = useRouter();
   const { state, setState, saveNow, saveStatus, projectId } = useStory();
   const snapshot = useRef(false);
+  const lastProse = useRef<string | null>(null);
+  const { prefs } = usePractice(projectId);
   const unsaved = useTranslations('unsavedChanges');
   const [editingEntry, setEditingEntry] = useState(false);
   const [unsent, setUnsent] = useState(false);
@@ -108,6 +113,9 @@ function Draft({ chapter }: { chapter: Chapter }) {
 
   function onChange(content: string) {
     if (content === chapter.content) return;
+    const prose = getPlainText(content);
+    recordEdit(projectId, lastProse.current ?? getPlainText(chapter.content), prose);
+    lastProse.current = prose;
     if (!snapshot.current && chapter.content.trim() && !isLexicalJson(chapter.content)) {
       snapshot.current = true;
       void addVersion(chapter.id, chapter.content, versions('beforeRichText'), 'auto-snapshot').catch(() => {});
@@ -186,6 +194,8 @@ function Draft({ chapter }: { chapter: Chapter }) {
             onClick={() => { if (!canLeave()) return; setFlowChapterId(chapter.id); router.push('/flow'); }}>
             <Zap size={17}/><span>{nav('flow')}</span>
           </button>
+          <SessionMenu project={projectId} chapter={chapter.id} focus={focus} changeFocus={changeFocus}
+            canLeave={canLeave} saveNow={saveNow} ritual={params.get('ritual') === '1'} />
           <TypeSettings settings={settings} />
           <button className="f-icon focus-trigger" aria-pressed={focus} aria-label={room(focus ? 'exit' : 'focus')}
             aria-keyshortcuts="Control+Shift+Enter Meta+Shift+Enter" title={room(focus ? 'exit' : 'focus') + ' (Ctrl / ⌘ ⇧ Enter)'}
@@ -204,7 +214,7 @@ function Draft({ chapter }: { chapter: Chapter }) {
         <ManuscriptEditor id="draft-text" initialContent={chapter.content} onChange={onChange}
           spellCheck={settings.prefs.check} centerLine={settings.prefs.caret}
           bookmark={{ project: projectId, chapter: chapter.id }} className="folio-editor" />
-        <footer className="desk-line"><span>{t('words', { count: wordCount(chapter.content) })}</span>
+        <footer className="desk-line"><span>{!prefs.hideCounts && t('words', { count: wordCount(chapter.content) })}</span>
           <nav className="chapter-step" aria-label={t('manage')}>
             {previous && <Link className="f-icon" aria-label={room('previous')} title={previous.title}
               href={writeUrl(previous.id)}><ChevronLeft size={17}/></Link>}

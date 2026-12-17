@@ -56,7 +56,7 @@ export function WorkspaceLighting() {
   return null;
 }
 
-function useWorkspaceSettings() {
+export function useWorkspaceSettings() {
   const t = useTranslations('folio');
   const prefs = useWorkspace();
   const [error, setError] = useState('');

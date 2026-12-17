@@ -14,6 +14,7 @@ interface ClosingRitualStats {
 
 interface ClosingRitualProps {
   useAI?: boolean;
+  hideCounts?: boolean;
   open: boolean;
   stats: ClosingRitualStats;
   onClose: () => void;
@@ -54,7 +55,7 @@ function formatDuration(ms: number, t: Translator): string {
   return t('durationMinutes', { count: minutes });
 }
 
-export function ClosingRitual({ open, stats, onClose, useAI = false }: ClosingRitualProps) {
+export function ClosingRitual({ open, stats, onClose, useAI = false, hideCounts = false }: ClosingRitualProps) {
   const t = useTranslations('flow.closingRitual');
   const locale = useLocale();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -174,14 +175,14 @@ export function ClosingRitual({ open, stats, onClose, useAI = false }: ClosingRi
                 <h2 className="text-2xl font-serif text-cream-100 tracking-tight">
                   {t('sessionComplete')}
                 </h2>
-                <div className="space-y-2">
+                {!hideCounts && <div className="space-y-2">
                   <p className="text-4xl font-bold text-brass-400">
                     {stats.wordsWritten} <span className="text-lg font-normal text-cream-300">{t('wordsLabel')}</span>
                   </p>
                   <p className="text-sm text-cream-300">
                     {formatDuration(stats.sessionDurationMs, t)}
                   </p>
-                </div>
+                </div>}
               </motion.div>
             )}
 

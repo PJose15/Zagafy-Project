@@ -1,6 +1,6 @@
 # Zagafy improvement roadmap
 
-The sequence below follows an author from opening a book to preparing it for publication. The first six phases are on the Folio review branch. They have not been released to production.
+The sequence below follows an author from opening a book to preparing it for publication. The first seven phases are on the Folio review branch. They have not been released to production.
 
 | Phase | Area | Scope |
 | --- | --- | --- |
@@ -10,7 +10,7 @@ The sequence below follows an author from opening a book to preparing it for pub
 | 4 | Manuscript editor | Typography, formatting, Focus, Flow Mode and chapter order. |
 | 5 | Story management | A searchable Story Index for characters, relationships, timeline events, places, world rules and the Story Bible. |
 | 6 | Artificial intelligence | Literary assistant, selected sources, book memory, continuity checks and on-device reading. |
-| 7 | Writing experience | Rituals, motivation, goals, statistics and immersion. |
+| 7 | Writing experience | Optional opening and closing rituals, sound, per-book goals, rest days and a weekly Writing Map. |
 | 8 | Manuscript protection | Autosave, backups, history and recovery. |
 | 9 | Publishing | Formatting, export and preparation for publication. |
 | 10 | Mobile experience | Adaptation to phone, tablet and desktop. |
@@ -43,6 +43,14 @@ The sequence below follows an author from opening a book to preparing it for pub
 - Open the full assistant at `/assistant`. **Review on this device** estimates sentence lengths and repeated openings and pairs nearby details with continuity questions. It works without Gemini. It cannot determine whether a plot point is a contradiction.
 - Flow’s automatic pause prompts, personalized closing question and use of shared coaching memory are opt-in per browser. The controls are at the bottom of the assistant. Manual Flow coaching remains available on request and uses its own chapter context.
 
+## Reviewing Phase 7
+
+- Choose **Continue writing** for the usual bookmark, or **Begin a ritual** for a short invitation. Try Focus with silence, soft rain or distant waves. Sound is generated locally, starts only after a click and stops when the editor closes. Use **Session** to silence it without leaving Focus.
+- Write a line, choose **Session** and **Finish for now**, and leave an optional note. Saving returns to the Desk. The note links to the chapter and can be cleared. Notes and practice preferences stay in this browser, outside the manuscript and assistant memory.
+- Open **Writing Map** from the Desk or All tools. Choose no target, daily words, daily minutes or days per week. Rest pauses the goal display through the local day. The following day starts fresh. The separate manuscript length goal is unchanged.
+- Edit in Manuscript or Flow. The first text change starts a session. Word growth is the positive net change within each session. A shorter or equal-length revision counts toward time and writing days. The clock ends at the last edit after five idle minutes or on hiding the tab. A finished session belongs to its local start date. The week runs Monday through Sunday.
+- Select a day or go back a week. **All books** expands the history below the weekly page. The current book keeps its own goal and week. Quiet mode hides counts on the Desk and in the editor. Streaks, scores, milestone alerts and rating prompts are off by default. The existing achievement history is preserved.
+
 ## Next review
 
-Phase 7 covers writing rituals, session goals, motivation, statistics and immersion. Start with a session that can be opened and closed without a mandatory interruption.
+Phase 8 covers manuscript protection. Verify autosave, backups, version history and recovery with interrupted writes, offline edits and book switches.

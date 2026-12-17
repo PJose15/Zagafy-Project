@@ -121,9 +121,9 @@ function writeSessionsSync(sessions: WritingSession[]): void {
 
 // ─── Async Dexie-backed public API ───
 
-export async function readSessions(): Promise<WritingSession[]> {
+export async function readSessions(project?: string | null): Promise<WritingSession[]> {
   try {
-    const rows = await dexieGetSessions();
+    const rows = await dexieGetSessions(project);
     const sessions = (rows as unknown[]).filter(isWritingSession);
     if (sessions.length > 0) return sessions;
     return readSessionsSync();
@@ -176,11 +176,13 @@ export function getProjectId(): string {
   return getActiveProjectId();
 }
 
-type WipSession = Omit<WritingSession, 'endedAt' | 'wordsEnd' | 'wordsAdded' | 'flowScore' | 'keystrokeMetrics' | 'autoFlowScore' | 'flowMoments'> & { currentWords: number };
+type WipSession = Omit<WritingSession, 'endedAt' | 'wordsEnd' | 'wordsAdded' | 'flowScore' | 'keystrokeMetrics' | 'autoFlowScore' | 'flowMoments'> & { currentWords: number; lastEdit?: string };
 
 export function saveWipSession(session: WipSession): void {
   try {
-    localStorage.setItem(WIP_KEY, JSON.stringify(session));
+    // Tab-local drafts cannot be mistaken for a crashed session by another tab.
+    const store = session.lastEdit ? sessionStorage : localStorage;
+    store.setItem(WIP_KEY, JSON.stringify(session));
   } catch {
     // Quota exceeded — best effort
   }
@@ -188,7 +190,7 @@ export function saveWipSession(session: WipSession): void {
 
 export function readWipSession(): WipSession | null {
   try {
-    const raw = localStorage.getItem(WIP_KEY);
+    const raw = (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(WIP_KEY)) || localStorage.getItem(WIP_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (
@@ -212,9 +214,10 @@ export function readWipSession(): WipSession | null {
   }
 }
 
-export function clearWipSession(): void {
+export function clearWipSession(tabOnly = false): void {
   try {
-    localStorage.removeItem(WIP_KEY);
+    if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(WIP_KEY);
+    if (!tabOnly) localStorage.removeItem(WIP_KEY);
   } catch {
     // best effort
   }

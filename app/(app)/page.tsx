@@ -18,6 +18,8 @@ import {
   Reveal,
 } from '@/components/antiquarian';
 import { WritingDesk } from '@/components/folio/desk';
+import { usePractice } from '@/hooks/use-practice';
+import { useWorkspace } from '@/components/folio/preferences';
 import { useGamification } from '@/hooks/use-gamification';
 import { useNovelCompletion } from '@/hooks/use-novel-completion';
 import NovelCompletionRitual from '@/components/completion/NovelCompletionRitual';
@@ -202,8 +204,10 @@ function GamificationSkeleton() {
 export default function Dashboard() {
   const folio = useTranslations('folio');
   const t = useTranslations('dashboard');
-  const { state } = useStory();
+  const { state, projectId } = useStory();
+  const { prefs } = usePractice(projectId);
   const { session } = useSession();
+  const { achievements } = useWorkspace();
   const { finishing, isLoaded } = useGamification();
   const { novelJustCompleted, completionStats, dismissCompletion } = useNovelCompletion(finishing, isLoaded);
 
@@ -252,7 +256,7 @@ export default function Dashboard() {
 
 
           {/* ── Ledger strip: stats demoted to a slim row ── */}
-          <motion.div {...fadeUp}>
+          {!prefs.hideCounts && <motion.div {...fadeUp}>
             <ParchmentCard padding="sm">
               <div className="grid grid-cols-2 md:grid-cols-4 md:divide-x divide-sepia-300/30">
                 {[
@@ -273,14 +277,14 @@ export default function Dashboard() {
                 ))}
               </div>
             </ParchmentCard>
-          </motion.div>
+          </motion.div>}
 
           {/* ── Gamification ── */}
-          <FeatureErrorBoundary title={t('gamificationTitle')}>
+          {achievements && <FeatureErrorBoundary title={t('gamificationTitle')}>
             <Suspense fallback={<GamificationSkeleton />}>
               <DashboardGamification />
             </Suspense>
-          </FeatureErrorBoundary>
+          </FeatureErrorBoundary>}
 
           {/* ── Story Health ── */}
           <FeatureErrorBoundary title={t('health.boundaryTitle')}>
@@ -322,7 +326,7 @@ export default function Dashboard() {
           </Reveal>
         </div>
       </details>
-      {novelJustCompleted && completionStats && (
+      {achievements && novelJustCompleted && completionStats && (
         <NovelCompletionRitual stats={completionStats} onDismiss={dismissCompletion} />
       )}
     </>

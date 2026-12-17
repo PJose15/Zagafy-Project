@@ -1,11 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import { MotionConfig } from 'motion/react';
 import { StoryProvider } from '@/lib/store';
 import { SessionProvider } from '@/lib/session';
-import { ToastProvider, useToast } from '@/components/antiquarian/antiquarian-toast';
+import { ToastProvider } from '@/components/antiquarian/antiquarian-toast';
 import { ConfirmProvider } from '@/components/antiquarian/parchment-modal';
 import { ParchmentSidebar } from '@/components/antiquarian/parchment-sidebar';
 import { BackToTop } from '@/components/antiquarian/back-to-top';
@@ -21,36 +21,22 @@ import { useWordMilestones } from '@/hooks/use-word-milestones';
 import { FlowScoreModal } from '@/components/writing-map/flow-score-modal';
 import { updateSessionFlowScore } from '@/lib/types/writing-session';
 import type { FlowScore } from '@/lib/types/writing-session';
-import { readGamification } from '@/lib/types/gamification';
-import { getStreakWarning } from '@/lib/gamification/writing-streak';
 import { GamificationProvider } from '@/hooks/use-gamification';
 import { SyncProvider } from '@/lib/sync/sync-context';
 import { OnboardingTour } from '@/components/onboarding/onboarding-tour';
 import { AiStatusBanner } from '@/components/ai/ai-status-banner';
 import { useProfile } from '@/hooks/use-profile';
 
-function StreakWarningToast() {
-  const { toast } = useToast();
-  const shownRef = useRef(false);
-  useEffect(() => {
-    if (shownRef.current) return;
-    shownRef.current = true;
-    try {
-      const gam = readGamification();
-      const warning = getStreakWarning(gam.streak, new Date().getHours());
-      if (warning) toast(warning, 'warning');
-    } catch { /* ignore */ }
-  }, [toast]);
-  return null;
-}
-
 function LibraryShellInner({ children }: { children: React.ReactNode }) {
-  const { ritual } = useWorkspace();
+  const { ritual, achievements } = useWorkspace();
   const pathname = usePathname();
-  const writingOnly = ['/', '/write', '/projects', '/tools', '/story', '/assistant'].includes(pathname);
+  const writingOnly = ['/', '/write', '/projects', '/tools', '/story', '/assistant', '/writing-map'].includes(pathname);
   const { pendingFlowScore, dismissFlowScore } = useSessionTracker();
   // A4: gold moments when the manuscript crosses a round word count.
-  useWordMilestones();
+  useWordMilestones(achievements);
+  useEffect(() => {
+    if (!achievements && pendingFlowScore) dismissFlowScore();
+  }, [achievements, pendingFlowScore, dismissFlowScore]);
 
   const handleFlowSubmit = useCallback((sessionId: string, score: FlowScore) => {
     updateSessionFlowScore(sessionId, score).catch(() => { /* best effort */ });
@@ -60,7 +46,6 @@ function LibraryShellInner({ children }: { children: React.ReactNode }) {
   return (
     <>
       <RouteTitle />
-      <StreakWarningToast />
       <ParchmentSidebar />
       <main
         id="main-content"
@@ -68,9 +53,9 @@ function LibraryShellInner({ children }: { children: React.ReactNode }) {
       >
         <WorkspaceHeader />
         {!writingOnly && <AiStatusBanner />}
-        {ritual ? <DiagnosticGate>{children}</DiagnosticGate> : children}
+        {ritual && ['/write', '/flow', '/manuscript'].includes(pathname) ? <DiagnosticGate>{children}</DiagnosticGate> : children}
       </main>
-      {pendingFlowScore && (
+      {achievements && pendingFlowScore && (
         <FlowScoreModal
           sessionId={pendingFlowScore.sessionId}
           onSubmit={handleFlowSubmit}
@@ -80,7 +65,7 @@ function LibraryShellInner({ children }: { children: React.ReactNode }) {
       <BackToTop />
       <CardCatalog />
       <ShortcutsSheet />
-      <LevelUpCeremony />
+      {achievements && <LevelUpCeremony />}
       <OnboardingTour />
     </>
   );

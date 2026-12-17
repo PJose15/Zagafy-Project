@@ -1,5 +1,8 @@
 'use client';
 
+import { finishWriting, recordEdit } from '@/lib/folio/practice';
+import { usePractice } from '@/hooks/use-practice';
+
 import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { TypeSettings, useTypography } from '@/components/folio/typography';
 import { bookmarks, remember } from '@/lib/folio/bookmark';
@@ -50,7 +53,6 @@ import { useStoryCoach } from '@/hooks/use-story-coach';
 import { SceneryChangePrompt } from './scenery-change-prompt';
 import { DetourEditor } from './detour-editor';
 import { CoachPanel } from '@/components/story-coach/coach-panel';
-import { getAdaptiveConfig } from '@/lib/adaptive-experience';
 import { ClosingRitual } from './closing-ritual';
 import { getPlainText } from '@/lib/editor/serialization';
 import { useTranslations } from 'next-intl';
@@ -69,6 +71,7 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
   const t = useTranslations('flow.editor');
   const { session, setFlowChapterId } = useSession();
   const { state, projectId } = useStory();
+  const { prefs } = usePractice(projectId);
   const { flowPrompts, closingPrompt, coachMemory } = useWorkspace();
   const settings = useTypography();
   const room = useTranslations('writingRoom');
@@ -173,19 +176,7 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
   // Closing ritual state
   const [closingRitualOpen, setClosingRitualOpen] = useState(false);
 
-  // Adaptive config: auto-enable noRetreat for perfectionism block
-  useEffect(() => {
-    const config = getAdaptiveConfig(session.blockType);
-    if (config.noRetreat && !noRetreatMode) {
-      sessionStartOffsetRef.current = content.length;
-      sessionStartContentRef.current = snapshot();
-      noRetreatStartTimeRef.current = Date.now();
-      noRetreatStartWordCountRef.current = wordCount;
-      setNoRetreatMode(true);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
+  // No Retreat is opt-in, even after a check-in about perfectionism.
   // Keep the position even if we leave before the debounced save fires.
   // Scene-change returns below take precedence over a saved bookmark.
   useEffect(() => {
@@ -304,6 +295,7 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
       if (!confirmed) return;
       sceneChange.cancelSceneChange();
     }
+    finishWriting();
     if (wordCount > 0) {
       setClosingRitualOpen(true);
       return;
@@ -547,6 +539,7 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
 
   const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const newContent = e.target.value;
+    recordEdit(projectId, content, newContent);
     setContent(newContent);
     scheduleAutosave(newContent);
   };
@@ -579,7 +572,7 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
           <h2 className="text-sm font-medium text-sepia-600 truncate max-w-xs">
             {chapter?.title || t('fallbackTitle')}
           </h2>
-          <span className="text-xs text-sepia-600">{t('words', { count: wordCount })}</span>
+          {!prefs.hideCounts && <span className="text-xs text-sepia-600">{t('words', { count: wordCount })}</span>}
         </div>
         <div className="flow-actions flex items-center gap-2">
           <TypeSettings settings={settings} flow />
@@ -852,6 +845,7 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
       {/* Closing ritual */}
       <ClosingRitual
         useAI={closingPrompt}
+        hideCounts={prefs.hideCounts}
         open={closingRitualOpen}
         stats={{
           wordsWritten: Math.max(0, wordCount - sessionStartWordCountRef.current),
