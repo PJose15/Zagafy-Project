@@ -12,6 +12,7 @@ import { BeginBook, NewBook } from './start';
 
 export function WritingDesk({ totalWords }: { totalWords: number }) {
   const t = useTranslations('folio');
+  const index = useTranslations('storyIndex');
   const { profile } = useProfile();
   const { state } = useStory();
   const recent = recentChapters(state.chapters);
@@ -56,7 +57,9 @@ export function WritingDesk({ totalWords }: { totalWords: number }) {
             <span aria-hidden="true">Z</span>
             <div><h3>{t('goal')}</h3><WordGoalBar totalWords={totalWords}/></div>
           </div>
-          <h2 className="chapter-heading">{t('notes')}</h2>
+          <div className="desk-line chapter-heading"><h2>{t('notes')}</h2>
+            <Link href="/story">{index('heading')} →</Link>
+          </div>
           {(notes.length ? notes : [current]).map(ch =>
             <Link key={ch.id} className="note-link" href={writeUrl(ch.id) + '&reference=1'}>
               <BookMarked size={17}/><div><strong>{ch.title}</strong><p>{ch.summary || t('noNotes')}</p></div><ChevronRight size={14}/>

@@ -8,5 +8,5 @@ export function blankChapter(title: string): Chapter {
 export function canSetUp(book: StoryState) {
   return !book.chapters.length && !book.synopsis && !book.genre.length && !book.style_profile
     && !book.characters.length && !book.world_bible.length && !book.world_rules.length
-    && !book.active_conflicts.length;
+    && !book.active_conflicts.length && !book.locations.length && !book.timeline_events.length;
 }

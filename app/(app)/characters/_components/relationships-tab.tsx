@@ -55,7 +55,7 @@ export function RelationshipsTab({ editForm, setEditForm, characters, currentCha
                   className="w-full bg-parchment-100 border border-sepia-300/50 rounded-lg px-3 py-2 text-sm text-sepia-700 focus:outline-none focus:ring-2 focus:ring-brass-400/40"
                 >
                   <option value="">{t('selectCharacter')}</option>
-                  {characters.filter((c) => c.id !== currentCharId).map((c) => (
+                  {characters.filter(c => c.id !== currentCharId && !rels.some((r, i) => i !== idx && r.targetId === c.id)).map((c) => (
                     <option key={c.id} value={c.id}>{c.name}</option>
                   ))}
                 </select>

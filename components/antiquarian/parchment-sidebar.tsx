@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import {
-  Feather, Search, BookMarked, MenuIcon,
+  Feather, Search, BookMarked, MenuIcon, Network, MapPin, Landmark,
   BookOpen,
   LayoutDashboard,
   Users,
@@ -43,6 +43,7 @@ export const navItems = [
   { key: 'manuscript', href: '/manuscript', icon: BookOpen },
   { key: 'outline', href: '/outline', icon: LayoutGrid },
   { key: 'flow', href: '/flow', icon: Zap },
+  { key: 'storyIndex', href: '/story', icon: BookMarked },
   { key: 'bible', href: '/bible', icon: BookOpen },
   { key: 'characters', href: '/characters', icon: Users },
   { key: 'characterChat', href: '/character-chat', icon: MessageCircle },
@@ -65,7 +66,13 @@ export function pageLabel(key: string, nav: (key: string) => string, folio: (key
   return nav(key);
 }
 
-export const searchablePages = [...navItems, { key: 'settings', href: '/settings', icon: Settings }];
+export const searchablePages = [
+  ...navItems,
+  { key: 'relationships', href: '/story?section=relationship', icon: Network },
+  { key: 'places', href: '/story?section=place', icon: MapPin },
+  { key: 'worldRules', href: '/story?section=rule', icon: Landmark },
+  { key: 'settings', href: '/settings', icon: Settings },
+];
 
 export function ParchmentSidebar() {
   const pathname = usePathname();
@@ -138,14 +145,14 @@ export function ParchmentSidebar() {
             <h2>{f('bookTools')}</h2>
             <details>
               <summary><BookMarked size={17} />{f('story')}</summary>
-              {links(['bible', 'characters', 'timeline', 'conflicts', 'canon'])}
+              {links(['storyIndex', 'bible', 'characters', 'timeline', 'conflicts', 'canon'])}
             </details>
             <details>
               <summary><BookOpenCheck size={17} />{f('review')}</summary>
               {links(['storyBrain', 'reader', 'versions', 'publishing'])}
             </details>
           </>}
-          {writing && <button onClick={toggleReference}><BookMarked size={17}/>{f('reference')}</button>}
+          {writing && <button onMouseDown={e => e.preventDefault()} onClick={toggleReference}><BookMarked size={17}/>{f('reference')}</button>}
           {links(['tools'])}
         </nav>
         <div className="side-foot">

@@ -215,7 +215,7 @@ body[data-folio=night] .folio-hero::before{
 .desk-columns {display:grid;grid-template-columns:1.55fr 1fr;gap:4vw}
 .desk-columns section,.folio-goal>div,.note-link div{min-width:0}
 .chapter-heading{border-bottom:3px double var(--line);padding-bottom:10px}
-.chapter-heading a,.overview,.references a{font:700 13px var(--font-sans);color:var(--action)}
+.chapter-heading a,.overview{font:700 13px var(--font-sans);color:var(--action)}
 .chapter-link,.note-link{min-height:57px;font:500 19px var(--font-serif)}
 .chapter-link :is(small,svg),.note-link svg,.chapter-link:first-of-type strong,.chapter-link:hover strong,.note-link:hover strong{color:var(--action)}
 .chapter-link small {width:24px;text-align:center;font:600 14px Cinzel,serif}
@@ -276,7 +276,7 @@ body[data-folio=night] .folio-hero::before{
 .folio-cover span{font:500 23px/1.1 var(--font-serif)}
 .folio-cover small{margin-top:auto;font:550 10px Cinzel,serif;letter-spacing:.1em;white-space:nowrap;text-overflow:ellipsis;max-width:100%;overflow:hidden}
 .folio-cover svg{border:3px double var(--line);border-radius:50%;width:54px;height:54px;padding:10px;stroke-width:1.1}
-.tool-search,.prefs,.references :is(input,textarea){background:var(--shine);border:1px solid var(--line);border-radius:3px;padding:14px 16px}
+.tool-search,.prefs{background:var(--shine);border:1px solid var(--line);border-radius:3px;padding:14px 16px}
 .tool-search{margin-top:27px}
 .tool-search input{flex:1;min-width:0}
 .tool-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));row-gap:36px}
@@ -313,18 +313,6 @@ body[data-folio=night] .folio-hero::before{
 .paper .manuscript-editor-content p{margin:0;min-height:1.63em}
 .paper footer{border-top:1px solid var(--line);margin-top:20px;padding-top:15px;color:var(--muted);font:500 13px var(--font-sans)}
 .paper footer span{display:flex;gap:6px;align-items:center}
-.references{
-  width:clamp(255px,23vw,360px);flex-shrink:0;max-height:calc(100dvh - 52px);overflow:auto;
-  padding:6px 3px 20px;position:sticky;top:20px;scrollbar-width:thin;
-}
-.references .ref-tabs{display:flex;border-bottom:1px solid var(--line);padding:14px 0}
-.ref-tabs button{padding:10px 4px;flex:1;font-size:13px;font-weight:650;color:var(--action);border-radius:3px}
-.references h3{margin-top:21px}
-.references :is(input,textarea){width:100%;margin-top:16px;padding:11px}
-.references textarea,.references article p{font:440 18px/1.45 var(--font-serif)}
-.references article p{white-space:pre-line;margin-top:5px}
-.references a{display:block;padding:18px 0;border-bottom:1px solid var(--line)}
-.references .f-button{margin:24px auto}
 @media(min-width:768px) and (max-width:1130px){
   .desk-columns{gap:27px;grid-template-columns:1.1fr 1fr}
   .folio-goal>span{display:none}
@@ -343,7 +331,6 @@ body[data-folio=night] .folio-hero::before{
 }
 @media(max-width:1020px){
   .desk-columns{grid-template-columns:1fr;gap:18px}
-  .references{position:fixed;inset:auto 0 0 auto;z-index:45;width:min(100%,430px);max-height:86dvh;background:var(--page);border:1px solid var(--gold);padding:20px;box-shadow:-6px -3px 27px #1a0c064a}
   .library-page>.desk-line{flex-wrap:wrap}
 }
 @media(max-width:767px){
@@ -383,7 +370,6 @@ body[data-folio=night] .folio-hero::before{
   .ribbon{width:23px;height:46px;line-height:36px}
   .paper .manuscript-editor-content{padding:12px 6px;min-height:42dvh;font-size:19px}
   .desk-line{gap:7px}
-  .references{max-height:84dvh;overscroll-behavior:contain}
   .prefs{padding:16px}
 }
 @media(max-width:610px){

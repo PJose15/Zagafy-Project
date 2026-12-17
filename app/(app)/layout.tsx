@@ -1,4 +1,5 @@
 import '../folio.css';
+import '../story.css';
 import { AppShell } from '@/components/app-shell';
 
 /**

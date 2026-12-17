@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { BookMarked, CheckCheck, History, ListTree, Save, X, Maximize2, Minimize2, Zap, ChevronLeft, ChevronRight, ArrowUp, ArrowDown } from 'lucide-react';
+import { BookMarked, CheckCheck, History, ListTree, Save, Maximize2, Minimize2, Zap, ChevronLeft, ChevronRight, ArrowUp, ArrowDown } from 'lucide-react';
+import { StoryIndex } from '@/components/story/story-index';
 import { useSession } from '@/lib/session';
 import { TypeSettings, useTypography } from '@/components/folio/typography';
 import { ManuscriptEditor } from '@/components/editor/ManuscriptEditor';
@@ -13,56 +14,6 @@ import { useStory, type Chapter } from '@/lib/store';
 import { addVersion } from '@/lib/types/chapter-version';
 import { recentChapters, writeUrl } from '@/lib/folio/bookmark';
 import { isLexicalJson, wordCount } from '@/lib/editor/serialization';
-
-function Reference({ chapter, update, close }: {
-  chapter: Chapter;
-  update: (patch: Partial<Chapter>) => void;
-  close: () => void;
-}) {
-  const t = useTranslations('folio');
-  const nav = useTranslations('nav');
-  const { state } = useStory();
-  const [tab, setTab] = useState<'notes' | 'world' | 'cast'>('notes');
-  const [search, setSearch] = useState('');
-  const items = tab === 'cast'
-    ? state.characters.map(c => [c.name, [c.role, c.description, c.coreIdentity].filter(Boolean).join(' · ')])
-    : [
-        ...state.world_bible.map(s => [s.title, s.content]),
-        ...state.locations.map(l => [l.name, l.description]),
-        ...state.world_rules.map(r => [r.category, r.rule]),
-      ];
-  const matches = items.filter(entry => entry.join(' ').toLowerCase().includes(search.trim().toLowerCase()));
-  const button = useRef<HTMLButtonElement>(null);
-  useEffect(() => { button.current?.focus(); }, []);
-  return (
-    <aside className="references" aria-label={t('reference')} id="reference"
-      onKeyDown={e => { if (e.key === 'Escape') close(); }}>
-      <div className="desk-line">
-        <h2>{t('reference')}</h2>
-        <button ref={button} className="f-icon" aria-label={t('back')} onClick={close}><X size={18}/></button>
-      </div>
-      <div className="ref-tabs">
-        {(['notes', 'cast', 'world'] as const).map(key =>
-          <button key={key} aria-pressed={tab === key} onClick={() => { setTab(key); setSearch(''); }}>{t(key)}</button>
-        )}
-      </div>
-      {tab === 'notes' ? <>
-        <h3>{chapter.title}</h3>
-        <textarea aria-label={t('note')} rows={5} value={chapter.summary}
-          placeholder={t('noNotes')} onChange={e => update({ summary: e.target.value })} />
-        <Link href="/outline">{nav('outline')} →</Link>
-        <Link href="/timeline">{nav('timeline')} →</Link>
-      </> : <>
-        <input type="search" aria-label={t('filter')} placeholder={t('filter')}
-          value={search} onChange={e => setSearch(e.target.value)} />
-        {matches.map(([name, text], index) => <article key={index}><h3>{name}</h3><p>{text}</p></article>)}
-        {!matches.length && <p>{t('missing')}</p>}
-        <Link href={tab === 'cast' ? '/characters' : '/bible'}>{nav(tab === 'cast' ? 'characters' : 'bible')} →</Link>
-      </>}
-      <button className="f-button" onClick={close}>← {t('back')}</button>
-    </aside>
-  );
-}
 
 function Draft({ chapter }: { chapter: Chapter }) {
   const t = useTranslations('folio');
@@ -75,15 +26,39 @@ function Draft({ chapter }: { chapter: Chapter }) {
   const router = useRouter();
   const { state, setState, saveNow, saveStatus, projectId } = useStory();
   const snapshot = useRef(false);
+  const unsaved = useTranslations('unsavedChanges');
+  const [editingEntry, setEditingEntry] = useState(false);
+  const canLeave = () => !editingEntry || window.confirm(unsaved('confirmLeave'));
   const params = useSearchParams();
   const [showReference, setShowReference] = useState(params.has('reference'));
+  const [lookup, setLookup] = useState({ key: params.get('entry'), number: 0 });
+  const [referenceText, setReferenceText] = useState<string | null>(params.has('reference') ? '' : null);
+  const closeReference = useCallback(() => {
+    setShowReference(false);
+    requestAnimationFrame(() => {
+      const editor = document.getElementById('draft-text');
+      editor?.dispatchEvent(new Event('zagafy:resume'));
+    });
+  }, []);
+  const toggleReference = useCallback(() => {
+    if (showReference) return closeReference();
+    const selection = window.getSelection();
+    const root = document.getElementById('draft-text');
+    const text = selection && root?.contains(selection.anchorNode) && root.contains(selection.focusNode)
+      ? selection.toString().trim() : '';
+    setReferenceText(text.length <= 160 ? text : '');
+    setShowReference(true);
+  }, [showReference, closeReference]);
   const [focus, setFocus] = useState(params.get('focus') === '1');
   const changeFocus = useCallback((enabled: boolean) => {
     setFocus(enabled);
     if (enabled) setShowReference(false);
+    const opener = document.activeElement;
     requestAnimationFrame(() => {
+      // A quick search or reference lookup may already own focus by this frame.
+      if (document.activeElement !== opener && document.activeElement !== document.body) return;
       const editor = document.getElementById('draft-text');
-      editor?.focus({ preventScroll: true });
+      if (document.activeElement !== editor) editor?.dispatchEvent(new Event('zagafy:resume'));
       const selection = window.getSelection();
       if (!editor || !selection?.rangeCount || !editor.contains(selection.focusNode)) return;
       const rect = selection.getRangeAt(0).getBoundingClientRect();
@@ -127,7 +102,16 @@ function Draft({ chapter }: { chapter: Chapter }) {
   useEffect(() => {
     const keys = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing || document.querySelector('dialog[open],[aria-modal="true"]')) return;
+      if (event.key === 'Escape' && showReference) {
+        event.preventDefault();
+        closeReference();
+        return;
+      }
       if (event.key === 'Escape' && focus) changeFocus(false);
+      if (event.altKey && !event.ctrlKey && !event.metaKey && event.code === 'KeyR') {
+        event.preventDefault();
+        toggleReference();
+      }
       if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key === 'Enter') {
         event.preventDefault();
         event.stopPropagation();
@@ -138,32 +122,41 @@ function Draft({ chapter }: { chapter: Chapter }) {
         save();
       }
     };
-    function toggle() { setShowReference(open => !open); }
+    function lookupEntry(e: Event) {
+      e.preventDefault();
+      const key = (e as CustomEvent<string>).detail;
+      setLookup(prev => ({ key, number: prev.number + 1 }));
+      setReferenceText('');
+      setShowReference(true);
+    }
+    window.addEventListener('zagafy:open-story', lookupEntry);
     window.addEventListener('keydown', keys, true);
-    window.addEventListener('zagafy:reference', toggle);
+    window.addEventListener('zagafy:reference', toggleReference);
     return () => {
+      window.removeEventListener('zagafy:open-story', lookupEntry);
       window.removeEventListener('keydown', keys, true);
-      window.removeEventListener('zagafy:reference', toggle);
+      window.removeEventListener('zagafy:reference', toggleReference);
     };
-  }, [save, focus, changeFocus]);
+  }, [save, focus, changeFocus, toggleReference, closeReference, showReference]);
   return (
     <div className="folio writing" data-focus={focus} data-center={settings.prefs.caret} style={settings.style}>
       <section className="paper">
         <div className="draft-bar">
           {focus && <span className="focus-title">{chapter.title}</span>}
-          <select aria-label={t('chapters')} value={chapter.id} onChange={e => router.push(writeUrl(e.target.value))}>
+          <select aria-label={t('chapters')} value={chapter.id} onChange={e => { if (canLeave()) router.push(writeUrl(e.target.value)); }}>
             {state.chapters.map((ch, i) => <option key={ch.id} value={ch.id}>{i + 1}. {ch.title}</option>)}
           </select>
-          <NewChapter />
+          <NewChapter beforeAdd={canLeave} />
           <button className="f-icon ref-button" aria-expanded={showReference}
-            aria-label={t('reference')} onClick={() => setShowReference(!showReference)}>
+            aria-label={t('reference')} title={t('reference') + ' (Alt + R)'} aria-keyshortcuts="Alt+R"
+            onMouseDown={e => e.preventDefault()} onClick={toggleReference}>
             <BookMarked size={17}/><span>{t('reference')}</span>
           </button>
           <Link className="f-icon" href="/versions" aria-label={nav('versions')} title={nav('versions')}><History size={17}/></Link>
           <Link className="f-icon" href="/manuscript" aria-label={t('manage')} title={t('manage')}><ListTree size={18}/></Link>
           <button className="f-icon" title={t('save')} aria-label={t('save')} onClick={save}><Save size={17}/></button>
           <button className="f-icon flow-link" title={nav('flow')} aria-label={nav('flow')}
-            onClick={() => { setFlowChapterId(chapter.id); router.push('/flow'); }}>
+            onClick={() => { if (!canLeave()) return; setFlowChapterId(chapter.id); router.push('/flow'); }}>
             <Zap size={17}/><span>{nav('flow')}</span>
           </button>
           <TypeSettings settings={settings} />
@@ -205,10 +198,8 @@ function Draft({ chapter }: { chapter: Chapter }) {
           <span role="status">{saveStatus === 'saved' && <CheckCheck size={15} />} {t(saveStatus)}</span>
         </footer>
       </section>
-      {showReference && <Reference chapter={chapter} update={update} close={() => {
-        setShowReference(false);
-        document.getElementById('draft-text')?.focus({ preventScroll: true });
-      }} />}
+      {referenceText !== null && <StoryIndex key={lookup.number} initialKey={lookup.key}
+        side={{ chapter, onEditing: setEditingEntry, close: closeReference, selection: referenceText, visible: showReference }}/>}
     </div>
   );
 }

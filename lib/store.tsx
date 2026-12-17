@@ -27,6 +27,8 @@ export type CanonStatus = 'confirmed' | 'flexible' | 'draft' | 'discarded';
 export type DataSource = 'manuscript' | 'ai-inferred' | 'user-entered';
 
 export interface Chapter {
+  /** Project-local Story Index keys, independent of title and chapter order. */
+  storyRefs?: string[];
   id: string;
   title: string;
   content: string;
@@ -170,6 +172,8 @@ export interface ChatMessage {
 }
 
 export interface StoryState {
+  /** Undirected cross-references between story records. Character dynamics remain directional. */
+  story_connections?: [string, string][];
   language: string;
   title: string;
   genre: string[];

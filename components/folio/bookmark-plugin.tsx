@@ -9,10 +9,10 @@ export function BookmarkPlugin({ project, chapter }: { project: string; chapter:
   const [editor] = useLexicalComposerContext();
   useEffect(() => {
     remember(chapter, project);
-    const mark = bookmarks(project).find(b => b.id === chapter);
+    let mark = bookmarks(project).find(b => b.id === chapter);
     // Restore once, including an empty paragraph. A deleted or restructured
     // passage falls back to the chapter end without touching the document.
-    editor.update(() => {
+    const resume = () => editor.update(() => {
       let node: LexicalNode | null = $getRoot();
       for (const index of mark?.path ?? []) {
         node = $isElementNode(node) ? node.getChildAtIndex(index) : null;
@@ -26,6 +26,7 @@ export function BookmarkPlugin({ project, chapter }: { project: string; chapter:
       }
     });
 
+    resume();
     let position: Bookmark | undefined;
     let timeout: ReturnType<typeof setTimeout>;
     function flush() {
@@ -40,6 +41,7 @@ export function BookmarkPlugin({ project, chapter }: { project: string; chapter:
         node = node.getParentOrThrow();
       }
       position = { id: chapter, path, offset };
+      mark = position;
       clearTimeout(timeout);
       timeout = setTimeout(flush, 180);
     }
@@ -61,10 +63,12 @@ export function BookmarkPlugin({ project, chapter }: { project: string; chapter:
         if ($isRangeSelection(range)) capture(range.focus.getNode(), range.focus.offset);
       });
     }
+    root?.addEventListener('zagafy:resume', resume);
     root?.addEventListener('blur', captureCaret, true);
     document.addEventListener('selectionchange', captureCaret);
     window.addEventListener('pagehide', flush);
     return () => {
+      root?.removeEventListener('zagafy:resume', resume);
       root?.removeEventListener('blur', captureCaret, true);
       document.removeEventListener('selectionchange', captureCaret);
       window.removeEventListener('pagehide', flush);

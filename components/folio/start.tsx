@@ -29,14 +29,16 @@ export function NewBook() {
   return <button disabled={busy} className="f-button" onClick={create}><Plus size={16} />{t('newBook')}</button>;
 }
 
-export function NewChapter({ first = false, children }: { first?: boolean; children?: React.ReactNode }) {
+export function NewChapter({ first = false, children, beforeAdd }: {
+  first?: boolean; children?: React.ReactNode; beforeAdd?: () => boolean;
+}) {
   const { state, saveNow } = useStory();
   const router = useRouter();
   const t = useTranslations('folio');
   const { toast } = useToast();
   const [busy, setBusy] = useState(false);
   async function add() {
-    if (busy) return;
+    if (busy || (beforeAdd && !beforeAdd())) return;
     setBusy(true);
     try {
       const chapter = blankChapter(t('chapter', { number: state.chapters.length + 1 }));

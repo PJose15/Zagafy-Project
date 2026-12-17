@@ -8,6 +8,7 @@ import { BookOpen, Download, Feather, History, Library, PenLine, Replace, Search
 import { springs } from '@/lib/animations';
 import { useStory } from '@/lib/store';
 import { recentChapters, writeUrl } from '@/lib/folio/bookmark';
+import { keyOf, normalize, searchable, storyEntries, storyUrl, titleOf } from '@/lib/folio/story-index';
 import { wordCount } from '@/lib/editor/serialization';
 import { useModalHygiene } from '@/hooks/use-modal-hygiene';
 import { pageLabel, searchablePages } from '@/components/antiquarian/parchment-sidebar';
@@ -26,7 +27,7 @@ interface CatalogEntry {
   href: string;
   label: string;
   icon: React.ReactNode;
-  section: 'recent' | 'actions' | 'pages' | 'chapters';
+  section: 'recent' | 'actions' | 'pages' | 'chapters' | 'storyIndex';
   /** P10: right-hand meta on the index card (a chapter's word count). */
   meta?: string;
   /** G1: verbs run instead of merely navigating. */
@@ -41,6 +42,8 @@ interface CatalogEntry {
 export function CardCatalog() {
   const t = useTranslations('catalog');
   const folio = useTranslations('folio');
+  const story = useTranslations('storyIndex');
+  const unsaved = useTranslations('unsavedChanges');
   const tNav = useTranslations('nav');
   const router = useRouter();
   const { state } = useStory();
@@ -119,6 +122,24 @@ export function CardCatalog() {
         meta: t('wordsShort', { count: wordCount(c.content) }),
       }))
       .filter(c => !q || c.label.toLowerCase().includes(q));
+
+    // Look up a reference in-place when a manuscript is already open.
+    const term = normalize(q);
+    const references = term ? storyEntries(state)
+      .filter(entry => searchable(entry).includes(term)).slice(0, 8)
+      .map((entry, i) => {
+        const key = keyOf(entry);
+        const href = storyUrl(entry.kind, key);
+        return {
+          id: 'reference-' + i, href, section: 'storyIndex' as const, label: titleOf(entry),
+          icon: <BookOpen size={15} aria-hidden="true" className="text-sepia-500 shrink-0" />,
+          meta: story('singular.' + entry.kind),
+          run: () => {
+            const request = new CustomEvent('zagafy:open-story', { detail: key, cancelable: true });
+            if (window.dispatchEvent(request)) router.push(href);
+          },
+        };
+      }) : [];
 
     // G1: verbs — the catalog can do things, not just go places.
     const stampIntent = (intent: string) => {
@@ -204,12 +225,13 @@ export function CardCatalog() {
             section: 'recent' as const,
           }));
 
-    return [...recent, ...actions.slice(0, q ? 8 : 5), ...pages.slice(0, q ? 12 : 7), ...chapters.slice(0, 8)];
-  }, [query, state.chapters, recentKeys, tNav, folio, t, router, open]);
+    return [...recent, ...actions.slice(0, q ? 8 : 5), ...pages.slice(0, q ? 12 : 7), ...chapters.slice(0, 8), ...references];
+  }, [query, state, recentKeys, tNav, folio, t, story, router, open]);
 
   const clamped = Math.min(active, Math.max(results.length - 1, 0));
 
   const go = (entry: CatalogEntry) => {
+    if (document.querySelector('.story-index[data-form=true]') && !window.confirm(unsaved('confirmLeave'))) return;
     close();
     if (entry.run) entry.run();
     else router.push(entry.href);
@@ -284,7 +306,7 @@ export function CardCatalog() {
                   <div key={r.id}>
                     {header && (
                       <p className="label-caps px-4 pb-1 pt-2 text-[10px] text-sepia-600">
-                        {t(header)}
+                        {header === 'storyIndex' ? story('heading') : t(header)}
                       </p>
                     )}
                     <button

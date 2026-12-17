@@ -9,7 +9,7 @@ import { pageLabel, searchablePages } from '@/components/antiquarian/parchment-s
 const groups = {
   books: ['dashboard', 'projects', 'import'],
   writing: ['write', 'manuscript', 'outline', 'flow', 'sprints'],
-  story: ['bible', 'characters', 'timeline', 'conflicts', 'canon'],
+  story: ['storyIndex', 'bible', 'characters', 'timeline', 'relationships', 'places', 'worldRules', 'conflicts', 'canon'],
   assist: ['assistant', 'characterChat', 'writingMap'],
   review: ['storyBrain', 'reader', 'versions', 'publishing'],
   account: ['settings'],

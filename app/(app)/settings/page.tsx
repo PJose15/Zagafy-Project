@@ -1,5 +1,7 @@
 'use client';
 
+import { isWorldBibleSection } from '@/lib/types/world-bible';
+import { pruneReferences } from '@/lib/folio/story-index';
 import { useStory, StoryState } from '@/lib/store';
 import { useRef, useEffect, useState } from 'react';
 import { Settings, Download, Upload, Trash2, AlertTriangle, Globe, Languages, SpellCheck, BarChart3, Compass } from 'lucide-react';
@@ -26,7 +28,7 @@ const ALLOWED_KEYS = new Set<keyof StoryState>([
   'chapters', 'scenes', 'characters', 'timeline_events',
   'open_loops', 'world_rules', 'style_profile', 'active_conflicts',
   'foreshadowing_elements', 'locations', 'themes', 'canon_items',
-  'ambiguities', 'chat_messages',
+  'ambiguities', 'chat_messages', 'world_bible', 'story_connections',
 ]);
 
 // DOS guards for imported payload
@@ -54,6 +56,10 @@ function validateImportShape(data: unknown): { ok: true } | { ok: false; reason:
   if (data.characters.length > MAX_ARRAY_ITEMS) return { ok: false, reason: `too many characters (max ${MAX_ARRAY_ITEMS})` };
   for (const ch of data.chapters) {
     if (!isPlainObject(ch)) return { ok: false, reason: 'each chapter must be an object' };
+    if (ch.storyRefs !== undefined && (!Array.isArray(ch.storyRefs) ||
+        ch.storyRefs.length > MAX_ARRAY_ITEMS || ch.storyRefs.some(key => typeof key !== 'string'))) {
+      return { ok: false, reason: 'invalid chapter references' };
+    }
     if (typeof ch.content === 'string' && ch.content.length > MAX_CHAPTER_CONTENT) {
       return { ok: false, reason: `a chapter exceeds ${MAX_CHAPTER_CONTENT} characters` };
     }
@@ -61,8 +67,17 @@ function validateImportShape(data: unknown): { ok: true } | { ok: false; reason:
       return { ok: false, reason: `a chapter title exceeds ${MAX_STRING_FIELD} characters` };
     }
   }
+  // Older backups used one string for genre. Current books store a list.
+  if (data.genre !== undefined && typeof data.genre !== 'string' &&
+      (!Array.isArray(data.genre) || data.genre.length > MAX_ARRAY_ITEMS ||
+        data.genre.some(v => typeof v !== 'string' || v.length > MAX_STRING_FIELD))) {
+    return { ok: false, reason: 'invalid genres' };
+  }
+  if (typeof data.genre === 'string' && data.genre.length > MAX_STRING_FIELD) {
+    return { ok: false, reason: 'genre too long' };
+  }
   // Cap common scalar string fields
-  for (const k of ['genre', 'synopsis', 'author_intent', 'language'] as const) {
+  for (const k of ['synopsis', 'author_intent', 'language'] as const) {
     const v = data[k];
     if (v !== undefined && (typeof v !== 'string' || v.length > MAX_STRING_FIELD)) {
       return { ok: false, reason: `${k} must be a string under ${MAX_STRING_FIELD} chars` };
@@ -72,12 +87,19 @@ function validateImportShape(data: unknown): { ok: true } | { ok: false; reason:
   for (const k of [
     'scenes', 'timeline_events', 'open_loops', 'world_rules',
     'active_conflicts', 'foreshadowing_elements', 'locations', 'themes',
-    'canon_items', 'ambiguities', 'chat_messages',
+    'canon_items', 'ambiguities', 'chat_messages', 'world_bible', 'story_connections',
   ] as const) {
     const v = data[k];
     if (v !== undefined && (!Array.isArray(v) || v.length > MAX_ARRAY_ITEMS)) {
       return { ok: false, reason: `${k} must be an array with at most ${MAX_ARRAY_ITEMS} items` };
     }
+  }
+  if (Array.isArray(data.world_bible) && !data.world_bible.every(isWorldBibleSection)) {
+    return { ok: false, reason: 'invalid Story Bible entry' };
+  }
+  if (Array.isArray(data.story_connections) && data.story_connections.some(pair =>
+      !Array.isArray(pair) || pair.length !== 2 || pair.some(key => typeof key !== 'string'))) {
+    return { ok: false, reason: 'invalid story connections' };
   }
   return { ok: true };
 }
@@ -172,7 +194,8 @@ export default function SettingsPage() {
             sanitized[key] = validated[key];
           }
         }
-        setState((prev) => ({ ...prev, ...sanitized }));
+        if (typeof sanitized.genre === 'string') sanitized.genre = [sanitized.genre].filter(Boolean);
+        setState(prev => pruneReferences({ ...prev, story_connections: [], ...sanitized }));
         toast(t('restoreProject.success'), 'success');
       } catch {
         toast(t('restoreProject.parseError'), 'error');

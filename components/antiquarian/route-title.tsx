@@ -22,7 +22,7 @@ export function RouteTitle() {
     } else if (pathname.startsWith('/settings')) {
       key = 'settings';
     } else {
-      key = navItems.find(n => n.href !== '/' && pathname.startsWith(n.href))?.key;
+      key = navItems.find(n => n.href !== '/' && (pathname === n.href || pathname.startsWith(n.href + '/')))?.key;
     }
     document.title = key ? `${pageLabel(key, t, f)} · Zagafy` : 'Zagafy';
 
