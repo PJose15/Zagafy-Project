@@ -419,8 +419,7 @@ export default function SettingsPage() {
           </p>
           <BrassButton
             onClick={() => {
-              localStorage.removeItem('zagafy_tour_completed');
-              router.push('/');
+              router.push('/tools?tour=1');
             }}
             icon={<Compass size={18} />}
           >
