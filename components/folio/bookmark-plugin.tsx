@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import { $getRoot, $getSelection, $isElementNode, $isTextNode, $isRangeSelection, type LexicalNode } from 'lexical';
+import { $getNearestNodeFromDOMNode, $getRoot, $getSelection, $isElementNode, $isTextNode, $isRangeSelection, type LexicalNode } from 'lexical';
 import { bookmarks, remember, type Bookmark } from '@/lib/folio/bookmark';
 
 export function BookmarkPlugin({ project, chapter }: { project: string; chapter: string }) {
@@ -33,24 +33,40 @@ export function BookmarkPlugin({ project, chapter }: { project: string; chapter:
       if (position) remember(chapter, project, position);
       position = undefined;
     }
-    const unregister = editor.registerUpdateListener(({ editorState }) => {
-      editorState.read(() => {
-        const selection = $getSelection();
-        if (!$isRangeSelection(selection)) return;
-        const path: number[] = [];
-        let node = selection.focus.getNode();
-        while (node.getParent()) {
-          path.unshift(node.getIndexWithinParent());
-          node = node.getParentOrThrow();
+    function capture(node: LexicalNode, offset: number) {
+      const path: number[] = [];
+      while (node.getParent()) {
+        path.unshift(node.getIndexWithinParent());
+        node = node.getParentOrThrow();
+      }
+      position = { id: chapter, path, offset };
+      clearTimeout(timeout);
+      timeout = setTimeout(flush, 180);
+    }
+    // Browsers can coalesce selection changes in the same frame as a
+    // formatting command. Check the actual caret before focus leaves the
+    // editor so the next mode doesn't resume at the previous style boundary.
+    const root = editor.getRootElement();
+    function captureCaret() {
+      const selection = window.getSelection();
+      const text = selection?.focusNode;
+      if (!selection || !text || !root?.contains(text)) return;
+      editor.read(() => {
+        const node = $getNearestNodeFromDOMNode(text);
+        if ($isTextNode(node) && text.nodeType === Node.TEXT_NODE && node.getTextContent() === text.textContent) {
+          capture(node, selection.focusOffset);
+          return;
         }
-        position = { id: chapter, path, offset: selection.focus.offset };
-        clearTimeout(timeout);
-        timeout = setTimeout(flush, 180);
+        const range = $getSelection();
+        if ($isRangeSelection(range)) capture(range.focus.getNode(), range.focus.offset);
       });
-    });
+    }
+    root?.addEventListener('blur', captureCaret, true);
+    document.addEventListener('selectionchange', captureCaret);
     window.addEventListener('pagehide', flush);
     return () => {
-      unregister();
+      root?.removeEventListener('blur', captureCaret, true);
+      document.removeEventListener('selectionchange', captureCaret);
       window.removeEventListener('pagehide', flush);
       flush();
     };
