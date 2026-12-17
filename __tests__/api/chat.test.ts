@@ -352,3 +352,31 @@ describe('POST /api/chat', () => {
     expect(createArgs.history[1].role).toBe('model');
   });
 });
+
+describe('author-controlled feedback', () => {
+  const reading = { tone: 'coach', task: 'ideas', sources: [{ kind: 'note', title: '', text: 'She counts.', status: 'reference' }] };
+  it.each(['ideas', 'sample'])('keeps examples exclusive to the sample task (%s)', async task => {
+    vi.stubEnv('GEMINI_API_KEY', 'test-key');
+    mockChatsCreate.mockReturnValue({ sendMessage: mockSendMessage });
+    mockSendMessage.mockResolvedValue({ candidates: [{ finishReason: 'STOP' }], text: JSON.stringify({
+      recommendation: 'Why count?', generatedText: 'Three waves.', contextUsed: ['S1', 'S99'], alternatives: [null, 'Consider the pause.'],
+    }) });
+    const res = await POST(makeRequest({ userInput: 'Help', language: 'English', reading: { ...reading, task },
+      storyContext: 'private', chatHistory: [{ role: 'user', content: 'private' }], isBlockedRequest: true }));
+    const data = await res.json();
+    expect(res.status).toBe(200);
+    expect(mockChatsCreate.mock.calls.at(-1)?.[0].history).toEqual([]);
+    expect(mockSendMessage.mock.calls.at(-1)?.[0].message).not.toContain('private');
+    expect(data.structured.contextUsed).toEqual(['S1']);
+    expect(data.structured.generatedText).toEqual(task === 'sample' ? 'Three waves.' : '');
+    expect(data.structured.alternatives).toEqual(['Consider the pause.']);
+  });
+  it('never returns raw or incomplete model prose on a feedback request', async () => {
+    vi.stubEnv('GEMINI_API_KEY', 'test-key');
+    mockChatsCreate.mockReturnValue({ sendMessage: mockSendMessage });
+    mockSendMessage.mockResolvedValue({ text: 'Unrequested scene' });
+    const res = await POST(makeRequest({ userInput: 'Help', language: 'English', reading }));
+    expect(res.status).toBe(502);
+    expect(await res.text()).not.toContain('Unrequested scene');
+  });
+});

@@ -231,7 +231,7 @@ export function CardCatalog() {
   const clamped = Math.min(active, Math.max(results.length - 1, 0));
 
   const go = (entry: CatalogEntry) => {
-    if (document.querySelector('.story-index[data-form=true]') && !window.confirm(unsaved('confirmLeave'))) return;
+    if (document.querySelector('.story-index[data-form=true],[data-unsent=true]') && !window.confirm(unsaved('confirmLeave'))) return;
     close();
     if (entry.run) entry.run();
     else router.push(entry.href);

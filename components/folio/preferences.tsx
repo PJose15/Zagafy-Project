@@ -56,7 +56,7 @@ export function WorkspaceLighting() {
   return null;
 }
 
-export function WorkspaceSettings() {
+function useWorkspaceSettings() {
   const t = useTranslations('folio');
   const prefs = useWorkspace();
   const [error, setError] = useState('');
@@ -72,6 +72,12 @@ export function WorkspaceSettings() {
       setError('');
     } catch { setError(t('failed')); }
   }
+  return { prefs, change, error };
+}
+
+export function WorkspaceSettings() {
+  const t = useTranslations('folio');
+  const { prefs, change, error } = useWorkspaceSettings();
   return (
     <section id="workspace" className="folio prefs">
       <h2>{t('workspace')}</h2>
@@ -95,6 +101,24 @@ export function WorkspaceSettings() {
         </>}
       </div>
       <label><input type="checkbox" checked={prefs.ritual} onChange={e => change({ ritual: e.target.checked })} /> {t('ritual')}</label>
+      {error && <p role="alert">{error}</p>}
+    </section>
+  );
+}
+
+export function FlowAssistantSettings() {
+  const { prefs, change, error } = useWorkspaceSettings();
+  const ai = useTranslations('reading');
+  return (
+    <section className="prefs">
+      <fieldset id="flow-assistant" className="reading-options">
+        <legend>{ai('flowTitle')}</legend>
+        <p>{ai('flowHint')}</p>
+        {(['flowPrompts', 'closingPrompt', 'coachMemory'] as const).map(key => <label key={key}>
+          <input type="checkbox" checked={prefs[key]} onChange={e => change({ [key]: e.target.checked })}/>
+          {ai(key)}
+        </label>)}
+      </fieldset>
       {error && <p role="alert">{error}</p>}
     </section>
   );

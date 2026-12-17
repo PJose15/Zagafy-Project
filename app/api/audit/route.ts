@@ -1,5 +1,7 @@
 import { NextRequest } from 'next/server';
 import { GoogleGenAI, Type, FinishReason } from '@google/genai';
+import { readingPrompt } from '@/lib/prompts/reading';
+import { validReading, readingText, citedSources, type Reading } from '@/lib/ai/reading';
 import { buildWritingAssistantPrompt } from '@/lib/prompts/writing-assistant';
 import { rateLimit } from '@/lib/rate-limit';
 import { requireUser, isAuthError } from '@/lib/auth';
@@ -24,7 +26,11 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const { userInput, language } = body;
-    const storyContext = typeof body.storyContext === 'string' ? body.storyContext : '';
+    const reading: Reading | undefined = body.reading;
+    if (reading !== undefined && (!validReading(reading) || reading.task !== 'continuity')) {
+      return err('validation_failed', 'A continuity check needs story evidence.', 400);
+    }
+    const storyContext = reading ? readingText(reading) : typeof body.storyContext === 'string' ? body.storyContext : '';
 
     if (typeof userInput !== 'string' || !userInput.trim()) {
       return err('validation_failed', 'Missing required field: userInput', 400);
@@ -49,9 +55,9 @@ export async function POST(req: NextRequest) {
     if (quotaResponse) return quotaResponse;
 
     const ai = new GoogleGenAI({ apiKey });
-    const systemPrompt = buildWritingAssistantPrompt(language);
+    const systemPrompt = reading ? readingPrompt(language, reading) : buildWritingAssistantPrompt(language);
 
-    const prompt = `<story_context>
+    const prompt = reading ? JSON.stringify({ sources: JSON.parse(storyContext), proposal: userInput }) : `<story_context>
 ${storyContext}
 </story_context>
 
@@ -96,29 +102,22 @@ For each risk found, explain which specific story element it contradicts and why
                 properties: {
                   level: { type: Type.STRING, description: "'Low', 'Medium', or 'High'" },
                   description: { type: Type.STRING },
-                  rootCause: { type: Type.STRING, description: 'The specific canon element, character state, or story fact that this conflicts with' },
-                  affectedElements: { type: Type.ARRAY, items: { type: Type.STRING } }
+                  rootCause: { type: Type.STRING, description: reading ? 'A short exact quote from a cited source' : 'The specific canon element, character state, or story fact that this conflicts with' },
+                  affectedElements: { type: Type.ARRAY, description: reading ? 'Matching source IDs such as S1' : 'Affected elements', items: { type: Type.STRING } }
                 }
               }
             },
             suggestedCorrections: { type: Type.ARRAY, items: { type: Type.STRING } },
-            safeVersion: { type: Type.STRING, description: 'A version that respects canon while preserving the user\'s creative intent as closely as possible' }
+            safeVersion: { type: Type.STRING, description: reading ? 'Always empty' : 'A version that respects canon while preserving the user\'s creative intent as closely as possible' }
           }
         }
       }
       }),
     );
 
-    // Check if the response was blocked
-    const candidate = response.candidates?.[0];
-    const finishReason = candidate?.finishReason;
-    if (finishReason === FinishReason.SAFETY || finishReason === FinishReason.PROHIBITED_CONTENT || finishReason === FinishReason.BLOCKLIST) {
-      return ok({
-        status: 'Clear',
-        risks: [{ level: 'Low', description: 'The AI could not audit this content. Try rephrasing your input.', affectedElements: [] }],
-        suggestedCorrections: [],
-        safeVersion: '',
-      });
+    const finishReason = response.candidates?.[0]?.finishReason;
+    if (finishReason && finishReason !== 'STOP' && finishReason !== FinishReason.MAX_TOKENS) {
+      return err('upstream_unavailable', 'The audit could not be completed.', 502);
     }
 
     // A truncated or empty upstream response must NEVER be reported as a clean
@@ -137,15 +136,34 @@ For each risk found, explain which specific story element it contradicts and why
     try {
       result = JSON.parse(rawText);
     } catch {
-      log.error('Gemini returned invalid JSON', undefined, { rawTextSample: rawText.slice(0, 500) });
+      log.error('Gemini returned invalid audit JSON');
       return err('parse_error', 'AI returned an invalid response. Please try again.', 502);
     }
-    // Ensure expected shape so the client doesn't crash
+    if (!result || !['Clear', 'Warnings', 'Contradictions'].includes(result.status) ||
+        !Array.isArray(result.risks) || (result.status === 'Clear') !== (result.risks.length === 0)) {
+      return err('parse_error', 'Incomplete continuity check.', 502);
+    }
+    const risks = [];
+    for (const risk of result.risks) {
+      if (!risk || !['Low', 'Medium', 'High'].includes(risk.level) ||
+          typeof risk.description !== 'string' || !risk.description.trim()) {
+        return err('parse_error', 'Invalid continuity finding.', 502);
+      }
+      const quote = typeof risk.rootCause === 'string' ? risk.rootCause.trim() : '';
+      const ids = reading ? citedSources(risk.affectedElements, reading).filter(id => {
+        const source = reading.sources[Number(id.slice(1)) - 1];
+        return quote && (source.text.includes(quote) || source.title.includes(quote));
+      }) : risk.affectedElements;
+      risks.push({
+        level: risk.level, description: risk.description, affectedElements: ids,
+        rootCause: !reading || ids.length ? quote : '',
+      });
+    }
     return ok({
-      status: typeof result.status === 'string' ? result.status : 'Clear',
-      risks: Array.isArray(result.risks) ? result.risks : [],
-      suggestedCorrections: Array.isArray(result.suggestedCorrections) ? result.suggestedCorrections : [],
-      safeVersion: typeof result.safeVersion === 'string' ? result.safeVersion : '',
+      status: result.status, risks,
+      suggestedCorrections: Array.isArray(result.suggestedCorrections)
+        ? result.suggestedCorrections.filter((s: unknown) => typeof s === 'string') : [],
+      safeVersion: !reading && typeof result.safeVersion === 'string' ? result.safeVersion : '',
     });
 
   } catch (error: unknown) {

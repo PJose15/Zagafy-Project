@@ -6,10 +6,14 @@ export interface WorkspacePreferences {
   sunrise: string;
   sunset: string;
   ritual: boolean;
+  flowPrompts: boolean;
+  closingPrompt: boolean;
+  coachMemory: boolean;
 }
 
 export const defaults: WorkspacePreferences = {
   start: 'desk', light: 'auto', sunrise: '07:00', sunset: '19:00', ritual: false,
+  flowPrompts: false, closingPrompt: false, coachMemory: false,
 };
 
 const validTime = (s: unknown): s is string =>
@@ -25,6 +29,9 @@ export function parsePreferences(raw: string | null): WorkspacePreferences {
       sunrise: valid ? p.sunrise : defaults.sunrise,
       sunset: valid ? p.sunset : defaults.sunset,
       ritual: p.ritual === true,
+      flowPrompts: p.flowPrompts === true,
+      closingPrompt: p.closingPrompt === true,
+      coachMemory: p.coachMemory === true,
     };
   } catch { return defaults; }
 }

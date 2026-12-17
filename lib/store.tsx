@@ -172,6 +172,7 @@ export interface ChatMessage {
 }
 
 export interface StoryState {
+  assistantBook?: import('@/lib/ai/reading').AssistantBook;
   /** Undirected cross-references between story records. Character dynamics remain directional. */
   story_connections?: [string, string][];
   language: string;

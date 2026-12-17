@@ -155,7 +155,7 @@ describe('POST /api/audit', () => {
     expect(callArgs.contents).toContain('FORESHADOWING COHERENCE');
   });
 
-  it('returns fallback when safety filter triggers', async () => {
+  it('never reports a blocked check as clear', async () => {
     mockGenerateContent.mockResolvedValue({
       candidates: [{ finishReason: 'SAFETY' }],
       text: '',
@@ -168,8 +168,29 @@ describe('POST /api/audit', () => {
         storyContext: '',
       })
     );
-    expect(res.status).toBe(200);
-    const body = await res.json();
-    expect(body.status).toBe('Clear');
+    expect(res.status).toBe(502);
+    expect((await res.json()).ok).toBe(false);
+  });
+});
+
+describe('continuity evidence', () => {
+  const reading = { tone: 'reader', task: 'continuity', sources: [
+    { kind: 'rule', title: 'Weather', text: 'It never rains.', status: 'confirmed' },
+  ] };
+  const request = () => makeRequest({ userInput: 'Rain fell.', language: 'English', reading });
+  it('shows only matching quotations and suppresses rewrites', async () => {
+    vi.stubEnv('GEMINI_API_KEY', 'test-key');
+    mockGenerateContent.mockResolvedValue({ text: JSON.stringify({ status: 'Contradictions', safeVersion: 'I changed it.',
+      risks: ['never rains', 'never snows'].map(rootCause => ({ rootCause, level: 'Medium', description: 'Rain?', affectedElements: ['S1', 'S50'] })) }) });
+    const result = await (await POST(request())).json();
+    expect(result.risks[0].affectedElements).toEqual(['S1']);
+    expect(result.risks[1].affectedElements).toEqual([]);
+    expect(result.risks[1].rootCause).toBe('');
+    expect(result.safeVersion).toBe('');
+  });
+  it('does not invent a clear result from an incomplete object', async () => {
+    vi.stubEnv('GEMINI_API_KEY', 'test-key');
+    mockGenerateContent.mockResolvedValue({ text: '{}' });
+    expect((await POST(request())).status).toBe(502);
   });
 });

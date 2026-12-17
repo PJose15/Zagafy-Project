@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { BookMarked, CheckCheck, History, ListTree, Save, Maximize2, Minimize2, Zap, ChevronLeft, ChevronRight, ArrowUp, ArrowDown } from 'lucide-react';
+import dynamic from 'next/dynamic';
+import { MessageCircle, BookMarked, CheckCheck, History, ListTree, Save, Maximize2, Minimize2, Zap, ChevronLeft, ChevronRight, ArrowUp, ArrowDown } from 'lucide-react';
 import { StoryIndex } from '@/components/story/story-index';
 import { useSession } from '@/lib/session';
 import { TypeSettings, useTypography } from '@/components/folio/typography';
@@ -15,9 +16,12 @@ import { addVersion } from '@/lib/types/chapter-version';
 import { recentChapters, writeUrl } from '@/lib/folio/bookmark';
 import { isLexicalJson, wordCount } from '@/lib/editor/serialization';
 
+const ReadingRoom = dynamic(() => import('@/components/assistant/reading-room').then(mod => mod.ReadingRoom), { ssr: false });
+
 function Draft({ chapter }: { chapter: Chapter }) {
   const t = useTranslations('folio');
   const nav = useTranslations('nav');
+  const ai = useTranslations('reading');
   const room = useTranslations('writingRoom');
   const manage = useTranslations('manuscript');
   const settings = useTypography();
@@ -28,12 +32,16 @@ function Draft({ chapter }: { chapter: Chapter }) {
   const snapshot = useRef(false);
   const unsaved = useTranslations('unsavedChanges');
   const [editingEntry, setEditingEntry] = useState(false);
-  const canLeave = () => !editingEntry || window.confirm(unsaved('confirmLeave'));
+  const [unsent, setUnsent] = useState(false);
+  const canLeave = () => (!editingEntry && !unsent) || window.confirm(unsaved('confirmLeave'));
   const params = useSearchParams();
   const [showReference, setShowReference] = useState(params.has('reference'));
   const [lookup, setLookup] = useState({ key: params.get('entry'), number: 0 });
   const [referenceText, setReferenceText] = useState<string | null>(params.has('reference') ? '' : null);
+  const [showAssistant, setShowAssistant] = useState(false);
+  const [reading, setReading] = useState({ selection: '', visit: 0 });
   const closeReference = useCallback(() => {
+    setShowAssistant(false);
     setShowReference(false);
     requestAnimationFrame(() => {
       const editor = document.getElementById('draft-text');
@@ -46,13 +54,24 @@ function Draft({ chapter }: { chapter: Chapter }) {
     const root = document.getElementById('draft-text');
     const text = selection && root?.contains(selection.anchorNode) && root.contains(selection.focusNode)
       ? selection.toString().trim() : '';
+    setShowAssistant(false);
     setReferenceText(text.length <= 160 ? text : '');
     setShowReference(true);
   }, [showReference, closeReference]);
+  const toggleAssistant = useCallback(() => {
+    if (showAssistant) return closeReference();
+    const root = document.getElementById('draft-text');
+    const selection = window.getSelection();
+    const text = selection && root?.contains(selection.anchorNode) && root.contains(selection.focusNode)
+      ? selection.toString().trim() : '';
+    setReading(prev => ({ selection: text, visit: prev.visit + 1 }));
+    setShowReference(false);
+    setShowAssistant(true);
+  }, [showAssistant, closeReference]);
   const [focus, setFocus] = useState(params.get('focus') === '1');
   const changeFocus = useCallback((enabled: boolean) => {
     setFocus(enabled);
-    if (enabled) setShowReference(false);
+    if (enabled) { setShowReference(false); setShowAssistant(false); }
     const opener = document.activeElement;
     requestAnimationFrame(() => {
       // A quick search or reference lookup may already own focus by this frame.
@@ -102,12 +121,16 @@ function Draft({ chapter }: { chapter: Chapter }) {
   useEffect(() => {
     const keys = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing || document.querySelector('dialog[open],[aria-modal="true"]')) return;
-      if (event.key === 'Escape' && showReference) {
+      if (event.key === 'Escape' && (showReference || showAssistant)) {
         event.preventDefault();
         closeReference();
         return;
       }
       if (event.key === 'Escape' && focus) changeFocus(false);
+      if (event.altKey && !event.ctrlKey && !event.metaKey && event.code === 'KeyA') {
+        event.preventDefault();
+        toggleAssistant();
+      }
       if (event.altKey && !event.ctrlKey && !event.metaKey && event.code === 'KeyR') {
         event.preventDefault();
         toggleReference();
@@ -126,6 +149,7 @@ function Draft({ chapter }: { chapter: Chapter }) {
       e.preventDefault();
       const key = (e as CustomEvent<string>).detail;
       setLookup(prev => ({ key, number: prev.number + 1 }));
+      setShowAssistant(false);
       setReferenceText('');
       setShowReference(true);
     }
@@ -137,7 +161,7 @@ function Draft({ chapter }: { chapter: Chapter }) {
       window.removeEventListener('keydown', keys, true);
       window.removeEventListener('zagafy:reference', toggleReference);
     };
-  }, [save, focus, changeFocus, toggleReference, closeReference, showReference]);
+  }, [save, focus, changeFocus, toggleReference, closeReference, showReference, showAssistant, toggleAssistant]);
   return (
     <div className="folio writing" data-focus={focus} data-center={settings.prefs.caret} style={settings.style}>
       <section className="paper">
@@ -152,6 +176,9 @@ function Draft({ chapter }: { chapter: Chapter }) {
             onMouseDown={e => e.preventDefault()} onClick={toggleReference}>
             <BookMarked size={17}/><span>{t('reference')}</span>
           </button>
+          <button type="button" className="f-icon assistant-trigger" aria-label={ai('short')} aria-expanded={showAssistant}
+            title={ai('short') + ' (Alt + A)'} aria-keyshortcuts="Alt+A"
+            onMouseDown={e => e.preventDefault()} onClick={toggleAssistant}><MessageCircle size={17}/><span>{ai('short')}</span></button>
           <Link className="f-icon" href="/versions" aria-label={nav('versions')} title={nav('versions')}><History size={17}/></Link>
           <Link className="f-icon" href="/manuscript" aria-label={t('manage')} title={t('manage')}><ListTree size={18}/></Link>
           <button className="f-icon" title={t('save')} aria-label={t('save')} onClick={save}><Save size={17}/></button>
@@ -198,6 +225,7 @@ function Draft({ chapter }: { chapter: Chapter }) {
           <span role="status">{saveStatus === 'saved' && <CheckCheck size={15} />} {t(saveStatus)}</span>
         </footer>
       </section>
+      {reading.visit > 0 && <ReadingRoom side={{ ...reading, chapter, visible: showAssistant, close: closeReference, onDirty: setUnsent }}/>}
       {referenceText !== null && <StoryIndex key={lookup.number} initialKey={lookup.key}
         side={{ chapter, onEditing: setEditingEntry, close: closeReference, selection: referenceText, visible: showReference }}/>}
     </div>

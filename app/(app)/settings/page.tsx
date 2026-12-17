@@ -1,6 +1,7 @@
 'use client';
 
 import { isWorldBibleSection } from '@/lib/types/world-bible';
+import { isAssistantBook } from '@/lib/ai/reading';
 import { pruneReferences } from '@/lib/folio/story-index';
 import { useStory, StoryState } from '@/lib/store';
 import { useRef, useEffect, useState } from 'react';
@@ -28,7 +29,7 @@ const ALLOWED_KEYS = new Set<keyof StoryState>([
   'chapters', 'scenes', 'characters', 'timeline_events',
   'open_loops', 'world_rules', 'style_profile', 'active_conflicts',
   'foreshadowing_elements', 'locations', 'themes', 'canon_items',
-  'ambiguities', 'chat_messages', 'world_bible', 'story_connections',
+  'ambiguities', 'chat_messages', 'world_bible', 'story_connections', 'assistantBook',
 ]);
 
 // DOS guards for imported payload
@@ -93,6 +94,9 @@ function validateImportShape(data: unknown): { ok: true } | { ok: false; reason:
     if (v !== undefined && (!Array.isArray(v) || v.length > MAX_ARRAY_ITEMS)) {
       return { ok: false, reason: `${k} must be an array with at most ${MAX_ARRAY_ITEMS} items` };
     }
+  }
+  if (data.assistantBook !== undefined && !isAssistantBook(data.assistantBook)) {
+    return { ok: false, reason: 'invalid assistant notes' };
   }
   if (Array.isArray(data.world_bible) && !data.world_bible.every(isWorldBibleSection)) {
     return { ok: false, reason: 'invalid Story Bible entry' };
@@ -195,7 +199,7 @@ export default function SettingsPage() {
           }
         }
         if (typeof sanitized.genre === 'string') sanitized.genre = [sanitized.genre].filter(Boolean);
-        setState(prev => pruneReferences({ ...prev, story_connections: [], ...sanitized }));
+        setState(prev => pruneReferences({ ...prev, story_connections: [], assistantBook: undefined, chat_messages: [], ...sanitized }));
         toast(t('restoreProject.success'), 'success');
       } catch {
         toast(t('restoreProject.parseError'), 'error');

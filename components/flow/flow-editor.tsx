@@ -7,6 +7,7 @@ import { flowBookmark, flowOffset, supportsFlow } from '@/lib/editor/flow-docume
 import { useMicroPrompt } from '@/hooks/use-micro-prompt';
 import { useFlowAutosave } from '@/hooks/use-flow-autosave';
 import { useSession } from '@/lib/session';
+import { useWorkspace } from '@/components/folio/preferences';
 import { useStory } from '@/lib/store';
 import { useSceneChange } from '@/hooks/use-scene-change';
 import { useToast } from '@/components/toast';
@@ -68,6 +69,7 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
   const t = useTranslations('flow.editor');
   const { session, setFlowChapterId } = useSession();
   const { state, projectId } = useStory();
+  const { flowPrompts, closingPrompt, coachMemory } = useWorkspace();
   const settings = useTypography();
   const room = useTranslations('writingRoom');
   const { scheduleAutosave, saveNow, initialContent, snapshot } = useFlowAutosave(chapterId);
@@ -444,19 +446,23 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
     const recentText = words.slice(-600).join(' ');
 
     fetchPrompt({
-      recentText,
+      recentText, coachMemory,
       storyContext,
       genre: genre || undefined,
       protagonistName: protagonist?.name,
       blockType: session.blockType,
       heteronym: activeHeteronym,
     });
-  }, [content, storyContext, genre, protagonist?.name, session.blockType, fetchPrompt, activeHeteronym]);
+  }, [content, storyContext, genre, protagonist?.name, session.blockType, fetchPrompt, activeHeteronym, coachMemory]);
 
   const resetPauseTimer = useCallback(() => {
     if (pauseTimerRef.current) clearTimeout(pauseTimerRef.current);
-    pauseTimerRef.current = setTimeout(triggerMicroPrompt, PAUSE_TIMEOUT);
-  }, [triggerMicroPrompt]);
+    if (flowPrompts) pauseTimerRef.current = setTimeout(triggerMicroPrompt, PAUSE_TIMEOUT);
+  }, [triggerMicroPrompt, flowPrompts]);
+
+  useEffect(() => {
+    if (!flowPrompts && pauseTimerRef.current) clearTimeout(pauseTimerRef.current);
+  }, [flowPrompts]);
 
   // Cleanup
   useEffect(() => {
@@ -634,6 +640,7 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
               setCoachPanelOpen(prev => !prev);
               if (!coachPanelOpen) {
                 storyCoach.refresh(chapterId, {
+                  projectId, coachMemory,
                   chapterContent: content,
                   chapterTitle: chapter?.title,
                   storyContext: storyContext.synopsis ?? '',
@@ -827,6 +834,7 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
           isLoading={storyCoach.isLoading}
           error={storyCoach.error}
           onRefresh={() => storyCoach.refresh(chapterId, {
+            projectId, coachMemory,
             chapterContent: content,
             chapterTitle: chapter?.title,
             storyContext: storyContext.synopsis ?? '',
@@ -843,6 +851,7 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
 
       {/* Closing ritual */}
       <ClosingRitual
+        useAI={closingPrompt}
         open={closingRitualOpen}
         stats={{
           wordsWritten: Math.max(0, wordCount - sessionStartWordCountRef.current),

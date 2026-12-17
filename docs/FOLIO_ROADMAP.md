@@ -1,6 +1,6 @@
 # Zagafy improvement roadmap
 
-The sequence below follows an author from opening a book to preparing it for publication. The first five phases are on the Folio review branch. They have not been released to production.
+The sequence below follows an author from opening a book to preparing it for publication. The first six phases are on the Folio review branch. They have not been released to production.
 
 | Phase | Area | Scope |
 | --- | --- | --- |
@@ -9,7 +9,7 @@ The sequence below follows an author from opening a book to preparing it for pub
 | 3 | Onboarding | Registration, blank page, guided planning or a reviewed import, then the first sentence. |
 | 4 | Manuscript editor | Typography, formatting, Focus, Flow Mode and chapter order. |
 | 5 | Story management | A searchable Story Index for characters, relationships, timeline events, places, world rules and the Story Bible. |
-| 6 | Artificial intelligence | Assistant voice, memory, suggestions and explicit author control. |
+| 6 | Artificial intelligence | Literary assistant, selected sources, book memory, continuity checks and on-device reading. |
 | 7 | Writing experience | Rituals, motivation, goals, statistics and immersion. |
 | 8 | Manuscript protection | Autosave, backups, history and recovery. |
 | 9 | Publishing | Formatting, export and preparation for publication. |
@@ -34,6 +34,15 @@ The sequence below follows an author from opening a book to preparing it for pub
 - Open the **Story Index** at `/story` from the workspace to connect entries and chapters in either direction. Set trust and tension separately for each character’s perspective. Move events earlier or later without changing the order of chapters. Story time accepts dates and fictional descriptions.
 - Add a place, connect a world rule and link a Story Bible entry. Follow the chapter link back to the manuscript. Check that an edit is visible in both views. Export the project from Settings and import it into a disposable book to check pins, connections and lore.
 
+## Reviewing Phase 6
+
+- In a manuscript, select a passage and press **Alt/Option + A**. A selection is attached for the next question. Remove it or open **Sources** to preview each record. Choosing **Add chapter references** selects nearby entries and chapter notes. Chapter prose and recent chat are separate choices. A long source is limited to its first 8,000 characters. Check the preview before sending.
+- Pick **First reader**, **Editor** or **Writing coach** to guide the feedback. Compare two ideas or ask which details define the voice. An example is a one-question choice. Stop an unfinished request, dismiss a reply or copy it. The assistant cannot apply changes to the manuscript or Story Index.
+- Use **Check continuity** with a proposed idea or passage and story evidence. Direct quotations in the evidence field must match the supplied source. Verify the interpretation yourself. A failed or blocked check never counts as clear.
+- Review a reply as a note, edit it and decide whether to use it in future questions. You can skip active notes for one request or forget one permanently. Each book saves its own notes, reading style and last 100 chat messages. Clearing chat and forgetting notes are independent. Chat is only sent when selected, limited to 6 recent messages with up to 1,200 characters each.
+- Open the full assistant at `/assistant`. **Review on this device** estimates sentence lengths and repeated openings and pairs nearby details with continuity questions. It works without Gemini. It cannot determine whether a plot point is a contradiction.
+- Flow’s automatic pause prompts, personalized closing question and use of shared coaching memory are opt-in per browser. The controls are at the bottom of the assistant. Manual Flow coaching remains available on request and uses its own chapter context.
+
 ## Next review
 
-For Phase 6, decide what the assistant can read, what it remembers, when it should offer suggestions and how the author can review, correct or remove them. Keep changes to manuscript text and canon under the author’s control.
+Phase 7 covers writing rituals, session goals, motivation, statistics and immersion. Start with a session that can be opened and closed without a mandatory interruption.

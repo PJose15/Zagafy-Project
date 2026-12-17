@@ -13,6 +13,7 @@ interface ClosingRitualStats {
 }
 
 interface ClosingRitualProps {
+  useAI?: boolean;
   open: boolean;
   stats: ClosingRitualStats;
   onClose: () => void;
@@ -53,7 +54,7 @@ function formatDuration(ms: number, t: Translator): string {
   return t('durationMinutes', { count: minutes });
 }
 
-export function ClosingRitual({ open, stats, onClose }: ClosingRitualProps) {
+export function ClosingRitual({ open, stats, onClose, useAI = false }: ClosingRitualProps) {
   const t = useTranslations('flow.closingRitual');
   const locale = useLocale();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -82,6 +83,7 @@ export function ClosingRitual({ open, stats, onClose }: ClosingRitualProps) {
   const bestSentence = findBestSentence(stats.content);
 
   const fetchQuestionValue = useCallback(async (): Promise<{ q: string; degraded: boolean }> => {
+    if (!useAI) return { q: fallbackQuestions[Math.floor(Math.random() * fallbackQuestions.length)], degraded: false };
     try {
       const res = await fetch('/api/closing-question', {
         method: 'POST',
@@ -111,7 +113,7 @@ export function ClosingRitual({ open, stats, onClose }: ClosingRitualProps) {
     }
     const fallback = fallbackQuestions[Math.floor(Math.random() * fallbackQuestions.length)];
     return { q: fallback, degraded: true };
-  }, [stats.content, stats.wordsWritten, fallbackQuestions, locale]);
+  }, [stats.content, stats.wordsWritten, fallbackQuestions, locale, useAI]);
 
   useEffect(() => {
     if (!open) return;

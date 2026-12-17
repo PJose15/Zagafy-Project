@@ -47,7 +47,7 @@ function StreakWarningToast() {
 function LibraryShellInner({ children }: { children: React.ReactNode }) {
   const { ritual } = useWorkspace();
   const pathname = usePathname();
-  const writingOnly = ['/', '/write', '/projects', '/tools', '/story'].includes(pathname);
+  const writingOnly = ['/', '/write', '/projects', '/tools', '/story', '/assistant'].includes(pathname);
   const { pendingFlowScore, dismissFlowScore } = useSessionTracker();
   // A4: gold moments when the manuscript crosses a round word count.
   useWordMilestones();
