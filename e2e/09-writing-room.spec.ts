@@ -75,20 +75,34 @@ test('Flow returns to the same chapter with emphasis and fresh words intact', as
   await gotoApp(page);
   await page.getByRole('button', { name: 'Blank page' }).click();
   const editor = page.locator('#draft-text');
-  await editor.pressSequentially('The sea');
-  await page.keyboard.press('ControlOrMeta+a');
+  await editor.pressSequentially('The sea lay still.');
+  await editor.locator('p span').first().evaluate(span => {
+    const node = span.firstChild!;
+    window.getSelection()?.setBaseAndExtent(node, 0, node, 7);
+  });
   await page.getByRole('button', { name: 'Bold', exact: true }).click();
   await expect(editor.locator('strong')).toHaveText('The sea');
+  await editor.locator('p').evaluate(p => {
+    const node = p.lastElementChild!.firstChild!;
+    window.getSelection()?.collapse(node, 4);
+  });
   const url = page.url();
   await page.locator('.flow-link').click();
   const flow = page.locator('.flow-text');
-  await expect(flow).toHaveValue('The sea');
-  await flow.press('End');
-  await page.keyboard.type(' was quiet.');
-  await expect(flow).toHaveValue('The sea was quiet.');
+  await expect(flow).toHaveValue('The sea lay still.');
+  await expect.poll(() => flow.evaluate(el => (el as HTMLTextAreaElement).selectionStart)).toBe(11);
+  await page.keyboard.type(' perfectly');
+  await expect(flow).toHaveValue('The sea lay perfectly still.');
   await page.getByRole('button', { name: 'Exit Flow' }).click();
   await page.getByRole('button', { name: 'Close ritual' }).click();
   await expect(page).toHaveURL(url);
-  await expect(editor).toHaveText('The sea was quiet.');
+  await expect(editor).toHaveText('The sea lay perfectly still.');
+  await expect.poll(() => editor.evaluate(el => {
+    const selection = window.getSelection()!;
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    range.setEnd(selection.anchorNode!, selection.anchorOffset);
+    return range.toString();
+  })).toBe('The sea lay perfectly');
   await expect(editor.locator('strong')).toHaveText('The sea');
 });

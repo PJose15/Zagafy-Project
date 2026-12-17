@@ -114,6 +114,6 @@ export function useFlowAutosave(chapterId: string | null) {
   // Plain text for the textarea — decodes stored Lexical JSON back to prose.
   const initialContent = getPlainText(rawStored);
 
-  const snapshot = useCallback(() => documentRef.current?.serialize() ?? rawStored, [rawStored]);
+  const snapshot = useCallback(() => documentRef.current?.serialize() ?? originalRawRef.current, []);
   return { scheduleAutosave, saveNow, initialContent, snapshot };
 }

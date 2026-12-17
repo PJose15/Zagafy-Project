@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FlowDocument, supportsFlow } from '@/lib/editor/flow-document';
+import { FlowDocument, flowBookmark, flowOffset, supportsFlow } from '@/lib/editor/flow-document';
 import { buildLexicalStateFromText, getPlainText } from '@/lib/editor/serialization';
 import { defaults, parseTypography } from '@/lib/folio/typography';
 import { createEmptyGenesis } from '@/lib/types/genesis';
@@ -59,6 +59,19 @@ describe('writing room', () => {
     doc.change('');
     doc.change('🌊');
     expect(getPlainText(doc.serialize())).toBe('🌊');
+  });
+
+  it('preserves positions across styled runs, blank paragraphs and Unicode', () => {
+    const text = 'North 🌊\n\nThe tide';
+    const state = JSON.parse(JSON.stringify(buildLexicalStateFromText(text)));
+    const [run] = state.root.children[2].children;
+    state.root.children[2].children = [{ ...run, text: 'The ', format: 1 }, { ...run, text: 'tide' }];
+    const raw = JSON.stringify(state);
+    expect(flowOffset(raw)).toBe(text.length);
+    for (let offset = 0; offset <= text.length; offset++) {
+      expect(flowOffset(raw, { id: 'one', ...flowBookmark(raw, offset) })).toBe(offset);
+    }
+    expect(flowOffset(raw, { id: 'one', path: [2], offset: 1 })).toBe(text.length - 4);
   });
 
   it('does not send unsupported nodes to the plain text editor', () => {

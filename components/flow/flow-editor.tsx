@@ -2,7 +2,8 @@
 
 import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { TypeSettings, useTypography } from '@/components/folio/typography';
-import { supportsFlow } from '@/lib/editor/flow-document';
+import { bookmarks, remember } from '@/lib/folio/bookmark';
+import { flowBookmark, flowOffset, supportsFlow } from '@/lib/editor/flow-document';
 import { useMicroPrompt } from '@/hooks/use-micro-prompt';
 import { useFlowAutosave } from '@/hooks/use-flow-autosave';
 import { useSession } from '@/lib/session';
@@ -66,7 +67,7 @@ interface FlowEditorProps {
 export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
   const t = useTranslations('flow.editor');
   const { session, setFlowChapterId } = useSession();
-  const { state } = useStory();
+  const { state, projectId } = useStory();
   const settings = useTypography();
   const room = useTranslations('writingRoom');
   const { scheduleAutosave, saveNow, initialContent, snapshot } = useFlowAutosave(chapterId);
@@ -182,6 +183,23 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Keep the position even if we leave before the debounced save fires.
+  // Scene-change returns below take precedence over a saved bookmark.
+  useEffect(() => {
+    const field = textareaRef.current;
+    if (!field) return;
+    const mark = bookmarks(projectId).find(item => item.id === chapterId);
+    const offset = flowOffset(snapshot(), mark);
+    field.setSelectionRange(offset, offset);
+    if (offset === field.value.length) field.scrollTop = field.scrollHeight;
+    const persist = () => remember(chapterId, projectId, flowBookmark(snapshot(), field.selectionEnd));
+    window.addEventListener('pagehide', persist);
+    return () => {
+      window.removeEventListener('pagehide', persist);
+      persist();
+    };
+  }, [chapterId, projectId, snapshot]);
 
   // On mount: check for pending return data (cursor restore + toast)
   useEffect(() => {

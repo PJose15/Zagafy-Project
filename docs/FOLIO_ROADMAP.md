@@ -22,7 +22,7 @@ The sequence below follows an author from opening a book to preparing it for pub
 - From the Writing Desk, type a book title and press Enter, or use Blank page without a title. Guided setup only needs a book name. A partially described character needs a name so the description can be saved. A reviewed import links to the first new chapter.
 - Use **Aa** for typeface, size, line spacing, line length and spellcheck. The manuscript also offers line centering. These preferences stay in the browser, independent of the book, export and lighting.
 - **Focus** hides the surrounding workspace. Toggle it with Ctrl or Command + Shift + Enter. Escape exits. The editor, selection and undo history stay in place.
-- **Flow Mode** keeps its existing writing constraints and session tools. It shows plain text but preserves inline styles and paragraph alignment when editing. Chapters with structures the plain text view cannot represent, including soft line breaks, offer Focus instead.
+- **Flow Mode** keeps its existing writing constraints and session tools. It shows plain text, preserves inline styles and paragraph alignment, and carries the cursor position between modes. Chapters with structures the plain text view cannot represent, including soft line breaks, offer Focus instead.
 - The chapter selector and footer arrows navigate by chapter. The up and down controls move the whole chapter with its ID and notes. **Manage chapters** supports drag ordering and chapter details. Select a chapter title there to resume writing.
 - Verify account creation separately with a configured Clerk development instance. Keyless installations offer browser-local writing and do not create accounts.
 

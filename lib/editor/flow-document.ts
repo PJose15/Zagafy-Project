@@ -1,3 +1,4 @@
+import type { Bookmark } from '@/lib/folio/bookmark';
 import { buildLexicalStateFromText, getPlainText, isLexicalJson } from './serialization';
 
 type Run = { type: 'text'; text: string; format: number; style: string };
@@ -33,6 +34,33 @@ function slice(runs: Run[], from: number, to = Infinity): Run[] {
 
 function paragraphs(text: string) {
   return buildLexicalStateFromText(text).root.children as Paragraph[];
+}
+
+// Lexical positions refer to a paragraph and formatted text run. A textarea
+// counts UTF-16 code units, with one newline between paragraphs.
+export function flowOffset(raw: string, mark?: Bookmark) {
+  const text = getPlainText(raw);
+  if (!mark?.path?.length || mark.offset === undefined) return text.length;
+  const [row, child] = mark.path;
+  const blocks: Paragraph[] = isLexicalJson(raw) ? JSON.parse(raw).root.children : paragraphs(text);
+  if (!blocks[row]) return text.length;
+  const runs = blocks[row].children;
+  const beforeRow = text.split('\n').slice(0, row).reduce((n, line) => n + line.length + 1, 0);
+  const beforeRun = runs.slice(0, child ?? mark.offset).reduce((n, run) => n + run.text.length, 0);
+  const within = child === undefined ? 0 : Math.min(runs[child]?.text.length ?? 0, Math.max(0, mark.offset));
+  return beforeRow + beforeRun + within;
+}
+
+export function flowBookmark(raw: string, offset: number): Omit<Bookmark, 'id'> {
+  const text = getPlainText(raw);
+  const { row, column } = position(text, Math.max(0, Math.min(offset, text.length)));
+  const block: Paragraph = isLexicalJson(raw) ? JSON.parse(raw).root.children[row] : paragraphs(text)[row];
+  let remaining = column;
+  for (const [index, run] of block.children.entries()) {
+    if (remaining <= run.text.length) return { path: [row, index], offset: remaining };
+    remaining -= run.text.length;
+  }
+  return { path: [row], offset: block.children.length };
 }
 
 // Record one textarea input at a time, before debouncing disk writes. A
