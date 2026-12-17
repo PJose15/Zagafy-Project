@@ -72,6 +72,10 @@ test('typography lasts, Focus keeps the selection, and chapter order follows the
 });
 
 test('Flow returns to the same chapter with emphasis and fresh words intact', async ({ page }) => {
+  // Exercise the real closing ritual with its offline question. Neither an AI
+  // request nor a cold compilation of its API route belongs in this test.
+  await page.route('**/api/closing-question', route =>
+    route.fulfill({ json: { degraded: true, fallbackIndex: 0 } }));
   await gotoApp(page);
   await page.getByRole('button', { name: 'Blank page' }).click();
   const editor = page.locator('#draft-text');
@@ -94,8 +98,10 @@ test('Flow returns to the same chapter with emphasis and fresh words intact', as
   await page.keyboard.type(' perfectly');
   await expect(flow).toHaveValue('The sea lay perfectly still.');
   await page.getByRole('button', { name: 'Exit Flow' }).click();
-  await page.getByRole('button', { name: 'Close ritual' }).click();
-  await expect(page).toHaveURL(url);
+  await Promise.all([
+    page.waitForURL(url, { timeout: 15_000 }),
+    page.getByRole('button', { name: 'Close ritual' }).click(),
+  ]);
   await expect(editor).toHaveText('The sea lay perfectly still.');
   await expect.poll(() => editor.evaluate(el => {
     const selection = window.getSelection()!;
