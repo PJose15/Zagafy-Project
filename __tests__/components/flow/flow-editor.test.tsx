@@ -34,6 +34,7 @@ vi.mock('@/hooks/use-flow-autosave', () => ({
   useFlowAutosave: vi.fn().mockReturnValue({
     scheduleAutosave: mockScheduleAutosave,
     saveNow: mockSaveNow,
+    snapshot: vi.fn(() => 'Initial text'),
     initialContent: 'Initial text',
   }),
 }));
@@ -198,6 +199,7 @@ describe('FlowEditor', () => {
     vi.mocked(useFlowAutosave).mockReturnValueOnce({
       scheduleAutosave: mockScheduleAutosave,
       saveNow: mockSaveNow,
+      snapshot: vi.fn(() => 'Initial text'),
       initialContent: '',
     });
     const onExit = vi.fn();
@@ -315,6 +317,6 @@ describe('FlowEditor', () => {
     fireEvent.click(screen.getByText('Burn it — I’m sure'));
 
     expect(textarea.value).toBe('Initial text');
-    expect(mockScheduleAutosave).toHaveBeenCalledWith('Initial text');
+    expect(mockScheduleAutosave).toHaveBeenCalledWith('Initial text', 'Initial text');
   });
 });

@@ -13,7 +13,7 @@ test('a draft, its note and bookmark survive Library, reload and explicit Desk n
   await page.locator('.draft-bar').getByRole('button', { name: 'Add chapter' }).click();
   await expect(page.getByLabel('Chapter title')).toHaveValue('Chapter 2');
   await draft.pressSequentially('The return was not.');
-  await page.locator('.draft-bar select').selectOption({ index: 0 });
+  await page.getByLabel('Chapters', { exact: true }).selectOption({ index: 0 });
   await expect(draft).toHaveText('The crossing was quiet.');
   // Place the caret inside the first paragraph without platform-specific End shortcuts.
   await draft.locator('p span').first().evaluate(span => {

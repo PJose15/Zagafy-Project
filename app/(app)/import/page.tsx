@@ -1,6 +1,8 @@
 'use client';
 
 import { useMemo, useState, useRef, useCallback } from 'react';
+import Link from 'next/link';
+import { writeUrl } from '@/lib/folio/bookmark';
 import { useTranslations } from 'next-intl';
 import { useStory, type CharacterState } from '@/lib/store';
 import type {
@@ -30,6 +32,8 @@ import { mergeFill, normalizeForMatch } from '@/lib/import/mergeEntities';
 
 export default function ImportPage() {
   const t = useTranslations('importPage');
+  const a = useTranslations('arrival');
+  const [firstImported, setFirstImported] = useState<string>();
   const { state, updateField } = useStory();
   const { toast } = useToast();
   const [files, setFiles] = useState<File[]>([]);
@@ -450,7 +454,9 @@ export default function ImportPage() {
 
     // Apply merges (updated existing entities) + deduped new accepted entities.
     updateField('characters', [...baseCharacters, ...dedup(baseCharacters, newCharacters, 'name')]);
-    updateField('chapters', [...baseChapters, ...dedup(baseChapters, newChapters, 'title')]);
+    const additions = dedup(baseChapters, newChapters, 'title');
+    setFirstImported(additions[0]?.id);
+    updateField('chapters', [...baseChapters, ...additions]);
     // Scenes carry a generated "Scene N" title, so a title-only key collides
     // across chapters (every chapter has a "Scene 1"). Key on chapter + title
     // (the title encodes order_index within its chapter); scenes without a
@@ -668,6 +674,11 @@ export default function ImportPage() {
                 ? t('successWithCount', { count: importedCount })
                 : t('successNoCount')}
             </p>
+            <div className="folio mb-4 flex justify-center">
+              <Link className="f-button primary" href={firstImported ? writeUrl(firstImported) : '/'}>
+                {a(firstImported ? 'open' : 'enter')}
+              </Link>
+            </div>
             <BrassButton onClick={reset}>
               {t('importMore')}
             </BrassButton>

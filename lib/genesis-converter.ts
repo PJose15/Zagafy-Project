@@ -2,7 +2,7 @@ import type { StoryState, Character, Conflict, WorldRule } from '@/lib/store';
 import type { GenesisData } from '@/lib/types/genesis';
 
 /**
- * Converts completed Genesis wizard data into a partial StoryState
+ * Converts optional Genesis wizard answers into a partial StoryState
  * that can be merged into the store via setState.
  */
 export function convertGenesisToStory(data: GenesisData): Partial<StoryState> {
@@ -10,30 +10,31 @@ export function convertGenesisToStory(data: GenesisData): Partial<StoryState> {
   const conflicts: Conflict[] = [];
   const worldRules: WorldRule[] = [];
 
-  // Protagonist
-  characters.push({
-    id: crypto.randomUUID(),
-    name: data.protagonist.name,
-    role: 'Protagonist',
-    description: data.protagonist.description || '',
-    relationships: '',
-    currentState: {
-      emotionalState: 'Determined',
-      visibleGoal: data.protagonist.goal || '',
-      hiddenNeed: '',
-      currentFear: data.protagonist.fear || '',
-      dominantBelief: '',
-      emotionalWound: '',
-      pressureLevel: 'Low',
-      currentKnowledge: '',
-      indicator: 'stable',
-    },
-    canonStatus: 'draft',
-    source: 'user-entered',
-  });
+  if (data.protagonist.name.trim()) {
+    characters.push({
+      id: crypto.randomUUID(),
+      name: data.protagonist.name,
+      role: 'Protagonist',
+      description: data.protagonist.description || '',
+      relationships: '',
+      currentState: {
+        emotionalState: 'Determined',
+        visibleGoal: data.protagonist.goal || '',
+        hiddenNeed: '',
+        currentFear: data.protagonist.fear || '',
+        dominantBelief: '',
+        emotionalWound: '',
+        pressureLevel: 'Low',
+        currentKnowledge: '',
+        indicator: 'stable',
+      },
+      canonStatus: 'draft',
+      source: 'user-entered',
+    });
+  }
 
   // Antagonist — only create a Character if type is 'character'
-  if (data.antagonist.type === 'character') {
+  if (data.antagonist.type === 'character' && data.antagonist.name.trim()) {
     characters.push({
       id: crypto.randomUUID(),
       name: data.antagonist.name,
@@ -56,22 +57,21 @@ export function convertGenesisToStory(data: GenesisData): Partial<StoryState> {
     });
   }
 
-  // For all antagonist types, create a conflict
-  const conflictTitle =
-    data.antagonist.type === 'character'
-      ? `${data.protagonist.name} vs ${data.antagonist.name}`
-      : data.antagonist.type === 'force'
-        ? `${data.protagonist.name} vs ${data.antagonist.name}`
-        : `${data.protagonist.name}'s inner conflict: ${data.antagonist.name}`;
-
-  conflicts.push({
-    id: crypto.randomUUID(),
-    title: conflictTitle,
-    description: data.antagonist.description || data.antagonist.motivation || '',
-    status: 'active',
-    canonStatus: 'draft',
-    source: 'user-entered',
-  });
+  if (data.antagonist.name.trim()) {
+    const conflictTitle = !data.protagonist.name.trim()
+      ? data.antagonist.name
+      : data.antagonist.type === 'internal'
+        ? `${data.protagonist.name}'s inner conflict: ${data.antagonist.name}`
+        : `${data.protagonist.name} vs ${data.antagonist.name}`;
+    conflicts.push({
+      id: crypto.randomUUID(),
+      title: conflictTitle,
+      description: data.antagonist.description || data.antagonist.motivation || '',
+      status: 'active',
+      canonStatus: 'draft',
+      source: 'user-entered',
+    });
+  }
 
   // World rules
   for (const rule of data.world.rules) {
@@ -108,9 +108,7 @@ export function convertGenesisToStory(data: GenesisData): Partial<StoryState> {
     });
   }
 
-  // Tones are collected by the wizard (and gate the genre-tone step) but were
-  // previously discarded on create. Fold them into the style profile so they
-  // reach StoryState and inform the AI's voice.
+  // Keep the author's chosen tones as a style profile.
   const style_profile = (data.tones ?? []).map(t => t.trim()).filter(Boolean).join(', ');
 
   return {

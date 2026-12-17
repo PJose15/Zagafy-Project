@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
+import { TypeSettings, useTypography } from '@/components/folio/typography';
+import { supportsFlow } from '@/lib/editor/flow-document';
 import { useMicroPrompt } from '@/hooks/use-micro-prompt';
 import { useFlowAutosave } from '@/hooks/use-flow-autosave';
 import { useSession } from '@/lib/session';
@@ -65,7 +67,9 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
   const t = useTranslations('flow.editor');
   const { session, setFlowChapterId } = useSession();
   const { state } = useStory();
-  const { scheduleAutosave, saveNow, initialContent } = useFlowAutosave(chapterId);
+  const settings = useTypography();
+  const room = useTranslations('writingRoom');
+  const { scheduleAutosave, saveNow, initialContent, snapshot } = useFlowAutosave(chapterId);
   const { prompt, isLoading, fetchPrompt, clearPrompt } = useMicroPrompt();
   const { toast } = useToast();
   const { confirm } = useConfirm();
@@ -125,7 +129,7 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
   const [toolbarMessage, setToolbarMessage] = useState<'unsupported' | 'denied' | null>(null);
 
   // Version history state
-  const chapterVersions = useChapterVersions(chapterId, initialContent);
+  const chapterVersions = useChapterVersions(chapterId, chapter?.content ?? initialContent);
   const [versionPanelOpen, setVersionPanelOpen] = useState(false);
   const [compareOpen, setCompareOpen] = useState(false);
 
@@ -135,7 +139,7 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
   const sessionStartOffsetRef = useRef<number>(initialContent.length);
   // Full content snapshot at no-retreat arm time — Burn restores this string.
   // A plain slice(0, offset) would corrupt text after any mid-document edit.
-  const sessionStartContentRef = useRef<string>(initialContent);
+  const sessionStartContentRef = useRef<string>(chapter?.content ?? initialContent);
   const noRetreatStartTimeRef = useRef<number>(0);
   const noRetreatStartWordCountRef = useRef<number>(0);
   // Word count when this flow session started (the editor is keyed by chapterId,
@@ -171,7 +175,7 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
     const config = getAdaptiveConfig(session.blockType);
     if (config.noRetreat && !noRetreatMode) {
       sessionStartOffsetRef.current = content.length;
-      sessionStartContentRef.current = content;
+      sessionStartContentRef.current = snapshot();
       noRetreatStartTimeRef.current = Date.now();
       noRetreatStartWordCountRef.current = wordCount;
       setNoRetreatMode(true);
@@ -309,12 +313,12 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
     } else {
       // Turning on — capture session start
       sessionStartOffsetRef.current = content.length;
-      sessionStartContentRef.current = content;
+      sessionStartContentRef.current = snapshot();
       noRetreatStartTimeRef.current = Date.now();
       noRetreatStartWordCountRef.current = wordCount;
       setNoRetreatMode(true);
     }
-  }, [noRetreatMode, content, wordCount]);
+  }, [noRetreatMode, content, wordCount, snapshot]);
 
   const handleNoRetreatSave = useCallback(() => {
     setNoRetreatMode(false);
@@ -324,8 +328,9 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
   const handleNoRetreatBurn = useCallback(() => {
     // Revert to the exact content snapshotted when the session was armed
     const originalContent = sessionStartContentRef.current;
-    setContent(originalContent);
-    scheduleAutosave(originalContent);
+    const plain = getPlainText(originalContent);
+    setContent(plain);
+    scheduleAutosave(plain, originalContent);
     setNoRetreatMode(false);
     setNoRetreatEndOpen(false);
   }, [scheduleAutosave]);
@@ -523,7 +528,7 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-[150] bg-parchment-200 flex flex-col">
+    <div className="flow-page fixed inset-0 z-[150] bg-parchment-200 flex flex-col" style={settings.style}>
       <MomentumGlow momentum={momentum} />
 
       {/* Voice banner */}
@@ -535,7 +540,7 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
 
       {/* Header — fades to near-zero while typing, whispers back on pause */}
       <div
-        className={`relative z-10 flex items-center justify-between px-6 py-3 border-b border-sepia-300/30 transition-opacity ease-out ${
+        className={`flow-header relative z-20 flex items-center justify-between px-6 py-3 border-b border-sepia-300/30 transition-opacity ease-out ${
           chromeDimmed ? 'opacity-[0.06] duration-1000 pointer-events-none' : 'opacity-100 duration-500'
         }`}
       >
@@ -552,7 +557,8 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
           </h2>
           <span className="text-xs text-sepia-600">{t('words', { count: wordCount })}</span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flow-actions flex items-center gap-2">
+          <TypeSettings settings={settings} flow />
           <div className="relative">
             <button
               onClick={() => setVersionPanelOpen(!versionPanelOpen)}
@@ -571,9 +577,14 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
                 versions={chapterVersions.versions}
                 activeVersionId={chapterVersions.activeVersion?.id ?? null}
                 onSwitch={(id) => {
+                  const version = chapterVersions.versions.find(v => v.id === id);
+                  if (version && !supportsFlow(version.content)) {
+                    toast(room('flowRich'), 'info');
+                    return;
+                  }
                   // Save current content to current version before switching
                   if (chapterVersions.activeVersion) {
-                    chapterVersions.createVersion(content, chapterVersions.activeVersion.label + t('autoSuffix'), 'auto-snapshot');
+                    chapterVersions.createVersion(snapshot(), chapterVersions.activeVersion.label + t('autoSuffix'), 'auto-snapshot');
                   }
                   const target = chapterVersions.switchVersion(id);
                   if (target) {
@@ -581,7 +592,7 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
                     // the flow textarea works in plain text.
                     const plain = getPlainText(target.content);
                     setContent(plain);
-                    scheduleAutosave(plain);
+                    scheduleAutosave(plain, target.content);
                   }
                   setVersionPanelOpen(false);
                 }}
@@ -589,7 +600,7 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
                 onMarkCanonical={chapterVersions.markCanonical}
                 onDelete={chapterVersions.remove}
                 onCreate={() => {
-                  chapterVersions.createVersion(content, t('versionLabel', { letter: String.fromCharCode(65 + chapterVersions.versionCount) }), 'manual');
+                  chapterVersions.createVersion(snapshot(), t('versionLabel', { letter: String.fromCharCode(65 + chapterVersions.versionCount) }), 'manual');
                   setVersionPanelOpen(false);
                 }}
                 onCompare={() => {
@@ -698,7 +709,7 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
       )}
 
       {/* Editor */}
-      <div className="relative z-10 flex-1 flex flex-col items-center px-4 py-8">
+      <div className="relative z-10 flex-1 min-h-0 flex flex-col items-center px-4 py-8">
         <textarea
           ref={textareaRef}
           value={content}
@@ -706,8 +717,8 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
           onKeyDown={handleKeyDown}
           autoFocus
           placeholder={t('placeholder')}
-          className="w-full max-w-3xl flex-1 bg-transparent text-sepia-900 text-lg leading-relaxed font-serif placeholder-sepia-600 focus:outline-none resize-none"
-          spellCheck={false}
+          className="flow-text w-full max-w-3xl flex-1 bg-transparent text-sepia-900 text-lg leading-relaxed font-serif placeholder-sepia-600 focus:outline-none resize-none"
+          spellCheck={settings.prefs.check}
         />
 
         {/* Block detector prompt */}

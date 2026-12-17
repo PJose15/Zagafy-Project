@@ -34,12 +34,13 @@ function SectionHeader({ icon, title, editLabel, onEdit }: { icon: React.ReactNo
 
 export function GenesisSummary({ data, onEdit, onCreate, isCreating }: GenesisSummaryProps) {
   const t = useTranslations('genesisSummary');
+  const a = useTranslations('arrival');
   const tg = useTranslations('genesis');
   return (
     <motion.div {...fadeUp} className="space-y-6 max-w-2xl mx-auto">
       <div className="text-center space-y-2">
         <h2 className="text-3xl font-serif font-bold text-sepia-900">{data.projectName}</h2>
-        <p className="text-sepia-600 italic">{data.logline}</p>
+        <p className="text-sepia-600 italic">{data.logline || a('later')}</p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -52,6 +53,7 @@ export function GenesisSummary({ data, onEdit, onCreate, isCreating }: GenesisSu
             onEdit={() => onEdit('genre-tone')}
           />
           <div className="flex flex-wrap gap-1.5">
+            {!data.genres.length && !data.tones.length && <p>{a('later')}</p>}
             {data.genres.map(g => (
               <span key={g} className="text-xs bg-forest-700/10 text-forest-700 px-2 py-0.5 rounded-full">{g}</span>
             ))}
@@ -69,7 +71,7 @@ export function GenesisSummary({ data, onEdit, onCreate, isCreating }: GenesisSu
             editLabel={t('editAria', { title: t('world') })}
             onEdit={() => onEdit('world')}
           />
-          <p className="text-sm text-sepia-700">{data.world.setting}</p>
+          <p className="text-sm text-sepia-700">{data.world.setting || a('later')}</p>
           {data.world.timePeriod && (
             <p className="text-xs text-sepia-600 mt-1">{data.world.timePeriod}</p>
           )}
@@ -90,7 +92,7 @@ export function GenesisSummary({ data, onEdit, onCreate, isCreating }: GenesisSu
             editLabel={t('editAria', { title: t('protagonist') })}
             onEdit={() => onEdit('protagonist')}
           />
-          <p className="text-sm font-medium text-sepia-800">{data.protagonist.name}</p>
+          <p className="text-sm font-medium text-sepia-800">{data.protagonist.name || a('later')}</p>
           {data.protagonist.description && (
             <p className="text-xs text-sepia-600 mt-1">{data.protagonist.description}</p>
           )}
@@ -111,8 +113,8 @@ export function GenesisSummary({ data, onEdit, onCreate, isCreating }: GenesisSu
             onEdit={() => onEdit('antagonist')}
           />
           <p className="text-sm font-medium text-sepia-800">
-            {data.antagonist.name}
-            <span className="text-xs text-sepia-600 ml-2">({tg(`antagonistType.${data.antagonist.type}`)})</span>
+            {data.antagonist.name || a('later')}
+            {data.antagonist.name && <span className="text-xs text-sepia-600 ml-2">({tg(`antagonistType.${data.antagonist.type}`)})</span>}
           </p>
           {data.antagonist.description && (
             <p className="text-xs text-sepia-600 mt-1">{data.antagonist.description}</p>
@@ -132,7 +134,7 @@ export function GenesisSummary({ data, onEdit, onCreate, isCreating }: GenesisSu
       >
         <BrassButton size="lg" onClick={onCreate} disabled={isCreating}>
           {isCreating && <Loader2 size={16} className="animate-spin mr-2" aria-hidden="true" />}
-          {isCreating ? t('creating') : t('create')}
+          {isCreating ? t('creating') : a('start')}
         </BrassButton>
       </motion.div>
     </motion.div>

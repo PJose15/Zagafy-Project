@@ -10,7 +10,7 @@ import { useStory } from '@/lib/store';
 import { recentChapters, writeUrl } from '@/lib/folio/bookmark';
 import { wordCount } from '@/lib/editor/serialization';
 import { useModalHygiene } from '@/hooks/use-modal-hygiene';
-import { navItems } from '@/components/antiquarian/parchment-sidebar';
+import { pageLabel, searchablePages } from '@/components/antiquarian/parchment-sidebar';
 
 /** Anything (the sidebar hint chip, a future button) can open the catalog by
     dispatching this event — avoids threading state through the shell. */
@@ -40,6 +40,7 @@ interface CatalogEntry {
  */
 export function CardCatalog() {
   const t = useTranslations('catalog');
+  const folio = useTranslations('folio');
   const tNav = useTranslations('nav');
   const router = useRouter();
   const { state } = useStory();
@@ -99,15 +100,15 @@ export function CardCatalog() {
   const results = useMemo<CatalogEntry[]>(() => {
     if (!open) return [];
     const q = query.trim().toLowerCase();
-    const pages = navItems
+    const pages = searchablePages
+      .filter(n => !q || [pageLabel(n.key, tNav, folio), tNav(n.key), n.href].some(label => label.toLowerCase().includes(q)))
       .map(n => ({
         id: `page-${n.key}`,
         href: n.href,
-        label: tNav(n.key),
+        label: pageLabel(n.key, tNav, folio),
         icon: <n.icon size={15} aria-hidden="true" className="text-brass-600 shrink-0" />,
         section: 'pages' as const,
-      }))
-      .filter(p => !q || p.label.toLowerCase().includes(q));
+      }));
     const chapters = state.chapters
       .map((c, i) => ({
         id: `chapter-${c.id}`,
@@ -192,19 +193,19 @@ export function CardCatalog() {
     const recent: CatalogEntry[] = q
       ? []
       : recentKeys
-          .map(key => navItems.find(n => n.key === key))
-          .filter((n): n is (typeof navItems)[number] => !!n)
+          .map(key => searchablePages.find(n => n.key === key))
+          .filter((n): n is (typeof searchablePages)[number] => !!n)
           .slice(0, 4)
           .map(n => ({
             id: `recent-${n.key}`,
             href: n.href,
-            label: tNav(n.key),
+            label: pageLabel(n.key, tNav, folio),
             icon: <History size={15} aria-hidden="true" className="text-sepia-500 shrink-0" />,
             section: 'recent' as const,
           }));
 
     return [...recent, ...actions.slice(0, q ? 8 : 5), ...pages.slice(0, q ? 12 : 7), ...chapters.slice(0, 8)];
-  }, [query, state.chapters, recentKeys, tNav, t, router, open]);
+  }, [query, state.chapters, recentKeys, tNav, folio, t, router, open]);
 
   const clamped = Math.min(active, Math.max(results.length - 1, 0));
 

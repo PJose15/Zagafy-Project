@@ -59,6 +59,14 @@ export const navItems = [
   { key: 'publishing', href: '/publishing', icon: Send },
 ] as const;
 
+export function pageLabel(key: string, nav: (key: string) => string, folio: (key: string) => string) {
+  if (key === 'write') return nav('manuscript');
+  if (key === 'manuscript') return folio('manage');
+  return nav(key);
+}
+
+export const searchablePages = [...navItems, { key: 'settings', href: '/settings', icon: Settings }];
+
 export function ParchmentSidebar() {
   const pathname = usePathname();
   const t = useTranslations('nav');
@@ -99,7 +107,7 @@ export function ParchmentSidebar() {
       if (!item) return null;
       return (
         <Link key={key} href={item.href} aria-current={pathname === item.href ? 'page' : undefined}>
-          <item.icon size={17} />{item.key === 'manuscript' ? f('manage') : item.key === 'write' ? t('manuscript') : t(item.key)}
+          <item.icon size={17} />{pageLabel(item.key, t, f)}
         </Link>
       );
     });
@@ -175,7 +183,7 @@ export function WorkspaceHeader() {
   return (
     <header className="workspace-header print:hidden">
       <Link href="/projects" title={f('library')}><BookOpen size={18}/><span>{state.title || f('newBook')}</span></Link>
-      {page && <span className="breadcrumb"> /　{t(page.key)}</span>}
+      {page && <span className="breadcrumb"> /　{t(page.key === 'write' ? 'manuscript' : page.key)}</span>}
       <button aria-label={f('search')} onClick={() => window.dispatchEvent(new Event('zagafy:open-catalog'))}>
         <Search size={18}/><span>{f('search')} <kbd>⌘ K</kbd></span>
       </button>

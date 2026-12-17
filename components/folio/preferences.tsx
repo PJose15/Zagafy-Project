@@ -27,7 +27,6 @@ export function useWorkspace() {
 // Keep the shell mounted while lighting changes. Only a fresh entry through
 // the root URL should consult startup preferences, never a link back to Desk.
 export function WorkspaceController() {
-  const prefs = useWorkspace();
   const router = useRouter();
   const entered = useRef(false);
   useEffect(() => {
@@ -38,6 +37,11 @@ export function WorkspaceController() {
     if (start !== 'desk') router.replace(start === 'library' ? '/projects' : '/write');
   }, [router]);
 
+  return <WorkspaceLighting />;
+}
+
+export function WorkspaceLighting() {
+  const prefs = useWorkspace();
   useLayoutEffect(() => {
     const apply = () => { document.body.dataset.folio = lightAt(prefs, new Date()); };
     apply();

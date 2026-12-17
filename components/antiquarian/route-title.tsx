@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { navItems } from '@/components/antiquarian/parchment-sidebar';
+import { navItems, pageLabel } from '@/components/antiquarian/parchment-sidebar';
 
 /**
  * P1 — per-route document titles: every browser tab used to read just
@@ -14,6 +14,7 @@ export function RouteTitle() {
   const pathname = usePathname();
   const t = useTranslations('nav');
 
+  const f = useTranslations('folio');
   useEffect(() => {
     let key: string | undefined;
     if (pathname === '/') {
@@ -23,7 +24,7 @@ export function RouteTitle() {
     } else {
       key = navItems.find(n => n.href !== '/' && pathname.startsWith(n.href))?.key;
     }
-    document.title = key ? `${t(key)} · Zagafy` : 'Zagafy';
+    document.title = key ? `${pageLabel(key, t, f)} · Zagafy` : 'Zagafy';
 
     // G3: keep a small most-recently-visited ledger for the Card Catalog.
     if (key && key !== 'settings') {
@@ -36,7 +37,7 @@ export function RouteTitle() {
         /* the catalog simply shows no recents */
       }
     }
-  }, [pathname, t]);
+  }, [pathname, t, f]);
 
   return null;
 }

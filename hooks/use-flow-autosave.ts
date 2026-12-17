@@ -5,18 +5,18 @@ import { useTranslations } from 'next-intl';
 import { useStory } from '@/lib/store';
 import {
   getPlainText,
-  buildLexicalStateFromText,
   isLexicalJson,
   hasFormatting,
 } from '@/lib/editor/serialization';
+import { FlowDocument } from '@/lib/editor/flow-document';
 import { addVersion } from '@/lib/types/chapter-version';
 
 /**
  * CB-07 — Flow mode edits plain text in a <textarea>, but chapter content is
  * stored as Lexical JSON (shared with the Manuscript rich-text editor). This
  * hook bridges the two: it hands the textarea plain text on load and writes
- * Lexical JSON back on save. Before the first save of a session it snapshots
- * any pre-flow rich formatting so flattening it stays recoverable.
+ * Lexical JSON back on save, preserving existing formatting and recording
+ * a pre-session recovery version on the first change.
  */
 export function useFlowAutosave(chapterId: string | null) {
   // i18n: auto-snapshot labels are stored strings shown in the version
@@ -24,7 +24,7 @@ export function useFlowAutosave(chapterId: string | null) {
   const t = useTranslations('versionLabels');
   const { state, setState } = useStory();
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const contentRef = useRef<string>('');
+  const documentRef = useRef<FlowDocument | null>(null);
 
   // Raw stored content (may be Lexical JSON) for the active chapter.
   const rawStored = chapterId
@@ -32,7 +32,7 @@ export function useFlowAutosave(chapterId: string | null) {
     : '';
 
   // Capture the pre-flow content per chapter so we can snapshot it once before
-  // flow flattens any formatting. Refreshed when the chapter switches (e.g. a
+  // edits begin. Refreshed when the chapter switches (e.g. a
   // scene change swaps chapterId without remounting).
   const originalRawRef = useRef(rawStored);
   const snapshotDoneRef = useRef(false);
@@ -43,17 +43,15 @@ export function useFlowAutosave(chapterId: string | null) {
     snapshotDoneRef.current = false;
     // Resync the pending-content buffer so a later flush can never write the
     // PREVIOUS chapter's text into this one (chapter swaps don't remount).
-    contentRef.current = getPlainText(originalRawRef.current);
+    documentRef.current = new FlowDocument(originalRawRef.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chapterId]);
 
   const save = useCallback(() => {
     if (!chapterId) return;
-    const plain = contentRef.current;
-    // Serialize plain text to the same Lexical state shape the editor consumes.
-    const json = JSON.stringify(buildLexicalStateFromText(plain));
+    const json = documentRef.current?.serialize();
+    if (!json) return;
 
-    // One-time per session: preserve pre-flow formatting before it's lost.
     if (!snapshotDoneRef.current) {
       snapshotDoneRef.current = true;
       const orig = originalRawRef.current;
@@ -73,8 +71,9 @@ export function useFlowAutosave(chapterId: string | null) {
   }, [chapterId, setState, t]);
 
   const scheduleAutosave = useCallback(
-    (content: string) => {
-      contentRef.current = content;
+    (content: string, version?: string) => {
+      if (version !== undefined) documentRef.current = new FlowDocument(version);
+      documentRef.current?.change(content);
       if (timerRef.current) clearTimeout(timerRef.current);
       timerRef.current = setTimeout(() => {
         // Null before saving — a non-null ref means "flush pending on
@@ -102,7 +101,7 @@ export function useFlowAutosave(chapterId: string | null) {
 
   const saveNow = useCallback(
     (content: string) => {
-      contentRef.current = content;
+      documentRef.current?.change(content);
       if (timerRef.current) {
         clearTimeout(timerRef.current);
         timerRef.current = null;
@@ -115,5 +114,6 @@ export function useFlowAutosave(chapterId: string | null) {
   // Plain text for the textarea — decodes stored Lexical JSON back to prose.
   const initialContent = getPlainText(rawStored);
 
-  return { scheduleAutosave, saveNow, initialContent };
+  const snapshot = useCallback(() => documentRef.current?.serialize() ?? rawStored, [rawStored]);
+  return { scheduleAutosave, saveNow, initialContent, snapshot };
 }

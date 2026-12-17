@@ -14,7 +14,8 @@ import { useReadingTimeLabel } from '@/lib/i18n/useReadingTimeLabel';
 import { FindReplaceDialog } from '@/components/manuscript/FindReplaceDialog';
 import { ManuscriptEditor } from '@/components/editor/ManuscriptEditor';
 import { getPlainText, wordCount, isLexicalJson } from '@/lib/editor/serialization';
-import { remember } from '@/lib/folio/bookmark';
+import Link from 'next/link';
+import { remember, writeUrl } from '@/lib/folio/bookmark';
 import { addVersion } from '@/lib/types/chapter-version';
 import { CommentsPanel } from '@/components/comments/CommentsPanel';
 import type { CommentSelection, ManuscriptComment } from '@/lib/types/comment';
@@ -74,6 +75,7 @@ function DraggableChapter({
 
 export default function ManuscriptPage() {
   const t = useTranslations('manuscript');
+  const room = useTranslations('writingRoom');
   const tStatus = useTranslations('canonStatus');
   const tCommon = useTranslations('common');
   const tVersionLabels = useTranslations('versionLabels');
@@ -476,7 +478,11 @@ export default function ManuscriptPage() {
                 <div className="p-6">
                   <div className="flex items-start justify-between mb-4">
                     <div className="flex items-center gap-3">
-                      <h2 className="text-2xl font-serif font-semibold text-sepia-900">{chapter.title}</h2>
+                      <h2 className="text-2xl font-serif font-semibold text-sepia-900">
+                        <Link className="hover:underline underline-offset-4" title={room('write')} href={writeUrl(chapter.id)}>
+                          {chapter.title}
+                        </Link>
+                      </h2>
                       {chapter.canonStatus && (
                         <WaxSealBadge status={chapter.canonStatus} />
                       )}

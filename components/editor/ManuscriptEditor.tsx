@@ -12,6 +12,8 @@ import {
   $isElementNode,
   $isTextNode,
   FORMAT_TEXT_COMMAND,
+  FORMAT_ELEMENT_COMMAND, IS_BOLD, IS_ITALIC, IS_UNDERLINE, IS_STRIKETHROUGH,
+  UNDO_COMMAND, REDO_COMMAND, CAN_UNDO_COMMAND, CAN_REDO_COMMAND,
   COMMAND_PRIORITY_LOW,
   KEY_DOWN_COMMAND,
   KEY_TAB_COMMAND,
@@ -36,7 +38,7 @@ import {
   Underline,
   Strikethrough,
   Quote,
-  Minus,
+  Minus, AlignLeft, AlignCenter, AlignRight, Undo2, Redo2,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { isLexicalJson, buildLexicalStateFromText } from '@/lib/editor/serialization';
@@ -50,6 +52,7 @@ import { COMMENT_ANCHOR_CONTEXT, type CommentSelection } from '@/lib/types/comme
 // ─── Types ───
 
 interface ManuscriptEditorProps {
+  centerLine?: boolean;
   bookmark?: { project: string; chapter: string };
   /** Initial content — plain text or Lexical JSON string */
   initialContent: string;
@@ -153,9 +156,52 @@ export function $applyBlockQuoteToSelection(): void {
   }
 }
 
+// Follow a collapsed caret on input and keyboard navigation only. Scrolling
+// through earlier pages or extending a selection should never fight the writer.
+function CenterLinePlugin() {
+  const [editor] = useLexicalComposerContext();
+  useEffect(() => {
+    let frame = 0;
+    const unregister = editor.registerUpdateListener(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const root = editor.getRootElement();
+        const selection = window.getSelection();
+        if (!root || document.activeElement !== root || !selection?.isCollapsed || !selection.rangeCount
+            || !root.contains(selection.focusNode)) return;
+        const rect = selection.getRangeAt(0).getBoundingClientRect();
+        const line = rect.height ? rect : selection.focusNode?.parentElement?.closest('p')?.getBoundingClientRect();
+        if (!line) return;
+        const offset = line.top + line.height / 2 - (window.visualViewport?.height ?? window.innerHeight) / 2;
+        if (Math.abs(offset) > 8) window.scrollBy({ top: offset, behavior: 'instant' });
+      });
+    });
+    return () => { unregister(); cancelAnimationFrame(frame); };
+  }, [editor]);
+  return null;
+}
+
 function ToolbarPlugin() {
   const [editor] = useLexicalComposerContext();
   const t = useTranslations('manuscriptEditor');
+
+  const room = useTranslations('writingRoom');
+  const [format, setFormat] = useState(0);
+  const [alignment, setAlignment] = useState('');
+  const [undo, setUndo] = useState(false);
+  const [redo, setRedo] = useState(false);
+
+  useEffect(() => mergeRegister(
+    editor.registerUpdateListener(({ editorState }) => editorState.read(() => {
+      const selection = $getSelection();
+      if (!$isRangeSelection(selection)) return;
+      setFormat(selection.format);
+      const block = selection.anchor.getNode().getTopLevelElement();
+      setAlignment($isElementNode(block) ? block.getFormatType() || 'left' : 'left');
+    })),
+    editor.registerCommand(CAN_UNDO_COMMAND, value => { setUndo(value); return false; }, COMMAND_PRIORITY_LOW),
+    editor.registerCommand(CAN_REDO_COMMAND, value => { setRedo(value); return false; }, COMMAND_PRIORITY_LOW),
+  ), [editor]);
 
   const formatText = (format: TextFormatType) => {
     editor.dispatchCommand(FORMAT_TEXT_COMMAND, format);
@@ -189,28 +235,42 @@ function ToolbarPlugin() {
   const dividerClass = 'w-px h-5 bg-sepia-300/40 mx-0.5';
 
   return (
-    <div className="flex items-center gap-0.5 px-3 py-2 border-b border-sepia-300/30 bg-parchment-100/80 rounded-t-lg flex-wrap">
-      <button type="button" onClick={() => formatText('bold')} className={btnClass} aria-label={t('bold')} title={t('boldTitle')}>
+    <div role="group" aria-label={room('format')}
+      onMouseDown={event => { if ((event.target as Element).closest('button')) event.preventDefault(); }}
+      className="format-strip flex items-center gap-0.5 px-3 py-2 border-b border-sepia-300/30 bg-parchment-100/80 rounded-t-lg flex-wrap">
+      <button type="button" aria-pressed={!!(format & IS_BOLD)} onClick={() => formatText('bold')} className={btnClass} aria-label={t('bold')} title={t('boldTitle')}>
         <Bold size={15} />
       </button>
-      <button type="button" onClick={() => formatText('italic')} className={btnClass} aria-label={t('italic')} title={t('italicTitle')}>
+      <button type="button" aria-pressed={!!(format & IS_ITALIC)} onClick={() => formatText('italic')} className={btnClass} aria-label={t('italic')} title={t('italicTitle')}>
         <Italic size={15} />
       </button>
-      <button type="button" onClick={() => formatText('underline')} className={btnClass} aria-label={t('underline')} title={t('underlineTitle')}>
+      <button type="button" aria-pressed={!!(format & IS_UNDERLINE)} onClick={() => formatText('underline')} className={btnClass} aria-label={t('underline')} title={t('underlineTitle')}>
         <Underline size={15} />
       </button>
-      <button type="button" onClick={() => formatText('strikethrough')} className={btnClass} aria-label={t('strikethrough')} title={t('strikethroughTitle')}>
+      <button type="button" aria-pressed={!!(format & IS_STRIKETHROUGH)} onClick={() => formatText('strikethrough')} className={btnClass} aria-label={t('strikethrough')} title={t('strikethroughTitle')}>
         <Strikethrough size={15} />
       </button>
 
       <div className={dividerClass} />
 
+      {([['left', AlignLeft], ['center', AlignCenter], ['right', AlignRight]] as const).map(([side, Icon]) =>
+        <button key={side} type="button" className={btnClass} title={room(side)} aria-label={room(side)}
+          aria-pressed={alignment === side} onClick={() => editor.dispatchCommand(FORMAT_ELEMENT_COMMAND, side)}>
+          <Icon size={15}/>
+        </button>
+      )}
+      <div className={dividerClass} />
       <button type="button" onClick={insertBlockQuote} className={btnClass} aria-label={t('blockQuote')} title={t('blockQuoteTitle')}>
         <Quote size={15} />
       </button>
       <button type="button" onClick={insertSceneBreak} className={btnClass} aria-label={t('sceneBreak')} title={t('sceneBreakTitle')}>
         <Minus size={15} />
       </button>
+      <div className={dividerClass} />
+      <button type="button" className={btnClass} disabled={!undo} title={room('undo')} aria-label={room('undo')}
+        onClick={() => editor.dispatchCommand(UNDO_COMMAND, undefined)}><Undo2 size={15}/></button>
+      <button type="button" className={btnClass} disabled={!redo} title={room('redo')} aria-label={room('redo')}
+        onClick={() => editor.dispatchCommand(REDO_COMMAND, undefined)}><Redo2 size={15}/></button>
     </div>
   );
 }
@@ -735,6 +795,7 @@ export function ManuscriptEditor({
   onChange,
   onPlainTextChange,
   spellCheck = true,
+  centerLine = false,
   placeholder,
   className = '',
   readOnly = false,
@@ -784,7 +845,7 @@ export function ManuscriptEditor({
               />
             }
             placeholder={
-              <div className="absolute top-3 left-4 text-sepia-600 pointer-events-none font-serif text-base">
+              <div className="draft-placeholder absolute top-3 left-4 text-sepia-600 pointer-events-none font-serif text-base">
                 {placeholderText}
               </div>
             }
@@ -793,6 +854,7 @@ export function ManuscriptEditor({
         </div>
         <OnChangePlugin onChange={handleChange} ignoreSelectionChange />
         <HistoryPlugin />
+        {centerLine && <CenterLinePlugin />}
         {bookmark && <BookmarkPlugin {...bookmark} />}
         {!readOnly && <AutoFormatPlugin />}
         {!readOnly && (onCommentSelection || onCommentShortcut) && (

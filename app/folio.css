@@ -298,14 +298,14 @@ body[data-folio=night] .folio-hero::before{
   box-shadow:4px 4px var(--wash),5px 5px var(--line),9px 9px var(--wash),0 8px 18px #42210520;
 }
 .draft-bar{min-height:58px;border-bottom:1px solid var(--line);gap:5px;position:relative;z-index:1}
-.draft-bar select{max-width:37%;min-width:0;font-size:14px;text-overflow:ellipsis;padding:6px 0}
+.draft-bar>select{max-width:37%;min-width:0;font-size:14px;text-overflow:ellipsis;padding:6px 0}
 .draft-bar option{background:var(--page)}
 .ref-button{width:auto;color:var(--action);margin-left:auto;padding-inline:8px}
 .draft-heading{text-align:center;position:relative;padding:32px 0 14px}
 .draft-heading input{display:block;width:100%;text-align:center;font-size:clamp(32px,3.25vw,54px);margin:9px auto 13px;color:var(--ink)}
 .ribbon{position:absolute;top:0;left:5%;height:68px;width:33px;line-height:56px;background:linear-gradient(90deg,#782016,#aa3524,#861e15);color:#efc782;clip-path:polygon(0 0,100% 0,100% 100%,50% 80%,0 100%)}
 .paper .folio-editor{margin:auto;max-width:720px;background:none;border:0}
-.paper .folio-editor>div:first-child{justify-content:center;flex-wrap:wrap;border:0;background:none}
+.paper .folio-editor>.format-strip{justify-content:center}
 .paper .manuscript-editor-content{
   font:420 20px/1.63 var(--font-serif);max-height:none;min-height:45dvh;color:var(--ink);overflow:visible;
 }
@@ -382,8 +382,6 @@ body[data-folio=night] .folio-hero::before{
   .draft-heading{padding-top:23px}
   .ribbon{width:23px;height:46px;line-height:36px}
   .paper .manuscript-editor-content{padding:12px 6px;min-height:42dvh;font-size:19px}
-  .paper .folio-editor>div:first-child{gap:1px;padding:4px}
-  .paper .folio-editor>div:first-child button{padding:7px}
   .desk-line{gap:7px}
   .references{max-height:84dvh;overscroll-behavior:contain}
   .prefs{padding:16px}
@@ -403,4 +401,141 @@ body[data-folio=night] .folio-hero::before{
 @media print{
   .folio-side,.workspace-header,.folio-bottom,.references,.draft-bar,.ribbon,.paper footer,.paper .folio-editor>div:first-child{display:none}
   .folio-main,.paper,.paper .manuscript-editor-content{background:white;color:black;box-shadow:none;border:none;outline:none}
+}
+
+/* The same reading light follows the author through registration. */
+.arrival{
+  display:flex;gap:clamp(30px,8vw,140px);align-items:center;justify-content:center;
+  width:100%;min-height:100dvh;padding:var(--pad);background:var(--dust),var(--desk);background-blend-mode:soft-light;
+}
+.arrival-intro{width:min(100%,440px)}
+.arrival-intro::after{content:"";display:block;aspect-ratio:2;margin-top:24px;background:url('/folio/day.webp') center/contain no-repeat;mix-blend-mode:multiply}
+body[data-folio=night] .arrival-intro::after{
+  background-image:url('/folio/night.webp');background-size:cover;mix-blend-mode:normal;
+  mask-image:radial-gradient(ellipse closest-side,black 70%,transparent 117%);
+}
+.arrival .small-caps{display:flex;gap:10px;align-items:center}
+.arrival h1{margin-top:18px}
+.arrival p{font:420 21px/1.45 var(--font-serif);color:var(--muted);margin:16px 0 22px}
+.arrival-local{max-width:400px;border:1px solid var(--line);outline:1px solid var(--line);outline-offset:-6px;padding:36px;background:var(--page)}
+.arrival-local h2{font-size:30px}
+.arrival-local .f-button{width:fit-content}
+@media(max-width:860px){
+  .arrival{flex-direction:column;padding:36px 16px}
+  .arrival-intro::after{display:none}
+  .arrival-intro p{margin-bottom:0}
+  .arrival>div{max-width:100%}
+}
+
+/* Manuscript reading measure and tools */
+.paper{container-type:inline-size}
+.draft-bar :is(.flow-link,.focus-trigger){width:auto;padding:0 10px;gap:7px}
+.draft-bar .focus-trigger{border:1px solid var(--line);color:var(--action)}
+.type-button{font:550 21px/1 var(--font-serif);letter-spacing:-.03em}
+.type-panel{
+  position:fixed;inset:0 24px 0 auto;margin:auto 0;width:min(342px,calc(100% - 28px));
+  max-height:calc(100dvh - 32px);border:1px solid var(--gold);border-radius:4px;
+  background:var(--page);box-shadow:0 14px 60px #20100842;
+}
+.type-panel::backdrop{background:#22100436}
+.type-panel>div{padding:20px 24px}
+.type-panel h2{font-size:26px}
+.type-panel label{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:16px 0;font:600 14px/1.4 var(--font-sans)}
+.type-panel select{flex:1;max-width:none;min-height:38px;background:var(--page);padding-inline:6px;border:1px solid var(--line);border-radius:3px}
+.type-panel input{accent-color:var(--action)}
+.type-panel input[type=range]{width:100%;cursor:pointer}
+.type-panel input[type=checkbox]{width:17px;height:17px}
+.type-panel label span{margin-left:auto;font-weight:450}
+.type-panel .type-specimen{font:420 var(--draft-size)/var(--draft-leading) var(--draft-face);text-align:center;background:var(--wash);padding:5px}
+.type-panel p[role=status]{font-size:13px;color:var(--muted);margin-top:12px}
+.paper .folio-editor{max-width:none}
+.paper .manuscript-editor-content,.paper .draft-placeholder,.flow-page textarea.flow-text{
+  font:400 var(--draft-size)/var(--draft-leading) var(--draft-face);
+  color:var(--ink);caret-color:var(--action);tab-size:4;
+}
+.paper .folio-editor>.relative,.flow-page .flow-text{
+  font:400 var(--draft-size)/var(--draft-leading) var(--draft-face);
+  width:100%;max-width:var(--draft-width);margin-inline:auto;
+}
+.paper .draft-placeholder{font-style:italic;color:var(--muted)}
+.paper .manuscript-editor-content p{line-height:inherit;min-height:1lh}
+.paper .manuscript-editor-content{scroll-margin-block:76px;padding-bottom:12dvh}
+.paper .manuscript-editor-content:focus-visible{outline:1px solid color-mix(in srgb,var(--gold) 25%,transparent)}
+.paper .manuscript-editor-content p[style*="text-align: center"]{letter-spacing:normal;margin:0;color:inherit}
+.paper .folio-editor>.format-strip{
+  position:sticky;z-index:2;top:0;padding:6px 0;margin-bottom:14px;
+  background:var(--page);border-block:1px solid var(--line);border-radius:0;
+}
+.paper .format-strip button{display:grid;place-items:center;min-width:34px;min-height:34px;color:var(--muted)}
+.format-strip button[aria-pressed=true]{background:var(--wash);color:var(--action);box-shadow:inset 0 -2px var(--gold)}
+.chapter-step{display:flex;align-items:center;justify-content:center;gap:2px}
+.chapter-step small{font:500 13px var(--font-sans)}
+:is(.chapter-step,.format-strip) button:disabled{cursor:default;opacity:.35}
+.writing[data-center=true] .manuscript-editor-content{padding-bottom:48dvh}
+@container(max-width:740px){
+  .draft-bar :is(.ref-button,.flow-link,.focus-trigger) span{display:none}
+  .draft-bar :is(.flow-link,.focus-trigger){padding:0;width:36px}
+  .draft-bar{gap:0}
+  .draft-bar>select{flex:1}
+}
+@container(max-width:490px){
+  .draft-bar{flex-wrap:wrap;padding-block:6px;justify-content:space-between}
+  .draft-bar>select{max-width:none;flex:1 0 calc(100% - 42px)}
+  .draft-bar .ref-button{margin-left:0}
+  .draft-bar .ref-button span{display:inline}
+  .draft-bar .ref-button{width:auto;padding:0 6px}
+  .paper .folio-editor>.format-strip{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:0;padding:4px 0}
+  .paper .format-strip>div{display:none}
+  .paper .format-strip button{min-width:0;min-height:38px;padding:4px}
+  .paper footer{flex-wrap:wrap}
+  .chapter-step:not(:empty){order:3;width:100%;margin-top:8px}
+}
+@container(max-width:325px){
+  .draft-bar .ref-button span{display:none}
+  .paper .folio-editor>.format-strip{display:grid;grid-template-columns:repeat(6,1fr)}
+}
+@media(max-width:610px){
+  .type-panel{inset:0;margin:auto}
+  .paper .draft-placeholder{left:6px}
+}
+
+/* Keep the same Lexical instance, selection and undo stack in Focus. */
+body:has(.writing[data-focus=true]) :is(.folio-side,.folio-bottom,.workspace-header){display:none}
+.writing[data-focus=true]{padding:0;max-width:none}
+.writing[data-focus=true] .paper{
+  width:100%;min-height:100dvh;border:0;outline:none;box-shadow:none;
+  background:var(--dust),var(--page);background-blend-mode:soft-light;
+}
+.writing[data-focus=true] :is(.draft-heading,.format-strip,.chapter-step),
+.writing[data-focus=true] .draft-bar>:not(.focus-title,.focus-trigger,.type-button,dialog){display:none}
+.writing[data-focus=true] .draft-bar{
+  position:sticky;top:0;z-index:4;max-width:952px;margin:0 auto 7dvh;min-height:60px;
+  background:var(--page);flex-wrap:nowrap;
+}
+.focus-title{font:italic 18px var(--font-serif);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:auto}
+.writing[data-focus=true] .manuscript-editor-content{min-height:70dvh;outline:none}
+.writing[data-focus=true] .paper footer{max-width:952px;margin-inline:auto}
+@media print{
+  .paper .folio-editor>.format-strip,.paper .draft-bar{display:none}
+}
+
+.flow-page{
+  background:radial-gradient(ellipse at 50% 2%,var(--glow),transparent 65%),var(--dust),var(--page);
+  background-blend-mode:normal,soft-light,normal;color:var(--ink);
+}
+.flow-header{gap:12px;color:var(--muted);border-color:var(--line)}
+.flow-header :is(h2,button,span){color:inherit}
+.flow-header:focus-within,.flow-header:has(dialog[open]){opacity:1;pointer-events:auto}
+.flow-header>div:first-child{min-width:0}
+.flow-header>div:first-child>span{flex-shrink:0}
+.flow-actions{flex-wrap:wrap;justify-content:flex-end}
+.flow-actions>button{min-height:36px}
+.flow-page textarea.flow-text{padding:6px 8px 30dvh;min-height:0;scroll-padding-bottom:10dvh}
+.flow-page textarea.flow-text:focus-visible{outline:1px solid var(--line);box-shadow:none}
+.flow-page .flow-text::placeholder{color:var(--muted);font-style:italic}
+@media(max-width:960px){
+  .flow-header{padding:10px 14px;display:block}
+  .flow-header>div:first-child{justify-content:space-between}
+  .flow-actions{justify-content:center;gap:2px}
+  .flow-actions>button{padding-inline:6px}
 }

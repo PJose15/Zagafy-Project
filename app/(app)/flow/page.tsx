@@ -1,6 +1,8 @@
 'use client';
 
-import { remember } from '@/lib/folio/bookmark';
+import { useStory } from '@/lib/store';
+import { supportsFlow } from '@/lib/editor/flow-document';
+import { remember, writeUrl } from '@/lib/folio/bookmark';
 import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
@@ -46,6 +48,9 @@ export default function FlowPage() {
   const t = useTranslations('flow');
   const { session, setFlowChapterId } = useSession();
   const router = useRouter();
+  const room = useTranslations('writingRoom');
+  const { state } = useStory();
+  const chapter = state.chapters.find(ch => ch.id === session.flowChapterId);
   const [showSelect, setShowSelect] = useState(!session.flowChapterId);
 
   useEffect(() => {
@@ -59,7 +64,7 @@ export default function FlowPage() {
 
   const handleExit = () => {
     setFlowChapterId(null);
-    router.push('/manuscript');
+    router.push(chapter ? writeUrl(chapter.id) : '/manuscript');
   };
 
   const handleCloseSelect = () => {
@@ -70,7 +75,7 @@ export default function FlowPage() {
     }
   };
 
-  if (showSelect || !session.flowChapterId) {
+  if (showSelect || !session.flowChapterId || !chapter) {
     return (
       <div className="fixed inset-0 z-[100] bg-mahogany-950">
         <ChapterSelectModal
@@ -78,6 +83,22 @@ export default function FlowPage() {
           onClose={handleCloseSelect}
         />
       </div>
+    );
+  }
+
+  if (!supportsFlow(chapter.content)) {
+    return (
+      <section className="folio desk-page">
+        <h1>{chapter.title}</h1>
+        <p className="my-5">{room('flowRich')}</p>
+        <div className="begin-links">
+          <button className="f-button primary" onClick={() => {
+            setFlowChapterId(null);
+            router.push(writeUrl(chapter.id) + '&focus=1');
+          }}>{room('focus')}</button>
+          <button className="f-button" onClick={() => setShowSelect(true)}>{room('chapterList')}</button>
+        </div>
+      </section>
     );
   }
 
