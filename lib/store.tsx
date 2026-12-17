@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
+import { useTranslations } from 'next-intl';
 import { StoreSkeleton } from '@/components/antiquarian/StoreSkeleton';
 import {
   migrateFromLocalStorage,
@@ -222,6 +223,8 @@ export const defaultState: StoryState = {
 };
 
 interface StoryContextType {
+  saveStatus: 'saving' | 'saved' | 'failed';
+  projectId: string;
   state: StoryState;
   setState: React.Dispatch<React.SetStateAction<StoryState>>;
   updateField: <K extends keyof StoryState>(field: K, value: StoryState[K]) => void;
@@ -263,8 +266,12 @@ async function hydrateFromDexie(projectId: string = getActiveProjectId()): Promi
 }
 
 export function StoryProvider({ children }: { children: React.ReactNode }) {
+  const t = useTranslations('folio');
   const [state, setState] = useState<StoryState>(defaultState);
   const [isLoaded, setIsLoaded] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [savedState, setSavedState] = useState<StoryState | null>(null);
+  const [projectId, setProjectId] = useState('');
   const channelRef = useRef<BroadcastChannel | null>(null);
   // The project the store is currently bound to. Persist writes target this id;
   // a project switch updates it and re-hydrates.
@@ -314,15 +321,19 @@ export function StoryProvider({ children }: { children: React.ReactNode }) {
       }
 
       const loaded = await hydrateFromDexie(activeId);
+      if (activeProjectIdRef.current !== activeId) return;
       lastPersistedChaptersRef.current = {
         projectId: activeId,
         ids: new Set(loaded.chapters.map(ch => ch.id)),
       };
+      setProjectId(activeId);
+      setSavedState(loaded);
+      lastRemoteStateRef.current = loaded;
       setState(loaded);
       setIsLoaded(true);
     }
 
-    loadState();
+    loadState().catch(() => setLoadFailed(true));
   }, []);
 
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -399,43 +410,56 @@ export function StoryProvider({ children }: { children: React.ReactNode }) {
     // Bind the save to the project active at SCHEDULING time — reading the ref
     // when the timer fires can write project A's state under project B's id if
     // a switch happened mid-debounce.
-    const pid = activeProjectIdRef.current;
+    const pid = projectId;
+    if (pid !== activeProjectIdRef.current) return;
     pendingSaveRef.current = { state, projectId: pid };
     saveTimerRef.current = setTimeout(async () => {
       pendingSaveRef.current = null;
       try {
         await persistState(state, pid);
+        if (pid !== activeProjectIdRef.current) return;
+        setSavedState(state);
         if (saveError) setSaveError(false);
       } catch {
-        if (!saveError) setSaveError(true);
+        if (pid === activeProjectIdRef.current && !saveError) setSaveError(true);
       }
     }, 500);
 
     return () => {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     };
-  }, [state, isLoaded, saveError, persistState]);
+  }, [state, isLoaded, saveError, persistState, projectId]);
 
   // Imperative flush — persist now and resolve when written. Adopts `next` into
   // store state and suppresses the debounce's duplicate write of the same ref.
   const saveNow = useCallback(async (next?: StoryState) => {
+    if (projectId !== activeProjectIdRef.current) throw new Error('The active book changed');
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    pendingSaveRef.current = null;
     const target = next ?? state;
     if (next) {
       lastRemoteStateRef.current = next;
       setState(next);
     }
-    await persistState(target, activeProjectIdRef.current);
-  }, [state, persistState]);
+    try {
+      await persistState(target, projectId);
+      if (projectId === activeProjectIdRef.current) {
+        setSavedState(target);
+        setSaveError(false);
+      }
+    } catch (err) {
+      if (projectId === activeProjectIdRef.current) setSaveError(true);
+      throw err;
+    }
+  }, [state, persistState, projectId]);
 
   // Cross-tab sync via BroadcastChannel (Dexie writes don't fire storage events)
   useEffect(() => {
-    if (typeof BroadcastChannel === 'undefined') return;
-
-    let channel: BroadcastChannel;
+    let channel: BroadcastChannel | null = null;
     try {
       channel = new BroadcastChannel(SYNC_CHANNEL);
     } catch {
-      return;
+      // A missing cross-tab channel must not disable same-tab book switches.
     }
     channelRef.current = channel;
 
@@ -448,6 +472,8 @@ export function StoryProvider({ children }: { children: React.ReactNode }) {
         hydrateTimer = null;
         const pid = activeProjectIdRef.current;
         hydrateFromDexie(pid).then(next => {
+          if (pid !== activeProjectIdRef.current || pendingSaveRef.current) return;
+          setSavedState(next);
           lastRemoteStateRef.current = next;
           // Adopt the hydrated chapter set as the deletion-diff baseline so a
           // chapter removed elsewhere isn't re-deleted on the next local save.
@@ -467,6 +493,10 @@ export function StoryProvider({ children }: { children: React.ReactNode }) {
     // value (localStorage), so every tab follows the switch.
     const switchActive = () => {
       const id = getActiveProjectId();
+      if (hydrateTimer) clearTimeout(hydrateTimer);
+      setIsLoaded(false);
+      setLoadFailed(false);
+      setSaveError(false);
       // Flush any pending debounced save to the OLD project before re-binding —
       // letting the timer fire after the ref moves would write the old
       // project's state under the new project's id.
@@ -481,6 +511,10 @@ export function StoryProvider({ children }: { children: React.ReactNode }) {
       }
       activeProjectIdRef.current = id;
       hydrateFromDexie(id).then(next => {
+        if (activeProjectIdRef.current !== id) return;
+        setProjectId(id);
+        setSavedState(next);
+        setIsLoaded(true);
         lastRemoteStateRef.current = next;
         lastPersistedChaptersRef.current = {
           projectId: id,
@@ -488,7 +522,7 @@ export function StoryProvider({ children }: { children: React.ReactNode }) {
         };
         setState(next);
       }).catch(() => {
-        // Ignore — switch hydration failed
+        if (activeProjectIdRef.current === id) setLoadFailed(true);
       });
     };
 
@@ -498,14 +532,14 @@ export function StoryProvider({ children }: { children: React.ReactNode }) {
       else if (e.data.type === PROJECT_CHANGED) switchActive();
     };
 
-    channel.addEventListener('message', handleMessage);
+    channel?.addEventListener('message', handleMessage);
     // Same-tab switch signal (BroadcastChannel does not deliver to the poster).
     window.addEventListener(PROJECT_CHANGED_EVENT, switchActive);
     return () => {
       if (hydrateTimer) clearTimeout(hydrateTimer);
-      channel.removeEventListener('message', handleMessage);
+      channel?.removeEventListener('message', handleMessage);
       window.removeEventListener(PROJECT_CHANGED_EVENT, switchActive);
-      channel.close();
+      channel?.close();
       channelRef.current = null;
     };
     // persistState is referentially stable (its only dep is a stable context fn).
@@ -533,12 +567,16 @@ export function StoryProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => ({ ...prev, [field]: value }));
   }, []);
 
+  if (loadFailed) {
+    return <div role="alert" className="p-6">{t('loadFailed')} <button onClick={() => location.reload()}>{t('tryAgain')}</button></div>;
+  }
   if (!isLoaded) {
     return <StoreSkeleton />;
   }
 
+  const saveStatus = saveError ? 'failed' : state === savedState ? 'saved' : 'saving';
   return (
-    <StoryContext.Provider value={{ state, setState, updateField, saveNow }}>
+    <StoryContext.Provider value={{ state, setState, updateField, saveNow, saveStatus, projectId }}>
       {saveError && (
         <div className="fixed top-0 left-0 right-0 z-[100] bg-red-900/90 text-red-100 text-sm text-center px-4 py-2 backdrop-blur">
           Storage quota exceeded — your changes may not be saved. Export your project from Settings.

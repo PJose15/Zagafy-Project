@@ -14,6 +14,7 @@ import { useReadingTimeLabel } from '@/lib/i18n/useReadingTimeLabel';
 import { FindReplaceDialog } from '@/components/manuscript/FindReplaceDialog';
 import { ManuscriptEditor } from '@/components/editor/ManuscriptEditor';
 import { getPlainText, wordCount, isLexicalJson } from '@/lib/editor/serialization';
+import { remember } from '@/lib/folio/bookmark';
 import { addVersion } from '@/lib/types/chapter-version';
 import { CommentsPanel } from '@/components/comments/CommentsPanel';
 import type { CommentSelection, ManuscriptComment } from '@/lib/types/comment';
@@ -152,6 +153,7 @@ export default function ManuscriptPage() {
       c.id === editingId ? { ...c, ...editForm } : c
     );
     updateField('chapters', updatedChapters as Chapter[]);
+    remember(editingId);
     toast(t('savedToast'), 'success');
     setEditingId(null);
     setIsNewItem(false);

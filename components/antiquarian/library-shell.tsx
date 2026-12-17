@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef } from 'react';
+import { usePathname } from 'next/navigation';
 import { MotionConfig } from 'motion/react';
 import { StoryProvider } from '@/lib/store';
 import { SessionProvider } from '@/lib/session';
@@ -12,6 +13,8 @@ import { CardCatalog } from '@/components/catalog/card-catalog';
 import { ShortcutsSheet } from '@/components/catalog/shortcuts-sheet';
 import { LevelUpCeremony } from '@/components/gamification/level-up-ceremony';
 import { RouteTitle } from '@/components/antiquarian/route-title';
+import { WorkspaceController, useWorkspace } from '@/components/folio/preferences';
+import { WorkspaceHeader } from '@/components/antiquarian/parchment-sidebar';
 import { DiagnosticGate } from '@/components/diagnostic/diagnostic-gate';
 import { useSessionTracker } from '@/hooks/use-session-tracker';
 import { useWordMilestones } from '@/hooks/use-word-milestones';
@@ -42,6 +45,9 @@ function StreakWarningToast() {
 }
 
 function LibraryShellInner({ children }: { children: React.ReactNode }) {
+  const { ritual } = useWorkspace();
+  const pathname = usePathname();
+  const writingOnly = ['/', '/write', '/projects', '/tools'].includes(pathname);
   const { pendingFlowScore, dismissFlowScore } = useSessionTracker();
   // A4: gold moments when the manuscript crosses a round word count.
   useWordMilestones();
@@ -58,14 +64,11 @@ function LibraryShellInner({ children }: { children: React.ReactNode }) {
       <ParchmentSidebar />
       <main
         id="main-content"
-        className="flex-1 overflow-y-auto md:rounded-tl-3xl border-t md:border-t-0 md:border-l border-mahogany-700/30 relative"
+        className="folio-main flex-1 min-w-0 relative"
       >
-        <AiStatusBanner />
-        {/* Desk vignette — pinned to the viewport, never intercepts input */}
-        <div aria-hidden="true" className="print:hidden pointer-events-none sticky top-0 z-30 h-0">
-          <div className="h-screen w-full desk-vignette" />
-        </div>
-        <DiagnosticGate>{children}</DiagnosticGate>
+        <WorkspaceHeader />
+        {!writingOnly && <AiStatusBanner />}
+        {ritual ? <DiagnosticGate>{children}</DiagnosticGate> : children}
       </main>
       {pendingFlowScore && (
         <FlowScoreModal
@@ -92,6 +95,7 @@ export function LibraryShell({ children }: { children: React.ReactNode }) {
   // marketing/auth pages get them without mounting this heavy shell.
   return (
     <SyncProvider enabled={syncEnabled}>
+      <WorkspaceController />
       <StoryProvider>
         <SessionProvider>
           <GamificationProvider>

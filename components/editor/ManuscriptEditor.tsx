@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BookmarkPlugin } from '@/components/folio/bookmark-plugin';
 import { createPortal } from 'react-dom';
 import {
   $getRoot,
@@ -49,6 +50,7 @@ import { COMMENT_ANCHOR_CONTEXT, type CommentSelection } from '@/lib/types/comme
 // ─── Types ───
 
 interface ManuscriptEditorProps {
+  bookmark?: { project: string; chapter: string };
   /** Initial content — plain text or Lexical JSON string */
   initialContent: string;
   /** Called on every change with the serialized Lexical JSON */
@@ -728,6 +730,7 @@ function CommentHighlightPlugin({ ranges }: { ranges: AbsoluteRange[] }) {
 // ─── Main component ───
 
 export function ManuscriptEditor({
+  bookmark,
   initialContent,
   onChange,
   onPlainTextChange,
@@ -790,6 +793,7 @@ export function ManuscriptEditor({
         </div>
         <OnChangePlugin onChange={handleChange} ignoreSelectionChange />
         <HistoryPlugin />
+        {bookmark && <BookmarkPlugin {...bookmark} />}
         {!readOnly && <AutoFormatPlugin />}
         {!readOnly && (onCommentSelection || onCommentShortcut) && (
           <CommentSelectionPlugin

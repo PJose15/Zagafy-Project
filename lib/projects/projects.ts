@@ -16,6 +16,7 @@ import {
 } from '@/lib/storage/dexie-db';
 import { defaultState, type StoryState } from '@/lib/store';
 import { getActiveProjectId, setActiveProjectId } from '@/lib/projects/active-project';
+import { forgetBook } from '@/lib/folio/bookmark';
 import { getServerStoryId } from '@/lib/sync/sync-queue';
 
 export interface ProjectSummary {
@@ -123,6 +124,7 @@ export async function deleteProject(id: string): Promise<string> {
 
   // Snapshots are cleaned up inside deleteProjectData's transaction (atomic).
   await deleteProjectData(id);
+  forgetBook(id);
 
   const wasActive = getActiveProjectId() === id;
   if (!wasActive) return getActiveProjectId();

@@ -1,3 +1,4 @@
+import '../folio.css';
 import { AppShell } from '@/components/app-shell';
 
 /**

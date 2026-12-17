@@ -37,7 +37,10 @@ export default function GenesisPage() {
   const [turnDirection, setTurnDirection] = useState(1);
   const [showSummary, setShowSummary] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
-  const [data, setData] = useState(() => createEmptyGenesis());
+  const [data, setData] = useState(() => ({
+    ...createEmptyGenesis(),
+    projectName: state.title === 'Untitled Project' ? '' : state.title,
+  }));
 
   const currentStep = GENESIS_STEPS[stepIndex];
 
@@ -93,9 +96,6 @@ export default function GenesisPage() {
     setIsCreating(true);
     const storyData = convertGenesisToStory(data);
     const merged = { ...state, ...storyData } as typeof state;
-    localStorage.removeItem('zagafy_tour_completed');
-    // Persist BEFORE navigating so GenesisGuard sees the saved project and
-    // doesn't bounce the dashboard straight back to Genesis (the old race).
     // Navigate only on success — a failed persist would otherwise land on a
     // dashboard showing none of the just-entered story.
     try {
@@ -128,18 +128,7 @@ export default function GenesisPage() {
     });
   }, []);
 
-  // Leave Genesis without completing it. Go to the dashboard if the active
-  // project already has content; otherwise to the project library (avoids the
-  // empty-project → GenesisGuard → /genesis redirect loop).
-  const exitGenesis = useCallback(() => {
-    const hasContent =
-      state.chapters.length > 0 ||
-      state.characters.length > 0 ||
-      (state.synopsis?.trim().length ?? 0) > 0 ||
-      (!!state.title && state.title !== 'Untitled Project');
-    router.replace(hasContent ? '/' : '/projects');
-  }, [state, router]);
-
+  const exitGenesis = useCallback(() => router.replace('/'), [router]);
   const handleSkip = exitGenesis;
 
   // Import an existing manuscript instead of building from scratch. The import

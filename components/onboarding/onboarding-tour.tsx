@@ -110,17 +110,11 @@ export function useTourState() {
 
 function TourAutoStart() {
   const { setIsOpen } = useTour();
-  const { showTour } = useTourState();
-
   useEffect(() => {
-    if (showTour) {
-      // Small delay to let the page render and selectors become available
-      const timer = setTimeout(() => {
-        setIsOpen(true);
-      }, 800);
-      return () => clearTimeout(timer);
-    }
-  }, [showTour, setIsOpen]);
+    const open = () => setIsOpen(true);
+    window.addEventListener('zagafy:tour', open);
+    return () => window.removeEventListener('zagafy:tour', open);
+  }, [setIsOpen]);
 
   return null;
 }

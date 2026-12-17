@@ -12,6 +12,7 @@ import { CollaborationSection } from '@/components/collab/CollaborationSection';
 import { useToast } from '@/components/toast';
 import { useConfirm } from '@/components/confirm-dialog';
 import { HeteronymSettings } from '@/components/heteronyms/heteronym-settings';
+import { WorkspaceSettings } from '@/components/folio/preferences';
 import { ProfileSettings } from '@/components/profile/profile-settings';
 import { BrassButton, InkStampButton, CarvedHeader, ParchmentCard } from '@/components/antiquarian';
 import { db, clearAllStoryData } from '@/lib/storage/dexie-db';
@@ -227,6 +228,7 @@ export default function SettingsPage() {
       />
 
       <div className="space-y-8">
+        <WorkspaceSettings />
         <ProfileSettings />
 
         <BillingSection />

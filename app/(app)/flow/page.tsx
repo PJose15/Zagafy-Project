@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { remember } from '@/lib/folio/bookmark';
+import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { useSession } from '@/lib/session';
@@ -46,6 +47,10 @@ export default function FlowPage() {
   const { session, setFlowChapterId } = useSession();
   const router = useRouter();
   const [showSelect, setShowSelect] = useState(!session.flowChapterId);
+
+  useEffect(() => {
+    if (session.flowChapterId) remember(session.flowChapterId);
+  }, [session.flowChapterId]);
 
   const handleSelectChapter = (chapterId: string) => {
     setFlowChapterId(chapterId);

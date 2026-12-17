@@ -7,14 +7,14 @@ import { motion } from 'motion/react';
 import { Plus, Pencil, Trash2, BookOpen, Check, X, FileText, UploadCloud } from 'lucide-react';
 import { stagger, hoverLift } from '@/lib/animations';
 import {
-  CarvedHeader,
   ParchmentCard,
   ParchmentInput,
-  InkStampButton,
   EmptyState,
   useConfirm,
   useToast,
 } from '@/components/antiquarian';
+import { useStory } from '@/lib/store';
+import { useProfile } from '@/hooks/use-profile';
 import { useProjects } from '@/hooks/use-projects';
 import {
   createProject,
@@ -50,6 +50,9 @@ function relativeTimeKey(ms: number): { key: string; count?: number } {
 export default function ProjectsPage() {
   const router = useRouter();
   const t = useTranslations('projects');
+  const f = useTranslations('folio');
+  const { state, saveNow } = useStory();
+  const { profile } = useProfile();
   const { projects, activeId, loading, refresh } = useProjects();
   const { confirm } = useConfirm();
   const { toast } = useToast();
@@ -62,9 +65,9 @@ export default function ProjectsPage() {
     return count != null ? t(key, { count }) : t(key);
   };
 
-  const openProject = (id: string) => {
+  const openProject = (id: string, destination = '/') => {
     if (id !== activeId) switchProject(id);
-    router.push('/');
+    router.push(destination);
   };
 
   const handleCreate = async () => {
@@ -105,8 +108,11 @@ export default function ProjectsPage() {
     const title = draftTitle.trim();
     setEditingId(null);
     if (!title) return;
-    await renameProject(id, title);
-    await refresh();
+    try {
+      if (id === activeId) await saveNow({ ...state, title });
+      else await renameProject(id, title);
+      await refresh();
+    } catch { toast(f('failed'), 'error'); }
   };
 
   const handleDelete = async (p: ProjectSummary) => {
@@ -123,31 +129,12 @@ export default function ProjectsPage() {
   };
 
   return (
-    <div className="p-8 max-w-6xl mx-auto space-y-8">
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <CarvedHeader
-          title={t('title')}
-          subtitle={t('subtitle')}
-        />
-        <div className="flex items-center gap-2">
-          <InkStampButton
-            variant="ghost"
-            size="md"
-            icon={<UploadCloud size={16} />}
-            onClick={handleImport}
-            disabled={busy}
-          >
-            {t('import')}
-          </InkStampButton>
-          <InkStampButton
-            variant="primary"
-            size="md"
-            icon={<Plus size={16} />}
-            onClick={handleCreate}
-            loading={busy}
-          >
-            {t('newProject')}
-          </InkStampButton>
+    <div className="folio desk-page library-page">
+      <div className="desk-line">
+        <h1>{f('library')}</h1>
+        <div className="flex gap-2">
+          <button className="f-button" onClick={handleImport} disabled={busy}><UploadCloud size={16}/>{t('import')}</button>
+          <button className="f-button primary" onClick={handleCreate} disabled={busy}><Plus size={16}/>{f('newBook')}</button>
         </div>
       </div>
 
@@ -170,7 +157,7 @@ export default function ProjectsPage() {
           action={{ label: t('newProject'), onClick: handleCreate }}
         />
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="folio-shelves">
           {projects.map((p, i) => {
             const isActive = p.id === activeId;
             const isEditing = editingId === p.id;
@@ -178,10 +165,16 @@ export default function ProjectsPage() {
               <motion.div key={p.id} {...stagger.cards(i)} {...hoverLift}>
                 <ParchmentCard
                   padding="lg"
-                  className={`relative flex flex-col gap-3 h-full ${isActive ? 'border-l-4 border-l-brass-500' : ''}`}
+                  className={`library-card relative flex flex-col gap-3 h-full ${isActive ? 'border-l-4 border-l-brass-500' : ''}`}
                 >
+                  <button className="shelf" onClick={() => openProject(p.id)} aria-label={t('ariaOpen', { title: p.title })}>
+                    <span className="folio-cover" data-cloth={i % 3}>
+                      <span>{p.title || t('untitled')}</span><BookOpen size={33} />
+                      <small>{profile.displayName}</small>
+                    </span>
+                  </button>
                   {isActive && (
-                    <span className="absolute top-3 right-3 text-[10px] font-mono uppercase tracking-wider text-brass-700">
+                    <span className="small-caps">
                       {t('active')}
                     </span>
                   )}
@@ -218,7 +211,6 @@ export default function ProjectsPage() {
                       type="button"
                       onClick={() => openProject(p.id)}
                       className="text-left group"
-                      aria-label={t('ariaOpen', { title: p.title })}
                     >
                       <h2 className="font-serif text-lg font-semibold text-sepia-900 leading-tight break-words group-hover:text-brass-700 transition-colors">
                         {p.title || t('untitled')}
@@ -239,6 +231,13 @@ export default function ProjectsPage() {
                       <span className={`w-2 h-2 rounded-full ${statusDot[p.status] ?? 'bg-sepia-500'}`} aria-hidden="true" />
                       {t(`status.${p.status}`)}
                     </span>
+                  </div>
+
+                  <div className="desk-line">
+                    <button className={isActive ? 'f-button primary' : 'f-button'} onClick={() => openProject(p.id, '/write')}>
+                      {p.chapterCount ? f('continue') : f('start')} →
+                    </button>
+                    <button className="overview" onClick={() => openProject(p.id)}>{f('overview')}</button>
                   </div>
 
                   <div className="flex items-center justify-between gap-2 pt-2 border-t border-sepia-300/30">

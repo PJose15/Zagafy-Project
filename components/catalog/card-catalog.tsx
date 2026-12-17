@@ -7,7 +7,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { BookOpen, Download, Feather, History, Library, PenLine, Replace, Search, Timer } from 'lucide-react';
 import { springs } from '@/lib/animations';
 import { useStory } from '@/lib/store';
-import { useSession } from '@/lib/session';
+import { recentChapters, writeUrl } from '@/lib/folio/bookmark';
 import { wordCount } from '@/lib/editor/serialization';
 import { useModalHygiene } from '@/hooks/use-modal-hygiene';
 import { navItems } from '@/components/antiquarian/parchment-sidebar';
@@ -43,7 +43,6 @@ export function CardCatalog() {
   const tNav = useTranslations('nav');
   const router = useRouter();
   const { state } = useStory();
-  const { setFlowChapterId } = useSession();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
@@ -98,6 +97,7 @@ export function CardCatalog() {
   }, [open, openCatalog, close]);
 
   const results = useMemo<CatalogEntry[]>(() => {
+    if (!open) return [];
     const q = query.trim().toLowerCase();
     const pages = navItems
       .map(n => ({
@@ -111,7 +111,7 @@ export function CardCatalog() {
     const chapters = state.chapters
       .map((c, i) => ({
         id: `chapter-${c.id}`,
-        href: '/manuscript',
+        href: writeUrl(c.id),
         label: `${i + 1}. ${c.title}`,
         icon: <BookOpen size={15} aria-hidden="true" className="text-sepia-500 shrink-0" />,
         section: 'chapters' as const,
@@ -127,18 +127,17 @@ export function CardCatalog() {
         /* the navigation still lands on the right page */
       }
     };
-    const lastWritten = [...state.chapters].reverse().find(c => c.content.trim());
+    const lastWritten = recentChapters(state.chapters)[0];
     const allActions: CatalogEntry[] = [
       ...(lastWritten
         ? [{
             id: 'action-continue',
-            href: '/flow',
+            href: writeUrl(lastWritten.id),
             label: t('actionContinue', { title: lastWritten.title }),
             icon: <PenLine size={15} aria-hidden="true" className="text-forest-700 shrink-0" />,
             section: 'actions' as const,
             run: () => {
-              setFlowChapterId(lastWritten.id);
-              router.push('/flow');
+              router.push(writeUrl(lastWritten.id));
             },
           }]
         : []),
@@ -205,7 +204,7 @@ export function CardCatalog() {
           }));
 
     return [...recent, ...actions.slice(0, q ? 8 : 5), ...pages.slice(0, q ? 12 : 7), ...chapters.slice(0, 8)];
-  }, [query, state.chapters, recentKeys, tNav, t, router, setFlowChapterId]);
+  }, [query, state.chapters, recentKeys, tNav, t, router, open]);
 
   const clamped = Math.min(active, Math.max(results.length - 1, 0));
 
