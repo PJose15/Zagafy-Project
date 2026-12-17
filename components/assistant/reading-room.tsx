@@ -257,8 +257,10 @@ export function ReadingRoom({ side }: { side?: Side }) {
       {offline && <p role="status" className="reading-hint">{t('offline')}</p>}
       <div className="reading-send">
         <span>{t('saved')}</span>
-        {pending ? <button type="button" className="f-button" onClick={stop}><Square size={13}/>{t('stop')}</button> :
-          <button type="submit" className="f-button primary" disabled={offline || !valid || refreshing || !question.trim()}>
+        {/* Keep distinct nodes. Reusing Stop as a submit button can cause the
+            browser's default click action to immediately restart the request. */}
+        {pending ? <button key="stop" type="button" className="f-button" onClick={e => { e.preventDefault(); stop(); }}><Square size={13}/>{t('stop')}</button> :
+          <button key="send" type="submit" className="f-button primary" disabled={offline || !valid || refreshing || !question.trim()}>
             <Send size={15}/>{t('send')}</button>}
       </div>
     </form>

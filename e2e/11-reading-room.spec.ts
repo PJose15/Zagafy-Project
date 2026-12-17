@@ -94,9 +94,12 @@ test('continuity needs evidence and a cancelled request never becomes feedback',
   await panel.getByText(/Attach a story source/).click();
   await panel.getByLabel(/Chapter text/).check();
   await panel.locator('.reading-tabs button').first().click();
+  let calls = 0;
+  const aborted = page.waitForEvent('requestfailed', req => req.url().endsWith('/api/audit'));
   let release!: () => void;
   const held = new Promise<void>(resolve => { release = resolve; });
   await page.route('**/api/audit', async route => {
+    calls++;
     await held;
     await route.fulfill({ json: { status: 'Clear', risks: [], suggestedCorrections: [] } });
   });
@@ -105,8 +108,14 @@ test('continuity needs evidence and a cancelled request never becomes feedback',
   await started;
   await panel.getByText('Stop', { exact: true }).click();
   release();
+  await aborted;
+  await expect(panel.locator('button[type=submit]')).toBeEnabled();
   await expect(panel.getByLabel('Your question')).not.toHaveValue('');
   await expect(panel.getByRole('log')).toHaveCount(0);
+  expect(calls).toBe(1);
+  await panel.locator('button[type=submit]').click();
+  await expect(panel.getByRole('log')).toContainText('No conflict found in the attached sources.');
+  expect(calls).toBe(2);
   await expect(editor).toHaveText(draftText);
 });
 

@@ -93,7 +93,10 @@ test('Flow returns to the same chapter with emphasis and fresh words intact', as
     window.getSelection()?.collapse(node, 4);
   });
   const url = page.url();
-  await page.locator('.flow-link').click();
+  await Promise.all([
+    page.waitForURL('**/flow', { timeout: 20_000 }),
+    page.locator('.flow-link').click(),
+  ]);
   const flow = page.locator('.flow-text');
   await expect(flow).toHaveValue('The sea lay still.');
   await expect.poll(() => flow.evaluate(el => (el as HTMLTextAreaElement).selectionStart)).toBe(11);
