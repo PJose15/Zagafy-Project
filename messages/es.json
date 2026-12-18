@@ -2743,14 +2743,16 @@
   },
   "marketing": {
     "nav": {
+      "main": "Navegación principal",
+      "footer": "Explora Zagafy",
       "features": "Funciones",
       "pricing": "Precios",
-      "about": "Acerca de",
-      "blog": "Blog",
-      "help": "Ayuda",
+      "about": "Nuestra historia",
+      "blog": "Diario",
+      "docs": "Ayuda",
       "signIn": "Iniciar sesión",
-      "openMenu": "Abrir menú de navegación",
-      "closeMenu": "Cerrar menú de navegación"
+      "openMenu": "Abrir navegación",
+      "closeMenu": "Cerrar navegación"
     },
     "footer": {
       "rights": "© {year} Zagafy. Todos los derechos reservados.",
@@ -2758,83 +2760,100 @@
       "terms": "Términos"
     },
     "about": {
-      "title": "Acerca de Zagafy",
-      "intro": "Zagafy es tu taller narrativo anticuario: un lugar donde las historias se elaboran con el cuidado y la precisión de un maestro encuadernador, con el apoyo de una IA moderna que comprende el peso de cada palabra que escribes.",
-      "missionTitle": "Nuestra misión",
-      "mission1": "Creemos que toda historia merece coherencia interna y profundidad. Con demasiada frecuencia, los escritores pierden el rastro de los detalles a medida que sus manuscritos crecen: el color de ojos de un personaje cambia, una línea temporal se contradice, una subtrama desaparece sin resolución. Estas pequeñas grietas se acumulan y debilitan la confianza del lector en la narración.",
-      "mission2": "Zagafy existe para resolver ese problema. Al combinar un entorno de escritura cuidado con una IA que de verdad ha leído tu manuscrito, ofrecemos a los escritores un compañero creativo que detecta contradicciones, recuerda cada detalle y sugiere posibilidades sin imponerse sobre tu voz.",
-      "philosophyTitle": "Nuestra filosofía",
-      "philosophy1": "Nos inspiramos en la tradición anticuaria: la idea de que el conocimiento y las historias son artefactos preciosos que merece la pena preservar con cuidado. Nuestra interfaz lo refleja con cálidos tonos de pergamino, acentos de latón y una tipografía que honra la palabra impresa. Detrás de la estética hay un compromiso con el oficio: cada función de Zagafy está diseñada para ayudarte a escribir mejor, no solo más rápido.",
-      "philosophy2": "Tus historias te pertenecen. Zagafy guarda los manuscritos localmente de forma predeterminada, procesa las solicitudes de IA sin conservar tu contenido y nunca se entrena con tu trabajo. Somos una herramienta al servicio de tu creatividad, nada más."
+      "title": "Una carta para ti",
+      "salutation": "A quien escribe,",
+      "opening": "A mitad de un capítulo, necesitas saber si el farero puede ver el barco desde su ventana. La respuesta está en algún cuaderno. Cuando la encuentras, ya se te ha escapado la frase.",
+      "desk": "Zagafy empieza con esa pequeña interrupción. Hicimos un lugar donde la página y el cuaderno caben juntos. El nombre de un personaje te lleva a un boceto de su vida. Un marcador te devuelve a la línea que estabas escribiendo.",
+      "voice": "Tomamos prestados el papel cálido y la tipografía cuidada de un libro querido. También dejamos espacio para la duda. Puedes pedir una segunda lectura, elegir los pasajes que compartes y dejar cada sugerencia en el margen.",
+      "close": "Tanto si llegas con una caja de capítulos como si traes una sola pregunta sobre un barco, aquí hay un lugar donde anotarla.",
+      "tools": "Explora el escritorio"
     },
     "blog": {
-      "title": "Blog",
-      "intro": "Ideas sobre el oficio de escribir, novedades del producto y sabiduría narrativa. Próximamente.",
-      "comingSoon": "Próximamente",
-      "post1Title": "El arte de construir mundos coherentes",
-      "post1Excerpt": "Cómo mantener la coherencia interna en mundos de ficción extensos sin perder tu impulso creativo.",
-      "post2Title": "Por qué tus personajes necesitan contradicciones",
-      "post2Excerpt": "Una exploración de la paradoja de los personajes creíbles: deben ser lo bastante coherentes para confiar en ellos, pero lo bastante contradictorios para sentirse reales.",
-      "post3Title": "El estado de flujo y la mente del escritor",
-      "post3Excerpt": "La ciencia detrás de la escritura en concentración profunda y cómo el entorno adecuado puede ayudarte a alcanzarla de forma más fiable."
+      "title": "El diario de escritura",
+      "intro": "Tres ejercicios breves para la próxima vez que te sientes a escribir.",
+      "number": "Ejercicio {number}",
+      "start": "Empezar un capítulo",
+      "world": {
+        "title": "Dibuja la vista desde una ventana",
+        "body": "Un mapa te muestra dónde están dos casas. Para una escena, importa qué luces se ven desde la carretera. Elige la ventana a la que más vuelve tu personaje. Anota tres cosas que ve desde allí y una que da por sentada.",
+        "exercise": "Escribe el momento en que descubre que la cuarta cosa desapareció hace años."
+      },
+      "cast": {
+        "title": "Busca un testigo para una promesa",
+        "body": "Un personaje puede romper en secreto una promesa que se hizo a sí mismo. Si hay un testigo, la misma decisión cambia el equilibrio entre dos personas. Anota lo que cada una recuerda de aquel día.",
+        "exercise": "Haz que se reencuentren. Que cada una recuerde de manera distinta las palabras exactas."
+      },
+      "voice": {
+        "title": "Escucha el silencio entre dos frases",
+        "body": "Tapa las explicaciones entre dos líneas de diálogo. Lee en voz alta. Tal vez la pausa pida una mano en el picaporte, el clic de una tetera al apagarse o solo el espacio de un punto y aparte.",
+        "exercise": "Prueba las tres versiones. Conserva la pausa que te cuente más sobre quien escucha."
+      }
     },
     "features": {
-      "title": "Crea mejores historias",
-      "subtitle": "Cada herramienta de Zagafy está diseñada para mantener tu narrativa coherente, tu creatividad fluyendo y tus personajes vivos.",
-      "manuscriptEditorTitle": "Editor de manuscritos",
-      "manuscriptEditorDesc": "Escribe con conciencia de la continuidad. El editor lleva el control de cada personaje, lugar y detalle de la línea temporal en todo tu manuscrito, y hace aparecer el contexto relevante mientras redactas nuevas escenas. Se acabó el volver atrás entre capítulos para recordar de qué color era la puerta.",
-      "flowModeTitle": "Modo Flujo",
-      "flowModeDesc": "Entra en una escritura de concentración profunda con un entorno sin distracciones diseñado para una producción creativa sostenida. El Modo Flujo elimina todo excepto tus palabras, registra el progreso de tu sesión y te anima con suavidad a mantener el impulso sin romper tu concentración.",
-      "aiCopilotTitle": "Copiloto de IA",
-      "aiCopilotDesc": "Sal de los atascos con sugerencias conscientes del contexto. El copiloto ha leído toda tu historia y puede idear rumbos para la trama, redactar diálogos, describir escenarios o ayudarte a resolver problemas estructurales, todo ello respetando tu voz única y el canon establecido.",
-      "storyBrainTitle": "Cerebro de la Historia",
-      "storyBrainDesc": "Detecta incoherencias automáticamente. El Cerebro de la Historia analiza continuamente tu manuscrito en busca de contradicciones en los detalles de los personajes, errores en la línea temporal y desviaciones de los hechos. Señala los problemas antes que tus lectores beta y te ahorra dolorosos ciclos de revisión.",
-      "canonSystemTitle": "Sistema de Canon",
-      "canonSystemDesc": "Fija los hechos de la historia y evita contradicciones. Cuando estableces que un personaje tiene los ojos azules o que la guerra terminó en 1847, el Sistema de Canon los trata como verdades inmutables y os avisa, a ti y a la IA, siempre que algo entre en conflicto con el canon establecido.",
-      "characterChatTitle": "Chat de Personajes",
-      "characterChatDesc": "Entrevista a tus personajes para descubrir su profundidad. Mantén una conversación libre con cualquier personaje de tu historia. Responden según su personalidad establecida, su historia personal y el punto de su arco actual, ayudándote a descubrir motivaciones que no habías considerado."
+      "title": "Para los días entre capítulos.",
+      "focus": "Concentración y Flujo",
+      "focusDetail": "Oculta los controles para concentrarte o avanza sin borrar con el modo Flujo y deja la revisión para después.",
+      "practice": "Rituales de escritura",
+      "practiceDetail": "Define una meta flexible, deja una nota para mañana u oculta las cifras.",
+      "light": "Bindery y Lamplight",
+      "lightDetail": "Deja que la página siga tu hora local o elige papel cálido o luz de lámpara para todo el día.",
+      "mobile": "Móvil y tableta",
+      "mobileDetail": "Accede al formato sobre el teclado del móvil. En la tableta, mantén tus notas junto al capítulo.",
+      "offline": "Cuaderno sin conexión",
+      "offlineDetail": "Prepara el cuaderno en línea, sigue escribiendo si pierdes la conexión y recupera el texto como un capítulo aparte.",
+      "books": "Tu biblioteca",
+      "booksDetail": "Explora los libros por portada y vuelve al último capítulo en que trabajaste."
     },
     "pricing": {
-      "title": "Planes para cada escritor",
-      "subtitle": "Empieza gratis y mejora cuando estés listo. Sin tarifas sorpresa, cancela cuando quieras.",
-      "free": {
-        "name": "Gratis",
-        "price": "$0",
-        "period": "para siempre",
-        "description": "Perfecto para probar Zagafy en un único proyecto.",
-        "cta": "Empezar",
-        "f1": "1 historia",
-        "f2": "50 solicitudes de IA al día",
-        "f3": "Almacenamiento local",
-        "f4": "Editor de manuscritos",
-        "f5": "Modo Flujo"
-      },
-      "writer": {
-        "name": "Escritor",
-        "price": "$9",
-        "period": "/mes",
-        "description": "Para escritores comprometidos que necesitan espacio para crecer.",
-        "cta": "Empezar a escribir",
-        "f1": "Historias ilimitadas",
-        "f2": "500 solicitudes de IA al día",
-        "f3": "Sincronización en la nube entre dispositivos",
-        "f4": "Exportar a DOCX, PDF, EPUB",
-        "f5": "Análisis del Cerebro de la Historia",
-        "f6": "Sistema de Canon"
-      },
-      "author": {
-        "name": "Autor",
-        "price": "$19",
-        "period": "/mes",
-        "description": "Todo lo que necesitas para pasar del borrador a la publicación.",
-        "cta": "Hazte Pro",
-        "f1": "Todo lo de Escritor",
-        "f2": "Herramientas de colaboración",
-        "f3": "Respuestas de IA prioritarias",
-        "f4": "Herramientas de preparación para publicar",
-        "f5": "Analíticas avanzadas",
-        "f6": "Soporte prioritario"
-      }
+      "title": "Espacio para escribir a tu ritmo.",
+      "intro": "Todos los planes incluyen el editor, el índice de la historia, el modo de concentración y el historial de versiones. Empieza gratis con un libro.",
+      "cycle": "Intervalo de facturación",
+      "monthly": "Mensual",
+      "yearly": "Anual",
+      "monthlyPeriod": "al mes",
+      "yearlyPeriod": "al año",
+      "monthlyInfo": "Precios en dólares estadounidenses. Los planes de pago se renuevan cada mes.",
+      "yearlyInfo": "Precios en dólares estadounidenses. Los planes de pago se renuevan cada año por el total indicado.",
+      "free": "Gratis",
+      "freeDetail": "Para un primer manuscrito.",
+      "writerDetail": "Para varios libros en marcha.",
+      "authorDetail": "Para escribir en pareja.",
+      "studioDetail": "Para un pequeño equipo editorial.",
+      "saving": "Ahorra ${amount} al año",
+      "limited": "{books} libro, hasta {chapters} capítulos",
+      "unlimited": "Libros y capítulos ilimitados",
+      "calls": "{count, number} solicitudes de IA al mes",
+      "local": "Guardado en el navegador",
+      "sync": "Sincronización en la nube",
+      "team": "{count, plural, =0 {Espacio individual} one {# colaborador por libro} other {# colaboradores por libro}}",
+      "review": "Revisa tu elección",
+      "confirm": "Verás el total en Stripe antes de suscribirte. Puedes seguir escribiendo con el plan gratuito.",
+      "unavailable": "Los pagos no están disponibles aquí. Puedes comparar planes y empezar a escribir gratis.",
+      "preview": "Aquí puedes consultar este plan y seguir escribiendo gratis.",
+      "choose": "Elegir {name}",
+      "details": "Ver {name}",
+      "register": "Empezar gratis",
+      "current": "Tu plan actual es {name}.",
+      "yours": "Tu plan actual",
+      "manage": "Gestionar suscripción",
+      "opening": "Abriendo Stripe…",
+      "checkout": "Continuar a Stripe",
+      "failed": "No se pudo abrir Stripe. Comprueba tu cuenta y vuelve a intentarlo.",
+      "settings": "Plan y facturación",
+      "account": "Ver mi plan y gestionar pagos",
+      "returned": "Has vuelto de la página de pago. Tu plan puede tardar un momento en actualizarse.",
+      "cancelled": "Saliste de la página de pago. Puedes volver a elegir un plan cuando quieras.",
+      "back": "Volver al escritorio",
+      "questions": "Antes de empezar",
+      "startQuestion": "¿Necesito una tarjeta para empezar?",
+      "startAnswer": "No. Crea una cuenta gratuita y empieza un capítulo. Puedes decidir después si necesitas más libros o colaboradores.",
+      "billingQuestion": "¿Cuándo tengo que pagar?",
+      "billingAnswer": "Elegir un plan o crear una cuenta no implica ningún cargo. Revisa el intervalo y el total al pagar. Si tienes una suscripción, puedes acceder al portal de facturación desde aquí.",
+      "aiQuestion": "¿Qué cuenta como solicitud de IA?",
+      "aiAnswer": "Una pregunta al asistente o un análisis con IA usa tu cuota mensual. Escribir un capítulo y consultar tus notas no consumen solicitudes. La disponibilidad depende de la instalación.",
+      "filesQuestion": "¿Puedo llevarme mi libro?",
+      "filesAnswer": "Descarga una copia del proyecto para conservar el manuscrito con sus notas. En Publicación puedes crear ediciones PDF, Word o EPUB. Las cuentas gratuitas tienen un límite de exportaciones por hora.",
+      "noCharge": "Sin necesidad de pago"
     },
     "privacy": {
       "title": "Política de privacidad",
@@ -2871,34 +2890,148 @@
       "s7Body": "Si tienes preguntas sobre estos términos, escríbenos a legal@zagafy.com."
     },
     "docs": {
-      "title": "Documentación de ayuda",
-      "intro": "Todo lo que necesitas saber para usar Zagafy.",
-      "filterPlaceholder": "Filtrar secciones...",
-      "noResults": "Ninguna sección coincide con tu filtro. Prueba con otro término de búsqueda.",
-      "gettingStartedTitle": "Primeros pasos",
-      "gettingStartedContent": "Zagafy es tu taller narrativo anticuario: un entorno de escritura creado para novelistas, guionistas y narradores que valoran la coherencia y el oficio. Cuando te registras por primera vez, llegarás a la página de la Biblioteca, donde viven todas tus historias.\n\nPara crear tu primera historia, haz clic en el botón «Nueva historia». Puedes empezar desde cero o usar el asistente Génesis para construir una base estructurada con personajes, escenarios y esquemas de trama. Una vez creada tu historia, pasarás al editor de Manuscritos, donde empieza la escritura de verdad.\n\nZagafy guarda tu trabajo localmente de forma predeterminada. Si activas la sincronización en la nube, tus manuscritos estarán disponibles en todos tus dispositivos.",
-      "genesisTitle": "Génesis",
-      "genesisContent": "El asistente Génesis es el punto de origen de tu historia. Te guía a través de un proceso estructurado para establecer los elementos fundamentales de tu narrativa antes de que escribas un solo capítulo.\n\nDurante Génesis, definirás el género, el escenario, la época y la premisa central de tu historia. Crearás personajes iniciales con rasgos de personalidad, historias personales y relaciones. El asistente también te ayuda a esbozar los grandes arcos de la trama y a establecer los hechos del canon que la IA tomará como referencia durante todo tu proceso de escritura.\n\nPuedes volver a Génesis en cualquier momento para añadir nuevos personajes o actualizar los detalles fundamentales de tu historia.",
-      "manuscriptTitle": "Manuscrito",
-      "manuscriptContent": "El editor de Manuscritos es donde escribes y organizas tus capítulos. Ofrece una superficie de escritura limpia y con mínimas distracciones, con el contexto de tu historia siempre accesible en la barra lateral.\n\nLos capítulos se pueden reordenar arrastrándolos, y puedes dividir o fusionar capítulos a medida que evoluciona tu estructura. El editor admite formato de texto enriquecido, comentarios en línea e historial de versiones para que puedas seguir cómo ha cambiado tu manuscrito a lo largo del tiempo.\n\nPuedes fijar objetivos de número de palabras por capítulo o para todo el manuscrito, lo que te da indicadores de progreso claros mientras redactas.",
-      "flowModeTitle": "Modo Flujo",
-      "flowModeContent": "El Modo Flujo es un entorno de escritura de concentración profunda que elimina todo excepto tus palabras. Cuando entras en el Modo Flujo, la interfaz se atenúa hasta dejar una sola columna de texto con un suave indicador de progreso.\n\nPuedes fijar objetivos de sesión por número de palabras o por tiempo. El Modo Flujo registra tu velocidad de escritura y tus rachas, ayudándote a crear un hábito de escritura constante. Hay disponible una sutil opción de sonido ambiental para ayudarte a mantener la concentración.\n\nPara entrar en el Modo Flujo, haz clic en el icono del rayo en el editor de Manuscritos o usa el atajo de teclado.",
-      "aiCopilotTitle": "Copiloto de IA",
-      "aiCopilotContent": "Abre el asistente junto al manuscrito con Alt/Opción + A. Selecciona un pasaje, elige las fuentes y pide una opinión. La memoria del libro es independiente del chat. Las sugerencias nunca reemplazan tu texto.",
-      "storyBrainTitle": "Cerebro de la Historia",
-      "storyBrainContent": "El Cerebro de la Historia es el verificador automático de coherencia de Zagafy. Analiza continuamente tu manuscrito en busca de contradicciones en los detalles de los personajes, errores en la línea temporal, desviaciones de los hechos e hilos de trama sin resolver.\n\nCuando el Cerebro de la Historia detecta un posible problema, muestra una notificación con los capítulos y pasajes concretos implicados. Puedes descartar los falsos positivos, marcar los problemas como intencionados o navegar directamente al texto relevante para corregirlo.\n\nEl Cerebro de la Historia se ejecuta en segundo plano y actualiza su análisis a medida que escribes. También puedes lanzar un análisis completo del manuscrito desde el panel del Cerebro de la Historia.",
-      "canonSystemTitle": "Sistema de Canon",
-      "canonSystemContent": "El Sistema de Canon te permite fijar hechos de la historia para que se conviertan en verdades inmutables de tu narrativa. Cuando estableces que un personaje tiene los ojos azules o que la capital se llama Aldenmere, el Sistema de Canon los trata como verdad absoluta.\n\nSi tú o la IA contradecís alguna vez un hecho del canon, el sistema señalará la incoherencia de inmediato. Las entradas de canon se pueden crear manualmente o promover a partir de sugerencias del Cerebro de la Historia.\n\nPuedes organizar las entradas de canon por categoría (personajes, lugares, línea temporal, reglas del mundo) y exportar todo tu canon como documento de referencia.",
-      "heteronymsTitle": "Heterónimos",
-      "heteronymsContent": "Los heterónimos son personas de escritura que puedes adoptar dentro de Zagafy. Inspirados en la tradición literaria de Fernando Pessoa, cada heterónimo tiene su propia voz, preferencias de estilo y tendencias de escritura.\n\nCuando escribes bajo un heterónimo, la IA ajusta sus sugerencias para que coincidan con el estilo de esa persona. Esto resulta útil para autores que escriben en distintos géneros o que quieren experimentar con diferentes voces narrativas dentro del mismo proyecto.\n\nPuedes crear heterónimos y cambiar entre ellos desde la página de Ajustes. Cada heterónimo mantiene su propio perfil de estilo y su historial de escritura.",
-      "syncDevicesTitle": "Sincronización y dispositivos",
-      "syncDevicesContent": "De forma predeterminada, Zagafy almacena tus manuscritos localmente en tu navegador. Esto significa que tus datos nunca salen de tu dispositivo a menos que decidas activar la sincronización en la nube.\n\nLa sincronización en la nube, impulsada por la autenticación de Clerk, mantiene tus historias, ajustes y preferencias sincronizados en todos tus dispositivos. Los cambios se fusionan automáticamente, y la resolución de conflictos conserva ambas versiones cuando se producen ediciones simultáneas.\n\nPuedes activar o desactivar la sincronización en la nube en cualquier momento desde la página de Ajustes. Desactivar la sincronización no elimina tus datos de la nube; puedes eliminarlos por separado si lo deseas.",
-      "billingTitle": "Facturación",
-      "billingContent": "Zagafy ofrece tres planes: Gratis, Escritor ($9/mes) y Autor ($19/mes). El plan Gratis incluye una historia y 50 solicitudes de IA al día. Escritor añade historias ilimitadas, sincronización en la nube y funciones de exportación. Autor incluye herramientas de colaboración e IA prioritaria.\n\nPuedes mejorar, bajar de plan o cancelar tu plan en cualquier momento desde la página de Ajustes. Cuando bajas de plan, conservas el acceso a tu plan actual hasta el final de tu ciclo de facturación.\n\nTodos los pagos se procesan de forma segura. No almacenamos directamente los datos de tu tarjeta de pago.",
-      "troubleshootingTitle": "Solución de problemas",
-      "troubleshootingContent": "Si el Copiloto de IA no responde, comprueba tu conexión a internet y asegúrate de no haber superado tu límite diario de solicitudes de IA. Las cuentas gratuitas están limitadas a 50 solicitudes al día.\n\nSi tu manuscrito no se guarda, prueba a actualizar la página. Zagafy guarda automáticamente cada 30 segundos, pero puedes forzar un guardado manual con Ctrl+S (o Cmd+S en Mac). Si la sincronización en la nube está activada y no funciona, prueba a cerrar sesión y volver a iniciarla.\n\nPara problemas persistentes, borra la caché de tu navegador y vuelve a cargar. Si los problemas continúan, escribe a soporte a help@zagafy.com con una descripción del problema y la versión de tu navegador.",
-      "privacySecurityTitle": "Privacidad y seguridad",
-      "privacySecurityContent": "Zagafy está construido con la privacidad por defecto. Los manuscritos se almacenan localmente a menos que actives la sincronización en la nube. Las analíticas a través de PostHog son opcionales y se pueden desactivar en cualquier momento mediante el banner de consentimiento.\n\nCuando usas las funciones de IA, las partes relevantes de tu manuscrito se envían a la API de Google Gemini para su procesamiento. Google no conserva tu contenido una vez completada la solicitud ni lo utiliza para entrenamiento.\n\nTodos los datos en tránsito se cifran mediante TLS. Los manuscritos almacenados en la nube se cifran en reposo. Puedes eliminar todos tus datos en cualquier momento desde la página de Ajustes."
+      "title": "¿Cómo podemos ayudarte?",
+      "search": "Busca en temas y respuestas",
+      "empty": "Sin resultados. Prueba con «capítulo», «copia» o «plan».",
+      "begin": "Elige por dónde empezar",
+      "compare": "Comparar planes",
+      "start": {
+        "title": "¿Cómo empiezo mi primer capítulo?",
+        "text": "Elige una página en blanco y ponle un título provisional al libro si quieres. Pulsa Enter en el campo del título o elige Página en blanco para escribir. Si prefieres empezar con algunas preguntas, elige Una idea."
+      },
+      "import": {
+        "title": "¿Puedo traer un manuscrito que ya empecé?",
+        "text": "Elige Un borrador y selecciona el archivo. Revisa las divisiones de los capítulos y el libro de destino antes de confirmar. Conserva el archivo original como copia independiente."
+      },
+      "write": {
+        "title": "¿Cómo escribo sin distracciones?",
+        "text": "Usa el modo de concentración para ocultar las barras del editor. Pulsa Escape o usa el botón de salida para volver. El modo Flujo limita el borrado mientras escribes."
+      },
+      "notes": {
+        "title": "¿Dónde van mis personajes y la cronología?",
+        "text": "Selecciona un nombre y abre Historia desde el escritorio. Añade un personaje, conecta lugares o sucesos y fija detalles al capítulo. Vuelve al borrador para seguir en la misma palabra."
+      },
+      "ai": {
+        "title": "¿Puedo escribir sin IA?",
+        "text": "Sí. Puedes escribir capítulos, organizar notas y revisar el ritmo de un pasaje sin consultar a un modelo. Si utilizas el asistente literario, revisa las fuentes y el texto antes de enviar tu pregunta."
+      },
+      "saves": {
+        "title": "¿Cómo guardo o recupero un borrador?",
+        "text": "Revisa el indicador de guardado antes de cerrar. Usa Ctrl o ⌘ + S para guardar. Abre Versiones para consultar trabajos anteriores o descargar una copia del proyecto. Si falla el guardado, mantén la pestaña abierta y guarda una copia antes de recargar."
+      },
+      "offline": {
+        "title": "¿Cómo me preparo para escribir sin conexión?",
+        "text": "Con conexión, abre Versiones y prepara el cuaderno sin conexión. Comprueba que el capítulo se abre allí antes de desconectarte. Cuando vuelvas a conectarte, recupera el texto como un capítulo aparte."
+      },
+      "sync": {
+        "title": "¿Veré mi borrador en otro dispositivo?",
+        "text": "El almacenamiento del navegador es local. Si tu plan incluye sincronización en la nube, comprueba el estado antes de cambiar de dispositivo. También puedes descargar una copia e importarla en el segundo dispositivo."
+      },
+      "plans": {
+        "title": "¿Dónde consulto mi plan o gestiono los pagos?",
+        "text": "Inicia sesión y abre Precios para ver tu plan. Compara los totales mensuales y anuales. Si tienes una suscripción, puedes abrir el portal de facturación. Si las cuentas están desactivadas, puedes escribir localmente sin suscribirte."
+      },
+      "publish": {
+        "title": "¿Cómo exporto un libro?",
+        "text": "En Publicación, elige una edición, revisa las secciones y descarga un PDF para impresión, un EPUB o un archivo de Word. Descargar un archivo no lo envía a una editorial."
+      }
+    },
+    "begin": "Empieza gratis",
+    "desk": "Abrir escritorio",
+    "language": "Idioma",
+    "light": "Iluminación",
+    "clock": "Seguir la hora local",
+    "home": {
+      "kicker": "Un escritorio para novelistas",
+      "heading": "Un hogar para",
+      "ending": "tu novela.",
+      "intro": "Escribe tus capítulos, ten a mano el mundo de tu historia y convierte el manuscrito terminado en un libro.",
+      "explore": "Explorar",
+      "note": "Sin tarjeta de crédito.",
+      "letter": "Una nota de Zagafy",
+      "reason": "Un escritorio al que volver.",
+      "body": "Hay días en que escribes un capítulo. Otros, cambias una sola palabra. En ambos casos, tu libro se abre donde lo dejaste, con las notas que necesitas para la próxima frase.",
+      "read": "Lee nuestra historia"
+    },
+    "start": {
+      "title": "¿Por dónde quieres empezar?",
+      "draft": "Una página en blanco",
+      "draftDetail": "Ponle un título provisional al libro o pasa directamente al primer capítulo.",
+      "outline": "Una idea",
+      "outlineDetail": "Esboza la premisa y conoce a tus personajes con unas preguntas opcionales.",
+      "import": "Un borrador",
+      "importDetail": "Trae tu manuscrito y revisa las divisiones de los capítulos antes de importarlo.",
+      "compare": "Comparar planes"
+    },
+    "tour": {
+      "heading": "Una novela, de la primera línea a la prueba final.",
+      "intro": "Sigue una página de nuestra novela de ejemplo, El archivo de sal. Elige una herramienta para ver cómo cambia la historia.",
+      "select": "Explora el libro de ejemplo",
+      "book": "El archivo de sal",
+      "leaf": "Lámina {number}",
+      "next": "Sigue · {label}",
+      "all": "Explora todas las funciones",
+      "write": {
+        "label": "Escritorio",
+        "title": "La travesía",
+        "sample": "A las seis bajó la marea. Un solo hilo de piedra negra unía la isla a tierra firme. Mara iba por la mitad cuando oyó la campana.",
+        "caption": "Capítulo uno",
+        "heading": "Acomódate en la página.",
+        "detail": "Elige la tipografía y el ancho de línea que te resulten cómodos. Cuando la escena cobre vida, oculta los menús con el modo de concentración.",
+        "extra": "Recorre el libro con la lista de capítulos. Un marcador recuerda tu posición en cada uno."
+      },
+      "world": {
+        "label": "Índice",
+        "title": "Mara Vale",
+        "sample": "Restaura libros antiguos. Creció en el faro de Cabo Gris. Puede fechar una página por la sal entre sus pliegues.",
+        "caption": "Personaje · Fijado a La travesía",
+        "heading": "Un mundo entero al margen.",
+        "detail": "Selecciona el nombre de Mara y abre su ficha junto al borrador. Sigue la conexión con el faro y regresa a la frase que estabas escribiendo.",
+        "extra": "Conecta lugares, relaciones, cronologías y reglas del mundo en tu biblia de la historia. En el móvil, las referencias se abren sobre la página."
+      },
+      "read": {
+        "label": "Asistente",
+        "title": "Cuestión de tiempo",
+        "sample": "«La marea cubre el paso dos veces al día. Si Mara llega en la bajamar, ¿cuánto tiempo tiene para registrar el faro?»",
+        "caption": "Ejemplo de pregunta de continuidad",
+        "heading": "Pide una segunda lectura.",
+        "detail": "Elige el pasaje y las notas que quieres compartir con el asistente de IA. Pregunta por la cronología, un cambio de voz o algún detalle que se te escape.",
+        "extra": "Revisa el material antes de enviarlo. Las sugerencias se mantienen fuera del manuscrito. También puedes revisar el ritmo en tu dispositivo."
+      },
+      "restore": {
+        "label": "Versiones",
+        "title": "Antes del temporal",
+        "sample": "«Nadie vivía en el faro de Cabo Gris desde hacía once años. Aun así, contó las campanadas».",
+        "caption": "Versión guardada · Capítulo uno",
+        "heading": "Recupera la frase que casi cortaste.",
+        "detail": "Guarda una versión con nombre antes de una gran reescritura. Revisa un capítulo anterior y recupéralo cuando quieras volver a escuchar el original.",
+        "extra": "Una copia de seguridad conserva el borrador que reemplaces. También puedes descargar una copia del libro."
+      },
+      "print": {
+        "label": "Publicación",
+        "title": "El archivo de sal",
+        "sample": "Una novela",
+        "caption": "Portadilla · Edición impresa",
+        "heading": "Imagina el libro terminado.",
+        "detail": "Elige la apertura de los capítulos, añade una dedicatoria y revisa cada sección. Exporta un PDF para imprenta, un EPUB adaptable o un documento de Word.",
+        "extra": "Excluye los capítulos que sigues revisando. El título del proyecto y las notas privadas se mantienen separados de la edición."
+      }
+    },
+    "auth": {
+      "back": "Volver a Zagafy",
+      "join": "Tu escritorio te espera.",
+      "return": "Qué bueno verte de nuevo.",
+      "paths": "Abre un capítulo en blanco, planifica una historia nueva o trae un borrador que ya empezaste.",
+      "resume": "Vuelve a tus libros y retoma la última línea que escribiste.",
+      "review": "Primero crea una cuenta gratuita o inicia sesión. Podrás revisar el plan y decidir si quieres continuar al pago.",
+      "localPlan": "Esta es una vista previa del plan. Las cuentas de pago no están disponibles aquí.",
+      "change": "Comparar otros planes",
+      "existing": "¿Ya tienes cuenta? Inicia sesión",
+      "new": "¿Primera vez en Zagafy? Crea una cuenta",
+      "local": "Escribe en este dispositivo",
+      "browser": "Esta versión funciona sin cuenta. Los borradores se guardan en este navegador. Descarga copias antes de cambiar de dispositivo o borrar los datos del sitio.",
+      "enter": "Abrir escritorio",
+      "help": "Cómo se guarda tu trabajo"
     }
   },
   "tour": {

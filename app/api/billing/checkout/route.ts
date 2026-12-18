@@ -67,13 +67,17 @@ export async function POST(req: NextRequest) {
   try {
     // Look up (or lazily create) the Stripe customer for this user
     const [user] = await db()
-      .select({ stripeCustomerId: users.stripeCustomerId, email: users.email })
+      .select({ stripeCustomerId: users.stripeCustomerId, email: users.email, plan: users.plan })
       .from(users)
       .where(eq(users.id, auth.userId))
       .limit(1);
 
     if (!user) {
       return err('not_found', 'User not found', 404, undefined, { requestId });
+    }
+
+    if (user.plan && user.plan !== 'free') {
+      return err('validation_failed', 'Manage your existing subscription in the billing portal.', 409, undefined, { requestId });
     }
 
     let customerId = user.stripeCustomerId;

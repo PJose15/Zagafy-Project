@@ -34,10 +34,10 @@ export const metadata: Metadata = {
     process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || 'https://zagafy.vercel.app',
   ),
   title: 'Zagafy',
-  description: 'Your antiquarian narrative workshop.',
+  description: 'A writing desk for novelists. Draft chapters, keep story notes close and prepare your book for print or ebook.',
   openGraph: {
     title: 'Zagafy',
-    description: 'Your antiquarian narrative workshop.',
+    description: 'A writing desk for novelists. Draft chapters, keep story notes close and prepare your book for print or ebook.',
     type: 'website',
     siteName: 'Zagafy',
     // og:image is provided by app/opengraph-image.tsx (Next.js file convention)
@@ -45,7 +45,7 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: 'Zagafy',
-    description: 'Your antiquarian narrative workshop.',
+    description: 'A writing desk for novelists. Draft chapters, keep story notes close and prepare your book for print or ebook.',
     // twitter:image is provided by app/twitter-image.tsx (Next.js file convention)
   },
 };

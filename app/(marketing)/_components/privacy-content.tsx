@@ -11,15 +11,16 @@ export function PrivacyContent() {
   }));
 
   return (
-    <section className="max-w-3xl mx-auto px-6 py-16">
-      <h1 className="font-serif text-4xl font-bold text-cream-50 mb-8">{t('title')}</h1>
+    <section className="front-width front-section">
+      <div className="front-ornament" aria-hidden="true"/>
+      <h1>{t('title')}</h1>
 
-      <div className="bg-parchment-100 border border-sepia-300/50 rounded-xl p-8 shadow-parchment texture-parchment text-sepia-900 space-y-6 leading-relaxed">
-        <p className="text-sm text-sepia-600">{t('lastUpdated')}</p>
+      <div className="reading-page">
+        <p>{t('lastUpdated')}</p>
 
         {sections.map((s) => (
           <Fragment key={s.title}>
-            <h2 className="font-serif text-xl font-bold pt-2">{s.title}</h2>
+            <h2>{s.title}</h2>
             <p>{s.body}</p>
           </Fragment>
         ))}

@@ -1,93 +1,118 @@
 'use client';
 
 import Link from 'next/link';
+import { useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { ArrowRight, Check, ArrowUpRight } from 'lucide-react';
+import { parseApiResponse } from '@/lib/api-response';
+import { PLANS, PLAN_LIMITS, type PlanId } from '@/lib/billing';
+import { entryFor, type Interval, type CheckoutOption } from '@/lib/folio/entry';
+import { Begin } from '@/components/front/frame';
 
-export function PricingContent() {
+function Payment({ choice }: { choice?: CheckoutOption }) {
   const t = useTranslations('marketing.pricing');
-  const tiers = [
-    {
-      key: 'free',
-      name: t('free.name'),
-      price: t('free.price'),
-      period: t('free.period'),
-      description: t('free.description'),
-      cta: t('free.cta'),
-      features: [t('free.f1'), t('free.f2'), t('free.f3'), t('free.f4'), t('free.f5')],
-      highlighted: false,
-    },
-    {
-      key: 'writer',
-      name: t('writer.name'),
-      price: t('writer.price'),
-      period: t('writer.period'),
-      description: t('writer.description'),
-      cta: t('writer.cta'),
-      features: [t('writer.f1'), t('writer.f2'), t('writer.f3'), t('writer.f4'), t('writer.f5'), t('writer.f6')],
-      highlighted: true,
-    },
-    {
-      key: 'author',
-      name: t('author.name'),
-      price: t('author.price'),
-      period: t('author.period'),
-      description: t('author.description'),
-      cta: t('author.cta'),
-      features: [t('author.f1'), t('author.f2'), t('author.f3'), t('author.f4'), t('author.f5'), t('author.f6')],
-      highlighted: false,
-    },
-  ];
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  async function open() {
+    if (busy) return;
+    setBusy(true);
+    setFailed(false);
+    try {
+      const response = await fetch(choice ? '/api/billing/checkout' : '/api/billing/portal', {
+        method: 'POST',
+        ...(choice && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(choice) }),
+      });
+      const result = await parseApiResponse<{ url: string }>(response);
+      if (!result.ok || !result.data.url) throw new Error();
+      const target = new URL(result.data.url);
+      if (target.protocol !== 'https:' || !['checkout.stripe.com', 'billing.stripe.com'].includes(target.hostname)) {
+        throw new Error();
+      }
+      window.location.assign(target.href);
+    } catch {
+      setFailed(true);
+      setBusy(false);
+    }
+  }
+  return <div>
+    <button className="front-button" disabled={busy} onClick={open}>
+      {t(busy ? 'opening' : choice ? 'checkout' : 'manage')} <ArrowUpRight size={18}/>
+    </button>
+    {failed && <p role="alert">{t('failed')}</p>}
+  </div>;
+}
 
-  return (
-    <section className="max-w-6xl mx-auto px-6 py-16">
-      <h1 className="font-serif text-4xl md:text-5xl font-bold text-cream-50 text-center mb-4">
-        {t('title')}
-      </h1>
-      <p className="text-center text-cream-300 max-w-2xl mx-auto mb-16 text-lg">
-        {t('subtitle')}
-      </p>
+export function PricingContent({ current, interval, selected, available, configured }: {
+  current: PlanId | null; interval: Interval; selected?: PlanId; available: PlanId[]; configured: boolean;
+}) {
+  const t = useTranslations('marketing.pricing');
+  const yearly = interval === 'yearly';
+  const plan = PLANS.find(p => p.id === selected);
+  const paid = current && current !== 'free';
+  const label = (id: PlanId) => id === 'free' ? t('free') : PLANS.find(p => p.id === id)!.name;
+  const priceKey = yearly ? 'yearlyPrice' : 'monthlyPrice';
 
-      <div className="grid md:grid-cols-3 gap-8 items-start">
-        {tiers.map((tier) => (
-          <div
-            key={tier.key}
-            className={[
-              'bg-parchment-100 border rounded-xl p-8 shadow-parchment texture-parchment text-sepia-900 flex flex-col',
-              tier.highlighted
-                ? 'border-brass-500 ring-2 ring-brass-500/40 scale-[1.03]'
-                : 'border-sepia-300/50',
-            ].join(' ')}
-          >
-            <h2 className="font-serif text-2xl font-bold mb-1">{tier.name}</h2>
-            <div className="flex items-baseline gap-1 mb-2">
-              <span className="text-3xl font-bold text-brass-700">{tier.price}</span>
-              <span className="text-sepia-600 text-sm">{tier.period}</span>
-            </div>
-            <p className="text-sepia-600 mb-6">{tier.description}</p>
-
-            <ul className="space-y-2 mb-8 flex-1">
-              {tier.features.map((f) => (
-                <li key={f} className="flex items-start gap-2 text-sm text-sepia-700">
-                  <span className="text-forest-600 mt-0.5">&#10003;</span>
-                  {f}
-                </li>
-              ))}
-            </ul>
-
-            <Link
-              href="/sign-up"
-              className={[
-                'block text-center py-3 rounded-lg font-medium transition-colors',
-                tier.highlighted
-                  ? 'bg-brass-600 hover:bg-brass-500 text-cream-50'
-                  : 'bg-mahogany-800 hover:bg-mahogany-700 text-cream-100',
-              ].join(' ')}
-            >
-              {tier.cta}
-            </Link>
-          </div>
-        ))}
+  return <section className="front-width front-section plan-page">
+    <div className="front-ornament" aria-hidden="true"/>
+    <h1>{t('title')}</h1>
+    <p className="front-sub">{t('intro')}</p>
+    {current && <div className="plan-account">
+      <span>{t('current', { name: label(current) })}</span>
+      {paid && configured && <Payment/>}
+      <Link href="/" className="front-link">{t('back')} <ArrowRight size={16}/></Link>
+    </div>}
+    <nav className="plan-switch" aria-label={t('cycle')}>
+      {(['monthly', 'yearly'] as const).map(value =>
+        <Link key={value} aria-current={interval === value ? 'true' : undefined} scroll={false}
+          href={selected ? entryFor({plan: selected, interval: value}).afterSignup : '/pricing?interval=' + value}>
+          {t(value)}
+        </Link>)}
+    </nav>
+    <p className="plan-terms">{t(yearly ? 'yearlyInfo' : 'monthlyInfo')}</p>
+    {!available.length && <p className="plan-availability">{t('unavailable')}</p>}
+    {!paid && plan && plan.id !== 'free' && <section id="review" className="plan-review">
+      <div>
+        <span className="front-kicker">{t('review')}</span>
+        <h2>{plan.name} · ${plan[priceKey]} {t(interval + 'Period')}</h2>
+        <p>{t(!available.includes(plan.id) ? 'preview' : 'confirm')}</p>
       </div>
-    </section>
-  );
+      {current && available.includes(plan.id)
+        ? <Payment key={plan.id + interval} choice={{ plan: plan.id, interval }}/>
+        : current ? <Link href="/" className="front-link">{t('back')}</Link>
+          : <Link href={entryFor({plan: plan.id, interval}).signup} className="front-button">{t('register')}</Link>}
+    </section>}
+    <div className="plan-grid">
+      {PLANS.map(p => {
+        const limits = PLAN_LIMITS[p.id];
+        const canBuy = available.includes(p.id);
+        const entry = entryFor({ plan: p.id, interval });
+        return <article key={p.id} className="plan-card" data-highlight={p.id === (selected ?? current ?? 'writer')}>
+          <h2>{label(p.id)}</h2>
+          <p>{t(p.id + 'Detail')}</p>
+          <div className="plan-price"><strong>${p[priceKey]}</strong> {t(interval + 'Period')}</div>
+          {yearly && <p className="plan-saving">{p.id === 'free' ? t('noCharge') :
+            t('saving', { amount: p.monthlyPrice * 12 - p.yearlyPrice })}</p>}
+          <ul>
+            {[Number.isFinite(limits.maxStories)
+              ? t('limited', { books: limits.maxStories, chapters: limits.maxChaptersPerStory }) : t('unlimited'),
+              t('calls', { count: limits.aiCallsPerMonth }),
+              t(limits.cloudSync ? 'sync' : 'local'),
+              t('team', { count: limits.maxCollaborators })].map(item =>
+                <li key={item}><Check size={16}/>{item}</li>)}
+          </ul>
+          {current === p.id ? <strong className="current-plan">{t('yours')}</strong>
+            : paid ? null : p.id === 'free' ? <Begin/> :
+              <Link className="front-button" href={current || !canBuy ? entry.afterSignup : entry.signup}>
+                {t(canBuy ? 'choose' : 'details', { name: p.name })} <ArrowRight size={15}/>
+              </Link>}
+        </article>;
+      })}
+    </div>
+    <div className="plan-questions">
+      <h2>{t('questions')}</h2>
+      {['start','billing','ai','files'].map(key => <details key={key}>
+        <summary>{t(key + 'Question')}</summary><p>{t(key + 'Answer')}</p>
+      </details>)}
+    </div>
+  </section>;
 }

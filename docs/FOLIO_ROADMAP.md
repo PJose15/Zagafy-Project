@@ -1,6 +1,6 @@
 # Zagafy improvement roadmap
 
-The sequence below follows an author from opening a book to preparing it for publication. The first ten phases are on the Folio review branch. They have not been released to production.
+The sequence below follows an author from opening a book to preparing it for publication. The first eleven phases are on the Folio review branch. They have not been released to production.
 
 | Phase | Area | Scope |
 | --- | --- | --- |
@@ -14,7 +14,7 @@ The sequence below follows an author from opening a book to preparing it for pub
 | 8 | Manuscript protection | Atomic local saves, rolling backups, named versions, chapter recovery and an optional offline notebook. |
 | 9 | Publishing | Book design, front and back matter, print PDF, EPUB, Word and a final review. |
 | 10 | Mobile experience | Phone navigation, tablet split view, touch editing, keyboard-aware layout and Focus. |
-| 11 | Public website | Landing page, marketing, pricing and branding. |
+| 11 | Public website | Welcome page, sample book tour, author letter, journal, searchable help, pricing and registration. |
 | 12 | Technical quality | Performance, accessibility, reliability and testing across the product. |
 
 ## Reviewing onboarding and the editor
@@ -79,6 +79,15 @@ The sequence below follows an author from opening a book to preparing it for pub
 - Enter Focus. Navigation and formatting step aside, with reference and exit controls still available. In Flow, check that the exit remains reachable while typing. Repeat with Lamplight, Spanish and a short landscape window.
 - Browser automation emulates touch and visual viewport changes. Before a mobile release, check iPhone, iPad and Android hardware with native selection handles, predictive text, composition, floating keyboards and safe areas.
 
+## Reviewing Phase 11
+
+- Open **/welcome**. With accounts enabled, signed-out visitors also arrive here from **/**. Signed-in authors and installations without accounts keep their usual workspace startup. Try the light and language controls on a phone in both English and Spanish.
+- Choose **Look inside** to follow *The Salt Archive* through the writing tools. Try the Story Index and move to the next section. This sample never creates a book or opens a visitor's own manuscript.
+- Read the letter at **/about**, try a writing exercise at **/blog** and search **/docs** for help recovering a draft.
+- Start with a blank page, a plan or a file. Switch between registration and sign-in and check that the choice follows you. Without accounts, the page explains browser storage and backups before opening the local workspace. Existing books stay intact.
+- Compare monthly and yearly totals on **/pricing**. Prices, book limits and monthly AI allowances come from the app's plan definitions. Annual prices are for the whole year. Changing the billing period never starts a payment.
+- Select a paid plan. With billing configured, a new author returns from registration to a review step before checkout. A paid subscriber can manage the existing subscription through the portal. Without billing, paid plans are labeled for preview and authors can still start free. Verify live provider redirects and payment configuration in a test account before release.
+
 ## Next review
 
-Phase 11 covers the public website, including the landing page, positioning, pricing and branding.
+Phase 12 covers technical quality, including performance, accessibility, reliability and testing across the product.

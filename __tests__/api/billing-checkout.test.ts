@@ -73,6 +73,14 @@ describe('POST /api/billing/checkout', () => {
     mockUpdateSet.mockClear();
   });
 
+  it('does not create another subscription for an existing member', async () => {
+    const { POST } = await import('@/app/api/billing/checkout/route');
+    mockSelectLimit.mockResolvedValue([{ stripeCustomerId: 'cus_1', plan: 'author' }]);
+    const res = await POST(makeRequest({ plan: 'writer' }));
+    expect(res.status).toBe(409);
+    expect(mockCheckoutCreate).not.toHaveBeenCalled();
+  });
+
   it('returns 401 when not authenticated', async () => {
     const { err } = await import('@/lib/api-response');
     mockRequireUser.mockResolvedValue(err('unauthorized', 'Sign in required', 401));

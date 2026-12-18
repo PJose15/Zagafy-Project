@@ -21,6 +21,7 @@ type DenyReason =
 
 const isApiRoute = createRouteMatcher(['/api/(.*)']);
 const isPublicRoute = createRouteMatcher([
+  '/welcome',
   '/sign-in(.*)',
   '/sign-up(.*)',
   // Marketing + legal pages must stay reachable signed-out (pricing before
@@ -211,6 +212,11 @@ const middlewareImpl: MiddlewareFn = isAuthEnabled()
         const result = apiPolicy(req);
         if (result) return result;
         return; // API routes: no CSP; let Clerk continue as before.
+      }
+      // The desk stays private. Only a signed-out visit to the front
+      // door goes to the public site. Local installations keep their desk.
+      if (req.nextUrl.pathname === '/' && !(await auth()).userId) {
+        return NextResponse.redirect(new URL('/welcome', req.url));
       }
       if (!isPublicRoute(req)) {
         await auth.protect();
