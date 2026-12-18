@@ -143,3 +143,24 @@ test('Flow accepts composition and guards destructive soft-keyboard input', asyn
   await expect(field).toHaveValue('An island. A bell.');
   await expect(page.locator('.flow-actions [data-exit]')).toBeInViewport();
 });
+
+test('the keyboard leaves the question visible and closing the sheet preserves unsent text', async ({ page }) => {
+  await start(page);
+  const more = page.locator('.draft-bar .touch-more');
+  const assistant = page.locator('.assistant-trigger');
+  await more.tap();
+  await assistant.tap();
+  const field = page.locator('.reading-margin textarea').last();
+  await field.fill('Is the timeline clear?');
+  await viewport(page, 398);
+  await expect.poll(() => field.evaluate(node => {
+    const rect = node.getBoundingClientRect();
+    const sheet = node.closest('.ref-scroll')!.getBoundingClientRect();
+    return rect.top >= sheet.top && rect.bottom <= sheet.bottom && sheet.bottom <= 398;
+  })).toBe(true);
+  await page.locator('.reading-margin .ref-heading button').tap();
+  await viewport(page, 844);
+  await more.tap();
+  await assistant.tap();
+  await expect(field).toHaveValue('Is the timeline clear?');
+});

@@ -57,11 +57,19 @@ export function VisiblePage() {
       if (!editing && Math.abs(scale - 1) < .02) resting = Math.max(resting, height);
       const page = visiblePage({ layout: window.innerHeight, top: view?.offsetTop ?? 0, height, scale,
         restingHeight: resting, editing });
+      const resized = body.style.getPropertyValue('--visible-height') !== page.height + 'px' ||
+        body.hasAttribute('data-keyboard') !== page.keyboard;
       body.style.setProperty('--visible-top', page.top + 'px');
       body.style.setProperty('--visible-height', page.height + 'px');
       body.style.setProperty('--covered-bottom', page.bottom + 'px');
       body.toggleAttribute('data-keyboard', page.keyboard);
       if (reveal && !page.zoomed && !composing && touch.matches && active) {
+        // A newly shortened sheet can still clamp scrollBy to its previous
+        // scroll range. Let the resize settle before revealing the focused field.
+        if (resized && editing && active.closest('.ref-scroll,dialog[open]')) {
+          schedule();
+          return;
+        }
         if (active.id === 'draft-text') {
           followDraft(!!active.closest('[data-center=true]'));
         } else if (editing && !active.matches('.flow-text')) {
