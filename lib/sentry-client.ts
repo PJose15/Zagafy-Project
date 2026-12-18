@@ -16,3 +16,5 @@ if (dsn) {
     beforeBreadcrumb: scrubBreadcrumb,
   });
 }
+
+export const captureRouterTransitionStart = Sentry.captureRouterTransitionStart;

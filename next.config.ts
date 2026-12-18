@@ -1,6 +1,6 @@
 import type {NextConfig} from 'next';
 import createBundleAnalyzer from '@next/bundle-analyzer';
-import {withSentryConfig} from '@sentry/nextjs';
+import {withSentryConfig} from '@sentry/nextjs/config';
 
 const withBundleAnalyzer = createBundleAnalyzer({
   enabled: process.env.ANALYZE === 'true',
@@ -66,8 +66,10 @@ const finalConfig = sentryEnabled
       authToken: process.env.SENTRY_AUTH_TOKEN,
       silent: !process.env.CI,
       widenClientFileUpload: true,
-      disableLogger: true,
-      automaticVercelMonitors: false,
+      webpack: {
+        treeshake: { removeDebugLogging: true },
+        automaticVercelMonitors: false,
+      },
       tunnelRoute: '/monitoring',
     })
   : nextConfig;

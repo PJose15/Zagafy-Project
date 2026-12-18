@@ -36,9 +36,10 @@ Require status checks.
 
 ## Auditing
 
-GitHub CI checks production dependencies at high severity. The release check runs `npm audit --omit=dev --audit-level=moderate` against the lockfile. Investigate findings before release.
+GitHub CI checks production dependencies at high severity. The release check runs `npm audit --include=dev --audit-level=moderate` against the lockfile, including tools used for builds and tests. Investigate findings before release.
 
 ### Known overrides
 
 - The Sentry bundler dependency uses `glob@14.0.6`. See the [glob advisory](https://github.com/advisories/GHSA-qxr8-q827-836c) and [minimatch advisory](https://github.com/advisories/GHSA-c859-jr93-m5j4). Keep this override scoped to the bundler. Verify the Sentry-enabled build when changing it. Remove it when the upstream package resolves a patched version on its own.
+- The typography plugin pins an older selector parser. Its override selects [postcss-selector-parser 6.1.5](https://github.com/advisories/GHSA-rj75-hqrm-r3gf). Remove it once the plugin resolves a patched version directly. Review the CSS build and Linux screenshots when changing it.
 - The Next.js PostCSS override and the esbuild override for the migration tooling constrain transitive dependencies. Review the React Hooks lint plugin pin together with the ESLint configuration.

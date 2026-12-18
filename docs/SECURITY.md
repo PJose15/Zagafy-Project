@@ -26,7 +26,7 @@ We defend against:
 - **DoS via huge uploads** — 50MB per file, 10 files max, 2M char total,
   20 chunks max in `app/api/ingest/route.ts`.
 - **Secrets in commits** — gitleaks pre-commit hook (Phase 2.5).
-- **Dependency monitoring** — GitHub CI checks high or critical production findings. The release check also blocks moderate production findings. See [Dependencies](DEPENDENCIES.md).
+- **Dependency monitoring** — GitHub CI checks high or critical production findings. The release check also blocks moderate or higher findings across production and development dependencies. See [Dependencies](DEPENDENCIES.md).
 - **Static analysis** — ESLint with `eslint-plugin-security` (eval, unsafe
   regex, child_process, timing attacks) + GitHub CodeQL weekly + on-PR
   (Phase 6, SG-04).

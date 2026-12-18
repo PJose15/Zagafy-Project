@@ -13,7 +13,7 @@ npm run release:check
 npm run start -- --hostname 127.0.0.1 --port 3000
 ```
 
-The release check runs ESLint with zero warnings allowed, TypeScript, Vitest, a production dependency audit at moderate severity and a production build. A successful audit applies to the tested dependency tree at the time of the check. Review changes to the [dependency overrides](DEPENDENCIES.md) separately.
+The release check runs ESLint with zero warnings allowed, TypeScript, Vitest, an audit of production and development dependencies at moderate severity and a production build. A successful audit applies to the tested dependency tree at the time of the check. Review changes to the [dependency overrides](DEPENDENCIES.md) separately.
 
 Leave the server running. In a second terminal run the page scan from the project root.
 

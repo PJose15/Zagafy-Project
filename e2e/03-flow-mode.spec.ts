@@ -9,6 +9,9 @@ test('a Flow session keeps the whole draft on exit and reload', async ({ page })
   await page.keyboard.insertText('The tide rose.');
   await page.locator('.flow-link:visible').first().click();
   const flow = page.locator('.flow-text');
+  // The first visit can compile the Flow editor on the CI dev server.
+  await expect(page).toHaveURL(/\/flow(?:\?|$)/, { timeout: 25_000 });
+  await expect(flow).toBeEditable({ timeout: 25_000 });
   await expect(flow).toHaveValue('The tide rose.');
   await flow.press('End');
   await page.keyboard.insertText(' We waited.');
