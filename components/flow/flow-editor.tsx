@@ -8,6 +8,7 @@ import { TypeSettings, useTypography } from '@/components/folio/typography';
 import { bookmarks, remember } from '@/lib/folio/bookmark';
 import { flowBookmark, flowOffset, supportsFlow } from '@/lib/editor/flow-document';
 import { useMicroPrompt } from '@/hooks/use-micro-prompt';
+import { SaveMark } from '@/components/protection/save-mark';
 import { useFlowAutosave } from '@/hooks/use-flow-autosave';
 import { useSession } from '@/lib/session';
 import { useWorkspace } from '@/components/folio/preferences';
@@ -575,6 +576,7 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
           {!prefs.hideCounts && <span className="text-xs text-sepia-600">{t('words', { count: wordCount })}</span>}
         </div>
         <div className="flow-actions flex items-center gap-2">
+          <SaveMark compact/>
           <TypeSettings settings={settings} flow />
           <div className="relative">
             <button

@@ -14,6 +14,7 @@ import {
   deleteProjectData,
   type DexieStory,
 } from '@/lib/storage/dexie-db';
+import { clearRecovery } from '@/lib/protection/rescue';
 import { defaultState, type StoryState } from '@/lib/store';
 import { getActiveProjectId, setActiveProjectId } from '@/lib/projects/active-project';
 import { forgetBook } from '@/lib/folio/bookmark';
@@ -93,7 +94,8 @@ export async function createProject(title = 'Untitled Project'): Promise<string>
 /** Rename a project (updates both the registry metadata and the blob title). */
 export async function renameProject(id: string, title: string): Promise<void> {
   const next = title.trim() || 'Untitled Project';
-  const blob = (await getStory(id)) ?? ({ ...defaultState } as unknown as Record<string, unknown>);
+  const blob = await getStory(id);
+  if (!blob) throw new Error('Book unavailable');
   blob.title = next;
   await putStory(blob, { projectId: id });
 }
@@ -124,6 +126,7 @@ export async function deleteProject(id: string): Promise<string> {
 
   // Snapshots are cleaned up inside deleteProjectData's transaction (atomic).
   await deleteProjectData(id);
+  clearRecovery(id);
   forgetBook(id);
 
   const wasActive = getActiveProjectId() === id;

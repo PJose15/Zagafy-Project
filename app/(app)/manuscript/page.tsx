@@ -80,7 +80,7 @@ export default function ManuscriptPage() {
   const tCommon = useTranslations('common');
   const tVersionLabels = useTranslations('versionLabels');
   const readingTime = useReadingTimeLabel();
-  const { state, updateField } = useStory();
+  const { state, updateField, saveNow } = useStory();
   const { confirm } = useConfirm();
   const { toast } = useToast();
   // Latest chapters for deferred callbacks (undo restore fires seconds later).
@@ -224,7 +224,9 @@ export default function ManuscriptPage() {
       variant: 'danger',
     });
     if (!confirmed) return;
-    updateField('chapters', state.chapters.filter((c) => c.id !== id));
+    // Finish any pending draft before the transaction that archives the removal.
+    try { await saveNow(); } catch { return; }
+    updateField('chapters', chaptersRef.current.filter((c) => c.id !== id));
     // A2: a grace period — the toast can slide the chapter back onto its shelf.
     toast(t('deletedToast', { title: chapter?.title || t('deleteFallback') }), 'info', {
       label: tCommon('undo'),

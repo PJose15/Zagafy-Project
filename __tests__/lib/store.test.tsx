@@ -13,6 +13,11 @@ vi.mock('@/lib/storage/dexie-db', () => ({
   clearAllStoryData: vi.fn().mockResolvedValue(undefined),
 }));
 
+vi.mock('@/lib/protection/ledger', () => ({
+  openBook: vi.fn((_id, defaults) => Promise.resolve(defaults)),
+  commitBook: vi.fn().mockResolvedValue(undefined),
+}));
+
 import { StoryProvider, useStory, defaultState } from '@/lib/store';
 import type { StoryState } from '@/lib/store';
 
@@ -102,13 +107,13 @@ describe('useStory() inside StoryProvider', () => {
   });
 
   it('saveNow persists immediately and adopts the passed state', async () => {
-    const { putStory } = await import('@/lib/storage/dexie-db');
+    const { commitBook } = await import('@/lib/protection/ledger');
     const { result } = renderHook(() => useStory(), { wrapper });
     await waitFor(() => {
       expect(result.current).not.toBeNull();
     });
 
-    vi.mocked(putStory).mockClear();
+    vi.mocked(commitBook).mockClear();
     const next: StoryState = { ...defaultState, title: 'Saved Novel', synopsis: 'A flushed tale' };
     await act(async () => {
       await result.current.saveNow(next);
@@ -117,8 +122,8 @@ describe('useStory() inside StoryProvider', () => {
     // Store adopted the passed state...
     expect(result.current.state.title).toBe('Saved Novel');
     // ...and the persist actually ran with that title (the Genesis race fix).
-    expect(putStory).toHaveBeenCalled();
-    const lastArgs = vi.mocked(putStory).mock.calls.at(-1);
-    expect((lastArgs?.[0] as { title?: string }).title).toBe('Saved Novel');
+    expect(commitBook).toHaveBeenCalled();
+    const lastArgs = vi.mocked(commitBook).mock.calls.at(-1);
+    expect((lastArgs?.[3] as { title?: string }).title).toBe('Saved Novel');
   });
 });

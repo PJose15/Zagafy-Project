@@ -15,11 +15,13 @@ import { getActiveProjectId } from '@/lib/projects/active-project';
  */
 
 export const DEFAULT_SNAPSHOT_CAP = 30;
+export const AUTOMATIC_CAP = 12;
 export const DEFAULT_STORY_ID = 'current';
 
 export interface StorySnapshot {
   id: string;
   storyId: string;
+  kind?: DexieStorySnapshot['kind'];
   name: string;
   description: string;
   createdAt: number;
@@ -31,6 +33,7 @@ export interface StorySnapshot {
 export interface SnapshotMetadata {
   id: string;
   storyId: string;
+  kind?: DexieStorySnapshot['kind'];
   name: string;
   description: string;
   createdAt: number;
@@ -42,6 +45,7 @@ function rowToMetadata(row: DexieStorySnapshot): SnapshotMetadata {
   return {
     id: row.id,
     storyId: row.storyId,
+    kind: row.kind,
     name: row.name,
     description: row.description,
     createdAt: row.createdAt,
@@ -84,14 +88,16 @@ export async function createSnapshot(
     description?: string;
     storyId?: string;
     cap?: number;
+    kind?: DexieStorySnapshot['kind'];
   },
 ): Promise<SnapshotMetadata> {
   const storyId = options.storyId ?? getActiveProjectId();
-  const cap = options.cap ?? DEFAULT_SNAPSHOT_CAP;
+  const cap = options.kind ? AUTOMATIC_CAP : options.cap ?? DEFAULT_SNAPSHOT_CAP;
   const trimmedName = options.name.trim() || `Snapshot ${new Date().toLocaleString()}`;
   const row: DexieStorySnapshot = {
     id: crypto.randomUUID(),
     storyId,
+    kind: options.kind,
     name: trimmedName,
     description: (options.description ?? '').trim(),
     createdAt: Date.now(),
@@ -105,9 +111,12 @@ export async function createSnapshot(
     const all = await db.storySnapshots
       .where('storyId')
       .equals(storyId)
+      .filter(r => Boolean(r.kind) === Boolean(options.kind) && r.id !== row.id)
       .sortBy('createdAt');
-    if (all.length > cap) {
-      const excess = all.length - cap;
+    // Never prune the row just saved on a timestamp tie, or a named
+    // milestone to make space for a rotating automatic backup.
+    if (all.length >= cap) {
+      const excess = all.length + 1 - cap;
       const oldestIds = all.slice(0, excess).map(r => r.id);
       await db.storySnapshots.bulkDelete(oldestIds);
     }

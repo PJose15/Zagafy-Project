@@ -30,7 +30,7 @@ import { useProfile } from '@/hooks/use-profile';
 function LibraryShellInner({ children }: { children: React.ReactNode }) {
   const { ritual, achievements } = useWorkspace();
   const pathname = usePathname();
-  const writingOnly = ['/', '/write', '/projects', '/tools', '/story', '/assistant', '/writing-map'].includes(pathname);
+  const writingOnly = ['/', '/write', '/projects', '/tools', '/story', '/assistant', '/writing-map', '/versions'].includes(pathname);
   const { pendingFlowScore, dismissFlowScore } = useSessionTracker();
   // A4: gold moments when the manuscript crosses a round word count.
   useWordMilestones(achievements);

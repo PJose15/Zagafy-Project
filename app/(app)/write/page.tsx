@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
-import { MessageCircle, BookMarked, CheckCheck, History, ListTree, Save, Maximize2, Minimize2, Zap, ChevronLeft, ChevronRight, ArrowUp, ArrowDown } from 'lucide-react';
+import { MessageCircle, BookMarked, History, ListTree, Save, Maximize2, Minimize2, Zap, ChevronLeft, ChevronRight, ArrowUp, ArrowDown } from 'lucide-react';
 import { StoryIndex } from '@/components/story/story-index';
 import { useSession } from '@/lib/session';
 import { TypeSettings, useTypography } from '@/components/folio/typography';
@@ -14,6 +14,7 @@ import { BeginBook, NewChapter } from '@/components/folio/start';
 import { useStory, type Chapter } from '@/lib/store';
 import { addVersion } from '@/lib/types/chapter-version';
 import { recentChapters, writeUrl } from '@/lib/folio/bookmark';
+import { SaveMark } from '@/components/protection/save-mark';
 import { recordEdit } from '@/lib/folio/practice';
 import { usePractice } from '@/hooks/use-practice';
 import { SessionMenu } from '@/components/folio/session-menu';
@@ -31,7 +32,7 @@ function Draft({ chapter }: { chapter: Chapter }) {
   const { setFlowChapterId } = useSession();
   const versions = useTranslations('versionLabels');
   const router = useRouter();
-  const { state, setState, saveNow, saveStatus, projectId } = useStory();
+  const { state, setState, saveNow, projectId } = useStory();
   const snapshot = useRef(false);
   const lastProse = useRef<string | null>(null);
   const { prefs } = usePractice(projectId);
@@ -234,7 +235,7 @@ function Draft({ chapter }: { chapter: Chapter }) {
             {next && <Link className="f-icon" aria-label={room('next')} title={next.title}
               href={writeUrl(next.id)}><ChevronRight size={17}/></Link>}
           </nav>
-          <span role="status">{saveStatus === 'saved' && <CheckCheck size={15} />} {t(saveStatus)}</span>
+          <SaveMark/>
         </footer>
       </section>
       {reading.visit > 0 && <ReadingRoom side={{ ...reading, chapter, visible: showAssistant, close: closeReference, onDirty: setUnsent }}/>}
@@ -245,9 +246,9 @@ function Draft({ chapter }: { chapter: Chapter }) {
 }
 
 export default function WritePage() {
-  const { state, projectId } = useStory();
+  const { state, projectId, revision } = useStory();
   const id = useSearchParams().get('chapter');
   const chapter = state.chapters.find(ch => ch.id === id) ?? recentChapters(state.chapters)[0];
   if (!chapter) return <BeginBook />;
-  return <Draft key={projectId + ':' + chapter.id} chapter={chapter} />;
+  return <Draft key={projectId + ':' + chapter.id + ':' + revision} chapter={chapter} />;
 }

@@ -18,14 +18,16 @@ import { HeteronymSettings } from '@/components/heteronyms/heteronym-settings';
 import { WorkspaceSettings } from '@/components/folio/preferences';
 import { ProfileSettings } from '@/components/profile/profile-settings';
 import { BrassButton, InkStampButton, CarvedHeader, ParchmentCard } from '@/components/antiquarian';
-import { db, clearAllStoryData } from '@/lib/storage/dexie-db';
+import { prepareImport } from '@/lib/protection/ledger';
+import { clearRecovery } from '@/lib/protection/rescue';
+import { clearAllStoryData } from '@/lib/storage/dexie-db';
 import { useSpellcheckPreference } from '@/hooks/use-spellcheck-preference';
 import { useAnalyticsConsent } from '@/hooks/use-analytics-consent';
 import { clearAllInsights, readWriterInsights } from '@/lib/writer-memory';
 
 // Only these keys from StoryState are allowed during import
 const ALLOWED_KEYS = new Set<keyof StoryState>([
-  'language', 'title', 'genre', 'synopsis', 'author_intent',
+  'language', 'title', 'genre', 'synopsis', 'author_intent', 'author_name', 'author_email', 'author_address',
   'chapters', 'scenes', 'characters', 'timeline_events',
   'open_loops', 'world_rules', 'style_profile', 'active_conflicts',
   'foreshadowing_elements', 'locations', 'themes', 'canon_items',
@@ -78,7 +80,7 @@ function validateImportShape(data: unknown): { ok: true } | { ok: false; reason:
     return { ok: false, reason: 'genre too long' };
   }
   // Cap common scalar string fields
-  for (const k of ['synopsis', 'author_intent', 'language'] as const) {
+  for (const k of ['synopsis', 'author_intent', 'language', 'author_name', 'author_email', 'author_address'] as const) {
     const v = data[k];
     if (v !== undefined && (typeof v !== 'string' || v.length > MAX_STRING_FIELD)) {
       return { ok: false, reason: `${k} must be a string under ${MAX_STRING_FIELD} chars` };
@@ -110,7 +112,8 @@ function validateImportShape(data: unknown): { ok: true } | { ok: false; reason:
 
 export default function SettingsPage() {
   const router = useRouter();
-  const { state, setState, updateField } = useStory();
+  const protection = useTranslations('protection');
+  const { state, restoreBook, updateField, projectId } = useStory();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const readerRef = useRef<FileReader | null>(null);
   const { toast } = useToast();
@@ -180,17 +183,6 @@ export default function SettingsPage() {
         });
         if (!confirmed) return;
 
-        // Auto-backup current state before overwriting (Dexie stories_backup row)
-        try {
-          await db.stories.put({
-            id: 'backup',
-            data: JSON.stringify(state),
-            updatedAt: Date.now(),
-          });
-        } catch {
-          // Backup failed — proceed anyway
-        }
-
         // Whitelist keys to prevent arbitrary state injection
         const sanitized: Record<string, unknown> = {};
         for (const key of Object.keys(validated)) {
@@ -199,7 +191,13 @@ export default function SettingsPage() {
           }
         }
         if (typeof sanitized.genre === 'string') sanitized.genre = [sanitized.genre].filter(Boolean);
-        setState(prev => pruneReferences({ ...prev, story_connections: [], assistantBook: undefined, chat_messages: [], ...sanitized }));
+        try {
+          const restored = pruneReferences({ ...state, story_connections: [], assistantBook: undefined, chat_messages: [], ...sanitized });
+          await restoreBook(await prepareImport(restored, projectId));
+        } catch {
+          toast(protection('restoreFailed'), 'error');
+          return;
+        }
         toast(t('restoreProject.success'), 'success');
       } catch {
         toast(t('restoreProject.parseError'), 'error');
@@ -232,6 +230,7 @@ export default function SettingsPage() {
     if (confirmed) {
       try {
         await clearAllStoryData();
+        clearRecovery();
       } catch {
         // If Dexie clear fails, fall through to reload anyway
       }
@@ -382,7 +381,7 @@ export default function SettingsPage() {
         </ParchmentCard>
 
         <ParchmentCard className="space-y-4">
-          <h2 className="text-xl font-serif font-semibold text-sepia-900 flex items-center gap-2">
+          <h2 id="restore-file" className="text-xl font-serif font-semibold text-sepia-900 flex items-center gap-2">
             <Upload size={20} className="text-brass-500" />
             {t('restoreProject.heading')}
           </h2>

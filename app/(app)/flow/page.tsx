@@ -49,7 +49,7 @@ export default function FlowPage() {
   const { session, setFlowChapterId } = useSession();
   const router = useRouter();
   const room = useTranslations('writingRoom');
-  const { state } = useStory();
+  const { state, revision } = useStory();
   const chapter = state.chapters.find(ch => ch.id === session.flowChapterId);
   const [showSelect, setShowSelect] = useState(!session.flowChapterId);
 
@@ -113,7 +113,7 @@ export default function FlowPage() {
         expired-scene recovery modal) run on the switch as designed.
       */}
       <FlowEditor
-        key={session.flowChapterId}
+        key={session.flowChapterId + ':' + revision}
         chapterId={session.flowChapterId}
         onExit={handleExit}
       />

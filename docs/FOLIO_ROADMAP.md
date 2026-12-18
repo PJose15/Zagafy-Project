@@ -1,6 +1,6 @@
 # Zagafy improvement roadmap
 
-The sequence below follows an author from opening a book to preparing it for publication. The first seven phases are on the Folio review branch. They have not been released to production.
+The sequence below follows an author from opening a book to preparing it for publication. The first eight phases are on the Folio review branch. They have not been released to production.
 
 | Phase | Area | Scope |
 | --- | --- | --- |
@@ -11,7 +11,7 @@ The sequence below follows an author from opening a book to preparing it for pub
 | 5 | Story management | A searchable Story Index for characters, relationships, timeline events, places, world rules and the Story Bible. |
 | 6 | Artificial intelligence | Literary assistant, selected sources, book memory, continuity checks and on-device reading. |
 | 7 | Writing experience | Optional opening and closing rituals, sound, per-book goals, rest days and a weekly Writing Map. |
-| 8 | Manuscript protection | Autosave, backups, history and recovery. |
+| 8 | Manuscript protection | Atomic local saves, rolling backups, named versions, chapter recovery and an optional offline notebook. |
 | 9 | Publishing | Formatting, export and preparation for publication. |
 | 10 | Mobile experience | Adaptation to phone, tablet and desktop. |
 | 11 | Public website | Landing page, marketing, pricing and branding. |
@@ -51,6 +51,16 @@ The sequence below follows an author from opening a book to preparing it for pub
 - Edit in Manuscript or Flow. The first text change starts a session. Word growth is the positive net change within each session. A shorter or equal-length revision counts toward time and writing days. The clock ends at the last edit after five idle minutes or on hiding the tab. A finished session belongs to its local start date. The week runs Monday through Sunday.
 - Select a day or go back a week. **All books** expands the history below the weekly page. The current book keeps its own goal and week. Quiet mode hides counts on the Desk and in the editor. Streaks, scores, milestone alerts and rating prompts are off by default. The existing achievement history is preserved.
 
+## Reviewing Phase 8
+
+- In Manuscript or Flow, change the text. Both use the same writer. It waits 500 ms after the last edit and schedules a save within three seconds of continuous typing. **Saved on this device** means the local database transaction committed. It makes no promise about a server copy.
+- Open **Versions** from the manuscript clock icon or All tools. Use **Save a version** to name a milestone. The device retains 30 named versions and 12 automatic copies per book, in independent pools. Backups start with saved prose, then on a change after ten minutes, before chapter removal or substantial text removal and before restoring. A full pool rotates its oldest copy.
+- Compare one chapter with the current draft. Restore the text alone to keep current notes and pins, or recover a missing chapter at its previous position. **Restore book** also restores the story references and assistant data in the version. Each restore first preserves the current book in the same transaction.
+- Download a JSON backup for storage outside this browser. **Restore from a file** opens Settings. The file contains the book, including manuscript text and story information. It does not include previous versions, device preferences or a separate offline notebook. Keep it somewhere private.
+- Try an interrupted write. When possible the browser keeps a temporary copy of unsaved changes, which can be reviewed in Versions. A stale tab can preserve its draft as a named version before loading the newest database copy. If the book cannot open, retry, download available chapters or recover a saved copy into a separate book.
+- An open editor can save without a network connection. To reopen a chapter offline, expand **Offline notebook** in Versions while online. Prepare one plain-text copy per book, then open it before going offline. The notebook can be reloaded without a connection. Reconnect and add the result as a new chapter, then remove the copy when finished. Only the public notebook files are cached. Anyone with browser access can read a prepared copy.
+- These safeguards depend on available browser storage. Clearing site data, deleting a project or losing a device can remove its local copies. An abrupt process or power failure before persistence can still lose recent typing. Save an external backup regularly.
+
 ## Next review
 
-Phase 8 covers manuscript protection. Verify autosave, backups, version history and recovery with interrupted writes, offline edits and book switches.
+Phase 9 covers publishing. Review manuscript formatting, front and back matter, export fidelity and the checks authors need before sharing their work.

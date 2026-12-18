@@ -23,7 +23,6 @@ export function useFlowAutosave(chapterId: string | null) {
   // switcher — created in the active locale.
   const t = useTranslations('versionLabels');
   const { state, setState } = useStory();
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const documentRef = useRef<FlowDocument | null>(null);
 
   // Raw stored content (may be Lexical JSON) for the active chapter.
@@ -74,42 +73,14 @@ export function useFlowAutosave(chapterId: string | null) {
     (content: string, version?: string) => {
       if (version !== undefined) documentRef.current = new FlowDocument(version);
       documentRef.current?.change(content);
-      if (timerRef.current) clearTimeout(timerRef.current);
-      timerRef.current = setTimeout(() => {
-        // Null before saving — a non-null ref means "flush pending on
-        // cleanup", and a fired timer has nothing pending anymore.
-        timerRef.current = null;
-        save();
-      }, 5000);
-    },
-    [save]
-  );
-
-  // Flush a pending save on unmount / chapter swap (the `save` identity
-  // changes with chapterId, so this cleanup still holds the old chapter's
-  // closure and writes to the chapter the content belongs to).
-  useEffect(() => {
-    return () => {
-      if (timerRef.current) {
-        clearTimeout(timerRef.current);
-        timerRef.current = null;
-        // Final save
-        save();
-      }
-    };
-  }, [save]);
-
-  const saveNow = useCallback(
-    (content: string) => {
-      documentRef.current?.change(content);
-      if (timerRef.current) {
-        clearTimeout(timerRef.current);
-        timerRef.current = null;
-      }
+      // Hand the formatted edit to the shared writer immediately. It owns the
+      // debounce, unload journal and retries for both manuscript editors.
       save();
     },
     [save]
   );
+
+  const saveNow = scheduleAutosave;
 
   // Plain text for the textarea — decodes stored Lexical JSON back to prose.
   const initialContent = getPlainText(rawStored);

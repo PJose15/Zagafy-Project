@@ -109,6 +109,14 @@ vi.mock('@/hooks/use-braindump', () => ({
   }),
 }));
 
+vi.mock('@/lib/protection/ledger', async () => {
+  const storage = await import('@/lib/storage/dexie-db');
+  return {
+    openBook: async (_id: string, defaults: object) => ({ ...defaults, ...await storage.getStory() }),
+    commitBook: vi.fn().mockResolvedValue(undefined),
+  };
+});
+
 import { StoryProvider } from '@/lib/store';
 import { SessionProvider } from '@/lib/session';
 import { ToastProvider } from '@/components/toast';

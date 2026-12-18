@@ -60,6 +60,7 @@ export interface DexieStory {
   title?: string;
   createdAt?: number;
   wordCount?: number;
+  lastBackupAt?: number;
   chapterCount?: number;
   status?: string; // 'draft' | 'editing' | 'complete' (free-form for now)
 }
@@ -77,6 +78,7 @@ export interface DexieChapterAnalysis {
 export interface DexieStorySnapshot {
   id: string;
   storyId: string;
+  kind?: 'automatic' | 'beforeRestore' | 'beforeRemoval';
   name: string;
   description: string;
   createdAt: number;
@@ -297,11 +299,13 @@ export async function migrateFromLocalStorage(): Promise<void> {
     if (existing) return; // already migrated
 
     const activeId = getActiveProjectId();
+    const migrated: string[] = [];
 
     await db.transaction('rw', [db.chapters, db.chapterVersions, db.sessions, db.meta, db.stories], async () => {
       // 1. Migrate chapters with content from zagafy_state and the whole state blob
-      const stateRaw = localStorage.getItem('zagafy_state');
-      if (stateRaw) {
+      const legacyKey = localStorage.getItem('zagafy_state') ? 'zagafy_state' : 'story_memory_state';
+      const stateRaw = localStorage.getItem(legacyKey);
+      if (stateRaw && !await db.stories.get(activeId)) {
         try {
           const state = JSON.parse(stateRaw);
           let chapterCount = 0;
@@ -342,8 +346,7 @@ export async function migrateFromLocalStorage(): Promise<void> {
             updatedAt: Date.now(),
           });
 
-          // Remove legacy localStorage key now that data lives in Dexie
-          localStorage.removeItem('zagafy_state');
+          migrated.push(legacyKey);
         } catch {
           // Parse error — leave localStorage intact
         }
@@ -368,7 +371,7 @@ export async function migrateFromLocalStorage(): Promise<void> {
               await db.chapterVersions.bulkPut(dexieVersions);
             }
           }
-          localStorage.removeItem('zagafy_chapter_versions');
+          migrated.push('zagafy_chapter_versions');
         } catch {
           // Parse error — leave localStorage intact
         }
@@ -396,7 +399,7 @@ export async function migrateFromLocalStorage(): Promise<void> {
               await db.sessions.bulkPut(dexieSessions);
             }
           }
-          localStorage.removeItem('zagafy_sessions');
+          migrated.push('zagafy_sessions');
         } catch {
           // Parse error — leave localStorage intact
         }
@@ -405,6 +408,8 @@ export async function migrateFromLocalStorage(): Promise<void> {
       // 4. Mark migration complete
       await db.meta.put({ id: 'migration', completedAt: new Date().toISOString() });
     });
+    // Never discard the source before the migration transaction commits.
+    for (const key of migrated) localStorage.removeItem(key);
   } catch (e) {
     console.error('[dexie] Migration failed, falling back to localStorage', e);
   }
@@ -627,6 +632,7 @@ export async function putStory(
     title,
     chapterCount: chapters.length,
     wordCount: opts.wordCount ?? existing?.wordCount ?? 0,
+    lastBackupAt: existing?.lastBackupAt,
     status: opts.status ?? existing?.status ?? 'draft',
     createdAt: existing?.createdAt ?? Date.now(),
     updatedAt: Date.now(),
