@@ -45,6 +45,11 @@ export async function gotoApp(page: Page, path: string = '/'): Promise<void> {
 
   await page.goto(path);
 
+  // A signed-out request for the desk now lands on the public home.
+  // Open sign-in only for tests that requested the workspace.
+  if (new URL(page.url()).pathname === '/welcome' && path.split(/[?#]/)[0] === '/') {
+    await page.goto('/sign-in');
+  }
   if (!page.url().includes('/sign-in')) return; // auth disabled or already signed in
 
   if (!useClerk) {
