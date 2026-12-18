@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { AnimatePresence, motion } from 'motion/react';
-import { BookOpen, Download, Feather, History, Library, PenLine, Replace, Search, Timer } from 'lucide-react';
+import { BookOpen, Download, Feather, History, Library, PenLine, Replace, Search, Timer, X } from 'lucide-react';
 import { springs } from '@/lib/animations';
 import { useStory } from '@/lib/store';
 import { recentChapters, writeUrl } from '@/lib/folio/bookmark';
@@ -41,6 +41,7 @@ interface CatalogEntry {
  */
 export function CardCatalog() {
   const t = useTranslations('catalog');
+  const touch = useTranslations('touch');
   const folio = useTranslations('folio');
   const story = useTranslations('storyIndex');
   const unsaved = useTranslations('unsavedChanges');
@@ -260,7 +261,7 @@ export function CardCatalog() {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-[120] flex items-start justify-center px-4 pt-[14vh]"
+          className="workspace-search fixed inset-0 z-[120] flex items-start justify-center px-4 pt-[14vh]"
           role="dialog"
           aria-modal="true"
           aria-label={t('title')}
@@ -292,6 +293,7 @@ export function CardCatalog() {
                 placeholder={t('placeholder')}
                 className="w-full bg-transparent text-sm text-sepia-900 placeholder:text-sepia-600 focus:outline-none"
               />
+              <button className="touch-only" aria-label={touch('close')} onClick={close}><X size={19}/></button>
               <kbd className="shrink-0 rounded border border-sepia-300/50 bg-parchment-200 px-1.5 py-0.5 font-mono text-[10px] text-sepia-600">esc</kbd>
             </div>
 

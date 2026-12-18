@@ -1,4 +1,18 @@
 {
+  "touch": {
+    "nextFormat": "More formatting options",
+    "firstFormat": "First formatting options",
+    "story": "Story",
+    "library": "Library",
+    "tools": "Tools",
+    "pick": "Choose a chapter",
+    "find": "Title or chapter number",
+    "empty": "No chapters match your search.",
+    "more": "More writing tools",
+    "close": "Close",
+    "hide": "Hide keyboard",
+    "dash": "Insert em dash"
+  },
   "edition": {
     "zoom": "Larger reading view",
     "desk": "Publishing desk",

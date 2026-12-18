@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { followDraft } from '@/components/folio/visible-page';
 import { BookmarkPlugin } from '@/components/folio/bookmark-plugin';
 import { createPortal } from 'react-dom';
 import {
@@ -38,7 +39,7 @@ import {
   Underline,
   Strikethrough,
   Quote,
-  Minus, AlignLeft, AlignCenter, AlignRight, Undo2, Redo2,
+  ChevronLeft, ChevronRight, Minus, AlignLeft, AlignCenter, AlignRight, Undo2, Redo2,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { isLexicalJson, buildLexicalStateFromText } from '@/lib/editor/serialization';
@@ -158,17 +159,25 @@ export function $applyBlockQuoteToSelection(): void {
 
 // Follow a collapsed caret on input and keyboard navigation only. Scrolling
 // through earlier pages or extending a selection should never fight the writer.
-function CenterLinePlugin() {
+function WritingLinePlugin({ center }: { center: boolean }) {
   const [editor] = useLexicalComposerContext();
   useEffect(() => {
     let frame = 0;
-    const unregister = editor.registerUpdateListener(() => {
+    const touch = window.matchMedia('(max-width: 1100px), (pointer: coarse)');
+    // A toolbar action or a virtual keyboard can update Lexical without
+    // emitting a DOM input event. Check after the new lines have wrapped.
+    const unregister = editor.registerUpdateListener(({ dirtyElements, dirtyLeaves }) => {
+      if (!center && (!touch.matches || !(dirtyElements.size || dirtyLeaves.size))) return;
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         const root = editor.getRootElement();
         const selection = window.getSelection();
         if (!root || document.activeElement !== root || !selection?.isCollapsed || !selection.rangeCount
             || !root.contains(selection.focusNode)) return;
+        if (root.id === 'draft-text') {
+          if (!editor.isComposing()) followDraft(center);
+          return;
+        }
         const rect = selection.getRangeAt(0).getBoundingClientRect();
         const line = rect.height ? rect : selection.focusNode?.parentElement?.closest('p')?.getBoundingClientRect();
         if (!line) return;
@@ -177,7 +186,7 @@ function CenterLinePlugin() {
       });
     });
     return () => { unregister(); cancelAnimationFrame(frame); };
-  }, [editor]);
+  }, [editor, center]);
   return null;
 }
 
@@ -185,10 +194,12 @@ function ToolbarPlugin() {
   const [editor] = useLexicalComposerContext();
   const t = useTranslations('manuscriptEditor');
 
+  const touch = useTranslations('touch');
   const room = useTranslations('writingRoom');
   const [format, setFormat] = useState(0);
   const [alignment, setAlignment] = useState('');
   const [undo, setUndo] = useState(false);
+  const [atEnd, setAtEnd] = useState(false);
   const [redo, setRedo] = useState(false);
 
   useEffect(() => mergeRegister(
@@ -236,41 +247,56 @@ function ToolbarPlugin() {
 
   return (
     <div role="group" aria-label={room('format')}
-      onMouseDown={event => { if ((event.target as Element).closest('button')) event.preventDefault(); }}
+      onPointerDown={event => { if ((event.target as Element).closest('button')) event.preventDefault(); }}
       className="format-strip flex items-center gap-0.5 px-3 py-2 border-b border-sepia-300/30 bg-parchment-100/80 rounded-t-lg flex-wrap">
-      <button type="button" aria-pressed={!!(format & IS_BOLD)} onClick={() => formatText('bold')} className={btnClass} aria-label={t('bold')} title={t('boldTitle')}>
-        <Bold size={15} />
-      </button>
-      <button type="button" aria-pressed={!!(format & IS_ITALIC)} onClick={() => formatText('italic')} className={btnClass} aria-label={t('italic')} title={t('italicTitle')}>
-        <Italic size={15} />
-      </button>
-      <button type="button" aria-pressed={!!(format & IS_UNDERLINE)} onClick={() => formatText('underline')} className={btnClass} aria-label={t('underline')} title={t('underlineTitle')}>
-        <Underline size={15} />
-      </button>
-      <button type="button" aria-pressed={!!(format & IS_STRIKETHROUGH)} onClick={() => formatText('strikethrough')} className={btnClass} aria-label={t('strikethrough')} title={t('strikethroughTitle')}>
-        <Strikethrough size={15} />
-      </button>
-
-      <div className={dividerClass} />
-
-      {([['left', AlignLeft], ['center', AlignCenter], ['right', AlignRight]] as const).map(([side, Icon]) =>
-        <button key={side} type="button" className={btnClass} title={room(side)} aria-label={room(side)}
-          aria-pressed={alignment === side} onClick={() => editor.dispatchCommand(FORMAT_ELEMENT_COMMAND, side)}>
-          <Icon size={15}/>
+      <div className="format-options contents" onScroll={event => {
+        const row = event.currentTarget;
+        setAtEnd(row.scrollLeft + row.clientWidth >= row.scrollWidth - 1);
+      }}>
+        <button type="button" aria-pressed={!!(format & IS_BOLD)} onClick={() => formatText('bold')} className={btnClass} aria-label={t('bold')} title={t('boldTitle')}>
+          <Bold size={15} />
         </button>
-      )}
-      <div className={dividerClass} />
-      <button type="button" onClick={insertBlockQuote} className={btnClass} aria-label={t('blockQuote')} title={t('blockQuoteTitle')}>
-        <Quote size={15} />
-      </button>
-      <button type="button" onClick={insertSceneBreak} className={btnClass} aria-label={t('sceneBreak')} title={t('sceneBreakTitle')}>
-        <Minus size={15} />
-      </button>
-      <div className={dividerClass} />
-      <button type="button" className={btnClass} disabled={!undo} title={room('undo')} aria-label={room('undo')}
-        onClick={() => editor.dispatchCommand(UNDO_COMMAND, undefined)}><Undo2 size={15}/></button>
-      <button type="button" className={btnClass} disabled={!redo} title={room('redo')} aria-label={room('redo')}
-        onClick={() => editor.dispatchCommand(REDO_COMMAND, undefined)}><Redo2 size={15}/></button>
+        <button type="button" aria-pressed={!!(format & IS_ITALIC)} onClick={() => formatText('italic')} className={btnClass} aria-label={t('italic')} title={t('italicTitle')}>
+          <Italic size={15} />
+        </button>
+        <button type="button" className="touch-only dash-key" aria-label={touch('dash')}
+          onClick={() => editor.update(() => {
+            const range = $getSelection();
+            if ($isRangeSelection(range)) range.insertText('—');
+          })}>—</button>
+        <button type="button" aria-pressed={!!(format & IS_UNDERLINE)} onClick={() => formatText('underline')} className={btnClass} aria-label={t('underline')} title={t('underlineTitle')}>
+          <Underline size={15} />
+        </button>
+        <button type="button" aria-pressed={!!(format & IS_STRIKETHROUGH)} onClick={() => formatText('strikethrough')} className={btnClass} aria-label={t('strikethrough')} title={t('strikethroughTitle')}>
+          <Strikethrough size={15} />
+        </button>
+
+        <div className={dividerClass} />
+
+        {([['left', AlignLeft], ['center', AlignCenter], ['right', AlignRight]] as const).map(([side, Icon]) =>
+          <button key={side} type="button" className={btnClass} title={room(side)} aria-label={room(side)}
+            aria-pressed={alignment === side} onClick={() => editor.dispatchCommand(FORMAT_ELEMENT_COMMAND, side)}>
+            <Icon size={15}/>
+          </button>
+        )}
+        <div className={dividerClass} />
+        <button type="button" onClick={insertBlockQuote} className={btnClass} aria-label={t('blockQuote')} title={t('blockQuoteTitle')}>
+          <Quote size={15} />
+        </button>
+        <button type="button" onClick={insertSceneBreak} className={btnClass} aria-label={t('sceneBreak')} title={t('sceneBreakTitle')}>
+          <Minus size={15} />
+        </button>
+        <div className={dividerClass} />
+        <button type="button" className={btnClass} disabled={!undo} title={room('undo')} aria-label={room('undo')}
+          onClick={() => editor.dispatchCommand(UNDO_COMMAND, undefined)}><Undo2 size={15}/></button>
+        <button type="button" className={btnClass} disabled={!redo} title={room('redo')} aria-label={room('redo')}
+          onClick={() => editor.dispatchCommand(REDO_COMMAND, undefined)}><Redo2 size={15}/></button>
+      </div>
+      <button type="button" className="touch-only format-page" aria-label={touch(atEnd ? 'firstFormat' : 'nextFormat')}
+        onClick={event => {
+          const row = event.currentTarget.previousElementSibling!;
+          row.scrollLeft = atEnd ? 0 : row.scrollLeft + row.clientWidth;
+        }}>{atEnd ? <ChevronLeft size={18}/> : <ChevronRight size={18}/>}</button>
     </div>
   );
 }
@@ -304,6 +330,7 @@ function AutoFormatPlugin() {
     if (!root) return;
 
     const handleBeforeInput = (e: InputEvent) => {
+      if (e.isComposing || editor.isComposing()) return;
       if (e.inputType !== 'insertText' || !e.data) return;
 
       // Em-dash: -- → —
@@ -854,7 +881,7 @@ export function ManuscriptEditor({
         </div>
         <OnChangePlugin onChange={handleChange} ignoreSelectionChange />
         <HistoryPlugin />
-        {centerLine && <CenterLinePlugin />}
+        {(centerLine || bookmark) && <WritingLinePlugin center={centerLine} />}
         {bookmark && <BookmarkPlugin {...bookmark} />}
         {!readOnly && <AutoFormatPlugin />}
         {!readOnly && (onCommentSelection || onCommentShortcut) && (

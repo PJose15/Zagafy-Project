@@ -13,6 +13,7 @@ import { CardCatalog } from '@/components/catalog/card-catalog';
 import { ShortcutsSheet } from '@/components/catalog/shortcuts-sheet';
 import { LevelUpCeremony } from '@/components/gamification/level-up-ceremony';
 import { RouteTitle } from '@/components/antiquarian/route-title';
+import { VisiblePage } from '@/components/folio/visible-page';
 import { WorkspaceController, useWorkspace } from '@/components/folio/preferences';
 import { WorkspaceHeader } from '@/components/antiquarian/parchment-sidebar';
 import { DiagnosticGate } from '@/components/diagnostic/diagnostic-gate';
@@ -80,6 +81,7 @@ export function LibraryShell({ children }: { children: React.ReactNode }) {
   // marketing/auth pages get them without mounting this heavy shell.
   return (
     <SyncProvider enabled={syncEnabled}>
+      <VisiblePage />
       <WorkspaceController />
       <StoryProvider>
         <SessionProvider>

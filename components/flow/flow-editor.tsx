@@ -40,7 +40,7 @@ import { useBraindump } from '@/hooks/use-braindump';
 import { BraindumpPanel } from './braindump-panel';
 import { BraindumpHistoryDrawer } from './braindump-history-drawer';
 import { BraindumpToolbarMessage } from './braindump-toolbar-message';
-import { Theater, Shuffle, Mic, ClipboardList, BookCopy, Lightbulb, Shield } from 'lucide-react';
+import { MoreHorizontal, Theater, Shuffle, Mic, ClipboardList, BookCopy, Lightbulb, Shield } from 'lucide-react';
 import { shouldBlockKey } from '@/lib/no-retreat-handler';
 import { NoRetreatToggle } from './no-retreat-toggle';
 import { NoRetreatEndModal } from './no-retreat-end-modal';
@@ -70,6 +70,8 @@ interface FlowEditorProps {
 
 export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
   const t = useTranslations('flow.editor');
+  const touch = useTranslations('touch');
+  const [tools, setTools] = useState(false);
   const { session, setFlowChapterId } = useSession();
   const { state, projectId } = useStory();
   const { prefs } = usePractice(projectId);
@@ -465,7 +467,26 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
     };
   }, []);
 
+  // Soft keyboards can send beforeinput without a corresponding keydown.
+  // Let an IME finish constructing a character without treating it as a deletion.
+  useEffect(() => {
+    const field = textareaRef.current;
+    if (!field) return;
+    function guard(event: InputEvent) {
+      if (!field || !event.cancelable || event.isComposing || event.inputType.includes('Composition')) return;
+      const replacesEarlierText = event.inputType.startsWith('insert') &&
+        field.selectionStart !== field.selectionEnd && field.selectionStart < sessionStartOffsetRef.current;
+      if (event.inputType.startsWith('delete') || event.inputType === 'historyUndo' || replacesEarlierText) {
+        event.preventDefault();
+        metricsCollectorRef.current.recordDeletionAttempt();
+      }
+    }
+    field.addEventListener('beforeinput', guard);
+    return () => field.removeEventListener('beforeinput', guard);
+  }, []);
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.nativeEvent.isComposing) return;
     // Block destructive keys — default always-block OR smart no-retreat
     const isDestructive =
       e.key === 'Backspace' ||
@@ -558,6 +579,7 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
 
       {/* Header — fades to near-zero while typing, whispers back on pause */}
       <div
+        data-tools={tools}
         className={`flow-header relative z-20 flex items-center justify-between px-6 py-3 border-b border-sepia-300/30 transition-opacity ease-out ${
           chromeDimmed ? 'opacity-[0.06] duration-1000 pointer-events-none' : 'opacity-100 duration-500'
         }`}
@@ -577,6 +599,8 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
         </div>
         <div className="flow-actions flex items-center gap-2">
           <SaveMark compact/>
+          <button className="touch-only touch-more" aria-label={touch('more')} aria-expanded={tools}
+            onClick={() => setTools(open => !open)}><MoreHorizontal size={20}/></button>
           <TypeSettings settings={settings} flow />
           <div className="relative">
             <button
@@ -699,6 +723,7 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
             <ClipboardList size={16} />
           </button>
           <button
+            data-exit
             onClick={handleExitWithGuard}
             className="text-sm text-sepia-600 hover:text-sepia-700 transition-colors px-3 py-1 rounded-lg hover:bg-parchment-200"
           >
@@ -729,12 +754,14 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
       )}
 
       {/* Editor */}
-      <div className="relative z-10 flex-1 min-h-0 flex flex-col items-center px-4 py-8">
+      <div className="flow-body relative z-10 flex-1 min-h-0 flex flex-col items-center px-4 py-8">
         <textarea
           ref={textareaRef}
           value={content}
           onChange={handleChange}
           onKeyDown={handleKeyDown}
+          onPointerDown={() => setTools(false)}
+          onFocus={() => setTools(false)}
           autoFocus
           placeholder={t('placeholder')}
           className="flow-text w-full max-w-3xl flex-1 bg-transparent text-sepia-900 text-lg leading-relaxed font-serif placeholder-sepia-600 focus:outline-none resize-none"

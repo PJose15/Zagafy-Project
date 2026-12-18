@@ -81,6 +81,7 @@ export function ParchmentSidebar() {
   const f = useTranslations('folio');
   const { state } = useStory();
   const search = useSearchParams();
+  const touch = useTranslations('touch');
   const writing = pathname === '/write' && state.chapters.length > 0;
   const requested = search.get('chapter');
   const chapter = writing ? (state.chapters.find(ch => ch.id === requested) ?? recentChapters(state.chapters)[0]).id : null;
@@ -168,11 +169,18 @@ export function ParchmentSidebar() {
       </aside>
       <nav className="folio-bottom print:hidden" aria-label={f('workspace')}>
         <Link href="/" aria-current={pathname === '/' ? 'page' : undefined}><LayoutDashboard />{f('shortDesk')}</Link>
-        <Link href="/write" aria-current={writing ? 'page' : undefined}><Feather />{f('write')}</Link>
-        <Link href="/outline" aria-current={pathname === '/outline' ? 'page' : undefined}><LayoutGrid />{t('outline')}</Link>
-        {writing ? <button onClick={toggleReference}><BookMarked />{f('reference')}</button> :
-          <Link href="/projects" aria-current={pathname === '/projects' ? 'page' : undefined}><Library />{f('library')}</Link>}
-        <Link href="/tools" aria-current={pathname === '/tools' ? 'page' : undefined}><MenuIcon />{f('tools')}</Link>
+        <Link href="/write" aria-current={pathname === '/write' ? 'page' : undefined}
+          onClick={e => {
+            if (writing && !e.metaKey && !e.ctrlKey) {
+              e.preventDefault();
+              document.getElementById('draft-text')?.dispatchEvent(new Event('zagafy:resume'));
+            }
+          }}><Feather />{f('write')}</Link>
+        {writing ? <button onPointerDown={e => e.preventDefault()} onClick={toggleReference}>
+          <BookMarked />{touch('story')}</button> :
+          <Link href="/story" aria-current={pathname === '/story' ? 'page' : undefined}><BookMarked />{touch('story')}</Link>}
+        <Link href="/projects" aria-current={pathname === '/projects' ? 'page' : undefined}><Library />{touch('library')}</Link>
+        <Link href="/tools" aria-current={pathname === '/tools' ? 'page' : undefined}><MenuIcon />{touch('tools')}</Link>
       </nav>
     </>
   );

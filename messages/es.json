@@ -1,4 +1,18 @@
 {
+  "touch": {
+    "nextFormat": "Más opciones de formato",
+    "firstFormat": "Primeras opciones de formato",
+    "story": "Historia",
+    "library": "Biblioteca",
+    "tools": "Recursos",
+    "pick": "Elegir capítulo",
+    "find": "Título o número de capítulo",
+    "empty": "No hay capítulos que coincidan.",
+    "more": "Más herramientas de escritura",
+    "close": "Cerrar",
+    "hide": "Ocultar teclado",
+    "dash": "Insertar raya"
+  },
   "edition": {
     "zoom": "Ampliar para leer",
     "desk": "Mesa de edición",

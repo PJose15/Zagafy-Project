@@ -1,6 +1,6 @@
 # Zagafy improvement roadmap
 
-The sequence below follows an author from opening a book to preparing it for publication. The first nine phases are on the Folio review branch. They have not been released to production.
+The sequence below follows an author from opening a book to preparing it for publication. The first ten phases are on the Folio review branch. They have not been released to production.
 
 | Phase | Area | Scope |
 | --- | --- | --- |
@@ -13,7 +13,7 @@ The sequence below follows an author from opening a book to preparing it for pub
 | 7 | Writing experience | Optional opening and closing rituals, sound, per-book goals, rest days and a weekly Writing Map. |
 | 8 | Manuscript protection | Atomic local saves, rolling backups, named versions, chapter recovery and an optional offline notebook. |
 | 9 | Publishing | Book design, front and back matter, print PDF, EPUB, Word and a final review. |
-| 10 | Mobile experience | Adaptation to phone, tablet and desktop. |
+| 10 | Mobile experience | Phone navigation, tablet split view, touch editing, keyboard-aware layout and Focus. |
 | 11 | Public website | Landing page, marketing, pricing and branding. |
 | 12 | Technical quality | Performance, accessibility, reliability and testing across the product. |
 
@@ -70,6 +70,15 @@ The sequence below follows an author from opening a book to preparing it for pub
 - **Review** blocks an empty title, empty selection or empty chapter and flags repeated titles, possible draft markers and potentially unsupported PDF characters. Select a section to preview it or follow a flagged chapter to edit the manuscript. Set a file name and download. Inspect the final proof, including paper size, margins, typography and page breaks. Supply the cover separately. Exporting does not publish anything.
 - PDF contents include links and measured page references when numbering is enabled. Word includes links. EPUB retains a navigation menu when its visible contents page is off. Test the ebook in a reader at more than one size. **Pitch & submit** keeps the submission manuscript dialog, letters, marketing tools and tracker available.
 
+## Reviewing Phase 10
+
+- On a phone, use the bottom bar to move between Desk, Write, Story, Library and Tools. The same destinations run down the left on tablets. In Write, tap Chapters to filter by title or number, open the outline or add a chapter.
+- Select a word and tap Bold. Swipe the formatting row or use its arrow to reach alignment and scene breaks. Open More for the assistant, history, chapter management, manual save, Flow and the writing session.
+- Type to the bottom of a long chapter with the keyboard open. The phone formatting row moves above the keyboard. Try the em dash, undo, keyboard dismissal and typing with an external keyboard. Zooming the page should leave zoom control with the reader.
+- Select a character name, tap Story and start an entry. Widen the window to at least 768 CSS pixels. The same entry should sit beside the page with edits intact. Save it and return to the draft to continue at the selected name.
+- Enter Focus. Navigation and formatting step aside, with reference and exit controls still available. In Flow, check that the exit remains reachable while typing. Repeat with Lamplight, Spanish and a short landscape window.
+- Browser automation emulates touch and visual viewport changes. Before a mobile release, check iPhone, iPad and Android hardware with native selection handles, predictive text, composition, floating keyboards and safe areas.
+
 ## Next review
 
-Phase 10 covers phone, tablet and desktop use, including writing, navigation, touch targets and the on-screen keyboard.
+Phase 11 covers the public website, including the landing page, positioning, pricing and branding.

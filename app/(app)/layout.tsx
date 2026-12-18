@@ -4,7 +4,11 @@ import '../reading.css';
 import '../practice.css';
 import '../protection.css';
 import '../publishing.css';
+import '../touch.css';
+import type { Viewport } from 'next';
 import { AppShell } from '@/components/app-shell';
+
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover' };
 
 /**
  * Layout for the writing application (S1-I04). Everything inside this route

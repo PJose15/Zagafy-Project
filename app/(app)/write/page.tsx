@@ -5,7 +5,11 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
-import { MessageCircle, BookMarked, History, ListTree, Save, Maximize2, Minimize2, Zap, ChevronLeft, ChevronRight, ArrowUp, ArrowDown } from 'lucide-react';
+import { ChapterPicker } from '@/components/folio/chapter-picker';
+import { followDraft } from '@/components/folio/visible-page';
+import { useIsMobile } from '@/hooks/use-mobile';
+import { useModalHygiene } from '@/hooks/use-modal-hygiene';
+import { KeyboardOff, MoreHorizontal, MessageCircle, BookMarked, History, ListTree, Save, Maximize2, Minimize2, Zap, ChevronLeft, ChevronRight, ArrowUp, ArrowDown } from 'lucide-react';
 import { StoryIndex } from '@/components/story/story-index';
 import { useSession } from '@/lib/session';
 import { TypeSettings, useTypography } from '@/components/folio/typography';
@@ -26,6 +30,10 @@ function Draft({ chapter }: { chapter: Chapter }) {
   const t = useTranslations('folio');
   const nav = useTranslations('nav');
   const ai = useTranslations('reading');
+  const touch = useTranslations('touch');
+  const phone = useIsMobile();
+  const margin = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
   const room = useTranslations('writingRoom');
   const manage = useTranslations('manuscript');
   const settings = useTypography();
@@ -54,6 +62,8 @@ function Draft({ chapter }: { chapter: Chapter }) {
       editor?.dispatchEvent(new Event('zagafy:resume'));
     });
   }, []);
+  const modal = phone && (showReference || showAssistant);
+  useModalHygiene(margin, closeReference, modal);
   const toggleReference = useCallback(() => {
     if (showReference) return closeReference();
     const selection = window.getSelection();
@@ -65,6 +75,7 @@ function Draft({ chapter }: { chapter: Chapter }) {
     setShowReference(true);
   }, [showReference, closeReference]);
   const toggleAssistant = useCallback(() => {
+    setMore(false);
     if (showAssistant) return closeReference();
     const root = document.getElementById('draft-text');
     const selection = window.getSelection();
@@ -76,6 +87,7 @@ function Draft({ chapter }: { chapter: Chapter }) {
   }, [showAssistant, closeReference]);
   const [focus, setFocus] = useState(params.get('focus') === '1');
   const changeFocus = useCallback((enabled: boolean) => {
+    setMore(false);
     setFocus(enabled);
     if (enabled) { setShowReference(false); setShowAssistant(false); }
     const opener = document.activeElement;
@@ -88,6 +100,7 @@ function Draft({ chapter }: { chapter: Chapter }) {
         editor?.dispatchEvent(new Event('zagafy:resume'));
       }
       if (!editor || !selection?.rangeCount || !editor.contains(selection.focusNode)) return;
+      if (window.matchMedia('(max-width: 1100px), (pointer: coarse)').matches) return followDraft();
       const rect = selection.getRangeAt(0).getBoundingClientRect();
       if (rect.height && (rect.top < 86 || rect.bottom > window.innerHeight - 85)) {
         window.scrollBy(0, rect.top - window.innerHeight / 2);
@@ -132,6 +145,12 @@ function Draft({ chapter }: { chapter: Chapter }) {
   useEffect(() => {
     const keys = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing || document.querySelector('dialog[open],[aria-modal="true"]')) return;
+      if (event.key === 'Escape' && more) {
+        event.preventDefault();
+        setMore(false);
+        document.querySelector<HTMLButtonElement>('.writing .touch-more')?.focus();
+        return;
+      }
       if (event.key === 'Escape' && (showReference || showAssistant)) {
         event.preventDefault();
         closeReference();
@@ -172,11 +191,15 @@ function Draft({ chapter }: { chapter: Chapter }) {
       window.removeEventListener('keydown', keys, true);
       window.removeEventListener('zagafy:reference', toggleReference);
     };
-  }, [save, focus, changeFocus, toggleReference, closeReference, showReference, showAssistant, toggleAssistant]);
+  }, [save, more, focus, changeFocus, toggleReference, closeReference, showReference, showAssistant, toggleAssistant]);
   return (
     <div className="folio writing" data-focus={focus} data-center={settings.prefs.caret} style={settings.style}>
-      <section className="paper">
-        <div className="draft-bar">
+      <section className="paper" inert={modal}
+        onPointerDown={event => {
+          if (more && !(event.target as Element).closest('.draft-bar')) setMore(false);
+        }}>
+        <div className="draft-bar" data-tools={more}>
+          <ChapterPicker current={chapter.id} canLeave={canLeave}/>
           {focus && <span className="focus-title">{chapter.title}</span>}
           <select aria-label={t('chapters')} value={chapter.id} onChange={e => { if (canLeave()) router.push(writeUrl(e.target.value)); }}>
             {state.chapters.map((ch, i) => <option key={ch.id} value={ch.id}>{i + 1}. {ch.title}</option>)}
@@ -184,12 +207,12 @@ function Draft({ chapter }: { chapter: Chapter }) {
           <NewChapter beforeAdd={canLeave} />
           <button className="f-icon ref-button" aria-expanded={showReference}
             aria-label={t('reference')} title={t('reference') + ' (Alt + R)'} aria-keyshortcuts="Alt+R"
-            onMouseDown={e => e.preventDefault()} onClick={toggleReference}>
+            onPointerDown={e => e.preventDefault()} onClick={toggleReference}>
             <BookMarked size={17}/><span>{t('reference')}</span>
           </button>
           <button type="button" className="f-icon assistant-trigger" aria-label={ai('short')} aria-expanded={showAssistant}
             title={ai('short') + ' (Alt + A)'} aria-keyshortcuts="Alt+A"
-            onMouseDown={e => e.preventDefault()} onClick={toggleAssistant}><MessageCircle size={17}/><span>{ai('short')}</span></button>
+            onPointerDown={e => e.preventDefault()} onClick={toggleAssistant}><MessageCircle size={17}/><span>{ai('short')}</span></button>
           <Link className="f-icon" href="/versions" aria-label={nav('versions')} title={nav('versions')}><History size={17}/></Link>
           <Link className="f-icon" href="/manuscript" aria-label={t('manage')} title={t('manage')}><ListTree size={18}/></Link>
           <button className="f-icon" title={t('save')} aria-label={t('save')} onClick={save}><Save size={17}/></button>
@@ -202,9 +225,17 @@ function Draft({ chapter }: { chapter: Chapter }) {
           <TypeSettings settings={settings} />
           <button className="f-icon focus-trigger" aria-pressed={focus} aria-label={room(focus ? 'exit' : 'focus')}
             aria-keyshortcuts="Control+Shift+Enter Meta+Shift+Enter" title={room(focus ? 'exit' : 'focus') + ' (Ctrl / ⌘ ⇧ Enter)'}
-            onMouseDown={e => e.preventDefault()} onClick={() => changeFocus(!focus)}>
+            onPointerDown={e => e.preventDefault()} onClick={() => changeFocus(!focus)}>
             {focus ? <Minimize2 size={16}/> : <Maximize2 size={16}/>}
             <span>{room(focus ? 'exit' : 'focus')}</span>
+          </button>
+          <button className="touch-only keyboard-off" aria-label={touch('hide')}
+            onPointerDown={e => e.preventDefault()} onClick={() => document.getElementById('draft-text')?.blur()}>
+            <KeyboardOff size={19}/>
+          </button>
+          <button className="touch-only touch-more" aria-expanded={more} aria-label={touch('more')}
+            onPointerDown={e => e.preventDefault()} onClick={() => setMore(value => !value)}>
+            <MoreHorizontal size={21}/>
           </button>
         </div>
         <div className="draft-heading">
@@ -238,9 +269,13 @@ function Draft({ chapter }: { chapter: Chapter }) {
           <SaveMark/>
         </footer>
       </section>
-      {reading.visit > 0 && <ReadingRoom side={{ ...reading, chapter, visible: showAssistant, close: closeReference, onDirty: setUnsent }}/>}
-      {referenceText !== null && <StoryIndex key={lookup.number} initialKey={lookup.key}
-        side={{ chapter, onEditing: setEditingEntry, close: closeReference, selection: referenceText, visible: showReference }}/>}
+      <div className="margin-layer" ref={margin} role={modal ? 'dialog' : undefined}
+        aria-modal={modal || undefined} aria-label={modal ? (showReference ? t('reference') : ai('short')) : undefined}
+        onClick={event => { if (event.target === event.currentTarget) closeReference(); }}>
+        {reading.visit > 0 && <ReadingRoom side={{ ...reading, chapter, visible: showAssistant, close: closeReference, onDirty: setUnsent }}/>}
+        {referenceText !== null && <StoryIndex key={lookup.number} initialKey={lookup.key}
+          side={{ chapter, onEditing: setEditingEntry, close: closeReference, selection: referenceText, visible: showReference }}/>}
+      </div>
     </div>
   );
 }
