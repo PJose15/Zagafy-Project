@@ -80,7 +80,7 @@ export default function ManuscriptPage() {
   const tCommon = useTranslations('common');
   const tVersionLabels = useTranslations('versionLabels');
   const readingTime = useReadingTimeLabel();
-  const { state, updateField, saveNow } = useStory();
+  const { state, updateField, saveNow, restoreBook } = useStory();
   const { confirm } = useConfirm();
   const { toast } = useToast();
   // Latest chapters for deferred callbacks (undo restore fires seconds later).
@@ -346,14 +346,16 @@ export default function ManuscriptPage() {
   const handleFindReplaceApply = useCallback(
     (edits: Array<{ chapterId: string; newContent: string }>) => {
       const idToContent = new Map(edits.map(e => [e.chapterId, e.newContent]));
-      updateField(
-        'chapters',
-        state.chapters.map(c =>
+      // Commit the whole batch before reporting new search results. The
+      // protected write rejects stale drafts and keeps a pre-change backup.
+      return restoreBook({
+        ...state,
+        chapters: state.chapters.map(c =>
           idToContent.has(c.id) ? { ...c, content: idToContent.get(c.id)! } : c,
         ),
-      );
+      });
     },
-    [state.chapters, updateField],
+    [state, restoreBook],
   );
 
   return (

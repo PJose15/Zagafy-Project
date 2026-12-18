@@ -1,9 +1,9 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { TourProvider, useTour, type StylesObj } from '@reactour/tour';
+import { TourProvider, type StylesObj } from '@reactour/tour';
 
 const TOUR_STORAGE_KEY = 'zagafy_tour_completed';
 
@@ -35,7 +35,7 @@ const tourStyles = {
   badge: (base: Record<string, unknown>) => ({
     ...base,
     backgroundColor: '#c49b48',
-    color: '#fdf5e6',
+    color: '#281d17',
     fontFamily: 'serif',
     fontWeight: '600',
   }),
@@ -69,7 +69,7 @@ const tourStyles = {
   }),
   arrow: (base: Record<string, unknown>) => ({
     ...base,
-    color: '#f8edd8',
+    color: 'var(--ink)',
   }),
 };
 
@@ -109,59 +109,29 @@ export function useTourState() {
   };
 }
 
-function TourAutoStart() {
-  const { setIsOpen } = useTour();
-  const path = usePathname();
+export function OnboardingTour() {
+  const { completeTour } = useTourState();
   const params = useSearchParams();
   const router = useRouter();
   useEffect(() => {
-    if (path === '/tools' && params.get('tour') === '1') {
-      setIsOpen(true);
-      router.replace('/tools', { scroll: false });
-    } else if (path !== '/tools') {
-      setIsOpen(false);
-    }
-  }, [path, params, router, setIsOpen]);
-  useEffect(() => {
-    const open = () => setIsOpen(true);
-    window.addEventListener('zagafy:tour', open);
-    return () => window.removeEventListener('zagafy:tour', open);
-  }, [setIsOpen]);
-
-  return null;
-}
-
-export function OnboardingTour({ children }: { children?: React.ReactNode }) {
-  const { completeTour } = useTourState();
+    if (params.get('tour') === '1') router.replace('/tools', { scroll: false });
+  }, [params, router]);
   const t = useTranslations('tour');
   const steps = TOUR_STEP_DEFS.map(({ selector, key }) => ({ selector, content: t(key) }));
 
   return (
     <TourProvider
+      defaultOpen
       steps={steps}
       styles={tourStyles as StylesObj}
-      onClickClose={({ setIsOpen }) => {
-        setIsOpen(false);
-        completeTour();
-      }}
-      onClickMask={({ setIsOpen }) => {
-        setIsOpen(false);
-        completeTour();
-      }}
-      afterOpen={() => {
-        // Tour opened
-      }}
-      beforeClose={() => {
-        completeTour();
-      }}
+      beforeClose={completeTour}
       padding={{ mask: 8, popover: [16, 12] }}
       showBadge={true}
       showDots={true}
       showCloseButton={true}
       scrollSmooth
     >
-      <TourAutoStart />
-      {children}
+      {null}
     </TourProvider>
   );
 }

@@ -70,6 +70,7 @@ test('a reference can cross the phone and tablet breakpoint mid-edit and return 
   await page.setViewportSize({ width: 820, height: 1024 });
   await expect(page.locator('.margin-layer')).not.toHaveAttribute('aria-modal', 'true');
   await expect(panel.getByLabel('Role')).toHaveValue('Keeper');
+  await expect(panel.getByLabel('Role')).toBeFocused();
   const paper = await page.locator('.paper').boundingBox();
   expect(paper!.x + paper!.width).toBeLessThan((await panel.boundingBox())!.x);
   await panel.getByRole('button', { name: 'Save', exact: true }).tap();

@@ -1,48 +1,21 @@
 import { test, expect } from '@playwright/test';
 import { gotoApp } from './helpers/auth';
 
-/**
- * E2E Flow 3: Flow mode session → braindump → polish → save
- */
-test.describe('Flow mode', () => {
-  test('enter flow mode, write content, and save', async ({ page }) => {
-    await gotoApp(page, '/');
-
-    // Navigate to flow mode
-    const flowLink = page.locator('[href*="flow"], [data-testid="flow-mode"]');
-    if (await flowLink.count() === 0) {
-      test.skip(true, 'Flow mode not found');
-    }
-    await flowLink.first().click();
-    await page.waitForLoadState('networkidle');
-
-    // Find the flow editor / braindump area
-    const flowEditor = page.locator(
-      'textarea[data-testid="flow-editor"], [data-testid="braindump"], textarea'
-    );
-    if (await flowEditor.count() > 0) {
-      await flowEditor.first().click();
-      await flowEditor.first().fill(
-        'The protagonist stepped into the abandoned library. Dust motes danced in the fading light.'
-      );
-    }
-
-    // Look for polish / refine button
-    const polishBtn = page.locator(
-      'button:has-text("Polish"), button:has-text("Refine"), [data-testid="polish"]'
-    );
-    if (await polishBtn.count() > 0) {
-      await polishBtn.first().click();
-      await page.waitForTimeout(3000); // Wait for AI polish
-    }
-
-    // Save
-    const saveBtn = page.locator(
-      'button:has-text("Save"), button:has-text("Keep"), [data-testid="save-flow"]'
-    );
-    if (await saveBtn.count() > 0) {
-      await saveBtn.first().click();
-      await page.waitForTimeout(1000);
-    }
-  });
+test('a Flow session keeps the whole draft on exit and reload', async ({ page }) => {
+  await gotoApp(page);
+  await page.getByLabel('Book title').fill('The Tide');
+  await page.getByRole('button', { name: 'Blank page' }).click();
+  await expect(page.locator('#draft-text')).toBeFocused({ timeout: 25_000 });
+  await page.keyboard.insertText('The tide rose.');
+  await page.locator('.flow-link:visible').first().click();
+  const flow = page.locator('.flow-text');
+  await expect(flow).toHaveValue('The tide rose.');
+  await flow.press('End');
+  await page.keyboard.insertText(' We waited.');
+  await page.getByRole('button', { name: 'Exit Flow' }).click();
+  await page.getByRole('button', { name: 'Close ritual' }).click();
+  await expect(page.locator('#draft-text')).toHaveText('The tide rose. We waited.');
+  await expect(page.locator('.paper .save-mark')).toContainText('Saved');
+  await page.reload();
+  await expect(page.locator('#draft-text')).toHaveText('The tide rose. We waited.');
 });

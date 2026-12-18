@@ -5,6 +5,7 @@ describe('middleware', () => {
   beforeEach(() => {
     vi.resetModules();
     vi.unstubAllEnvs();
+    vi.stubEnv('NEXT_PUBLIC_DEPLOYMENT_MODE', 'embed');
   });
 
   function makeRequest(headerValues: Record<string, string> = {}) {
@@ -72,6 +73,36 @@ describe('middleware', () => {
       origin: 'not-a-url',
     }));
     expect(res.status).toBe(403);
+  });
+
+  it('does not fall back to Referer when an explicit Origin is denied', async () => {
+    const { middleware } = await loadMiddleware();
+    const res = await middleware(makeRequest({
+      host: 'books.example', origin: 'https://other.example', referer: 'https://books.example/',
+    }));
+    expect(res.status).toBe(403);
+  });
+
+  it('only accepts secure AI Studio origins on an embed installation', async () => {
+    const { middleware } = await loadMiddleware();
+    const request = (origin: string) => middleware(makeRequest({ host: 'books.example', origin }));
+    expect((await request('http://ai.studio')).status).toBe(403);
+    vi.stubEnv('NEXT_PUBLIC_DEPLOYMENT_MODE', 'saas');
+    expect((await request('https://ai.studio')).status).toBe(403);
+  });
+
+  it('keeps book names, query parameters and fragments out of denial logs', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const { middleware } = await loadMiddleware();
+      await middleware(makeRequest({ host: 'books.example',
+        referer: 'https://other.example/private-title?token=private-query#private-section' }));
+      const log = findEvent(warn, 'cors_deny');
+      expect(log?.referer).toBe('https://other.example');
+      expect(JSON.stringify(warn.mock.calls)).not.toContain('private-');
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it('blocks malformed Referer URL with 403', async () => {

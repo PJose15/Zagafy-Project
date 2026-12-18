@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
+import dynamic from 'next/dynamic';
 import { MotionConfig } from 'motion/react';
 import { StoryProvider } from '@/lib/store';
 import { SessionProvider } from '@/lib/session';
@@ -11,22 +12,22 @@ import { ParchmentSidebar } from '@/components/antiquarian/parchment-sidebar';
 import { BackToTop } from '@/components/antiquarian/back-to-top';
 import { CardCatalog } from '@/components/catalog/card-catalog';
 import { ShortcutsSheet } from '@/components/catalog/shortcuts-sheet';
-import { LevelUpCeremony } from '@/components/gamification/level-up-ceremony';
 import { RouteTitle } from '@/components/antiquarian/route-title';
 import { VisiblePage } from '@/components/folio/visible-page';
 import { WorkspaceController, useWorkspace } from '@/components/folio/preferences';
 import { WorkspaceHeader } from '@/components/antiquarian/parchment-sidebar';
-import { DiagnosticGate } from '@/components/diagnostic/diagnostic-gate';
 import { useSessionTracker } from '@/hooks/use-session-tracker';
 import { useWordMilestones } from '@/hooks/use-word-milestones';
-import { FlowScoreModal } from '@/components/writing-map/flow-score-modal';
 import { updateSessionFlowScore } from '@/lib/types/writing-session';
 import type { FlowScore } from '@/lib/types/writing-session';
 import { GamificationProvider } from '@/hooks/use-gamification';
 import { SyncProvider } from '@/lib/sync/sync-context';
-import { OnboardingTour } from '@/components/onboarding/onboarding-tour';
 import { AiStatusBanner } from '@/components/ai/ai-status-banner';
 import { useProfile } from '@/hooks/use-profile';
+
+const DiagnosticGate = dynamic(() => import('@/components/diagnostic/diagnostic-gate').then(m => m.DiagnosticGate));
+const LevelUpCeremony = dynamic(() => import('@/components/gamification/level-up-ceremony').then(m => m.LevelUpCeremony), { ssr: false });
+const FlowScoreModal = dynamic(() => import('@/components/writing-map/flow-score-modal').then(m => m.FlowScoreModal), { ssr: false });
 
 function LibraryShellInner({ children }: { children: React.ReactNode }) {
   const { ritual, achievements } = useWorkspace();
@@ -67,7 +68,6 @@ function LibraryShellInner({ children }: { children: React.ReactNode }) {
       <CardCatalog />
       <ShortcutsSheet />
       {achievements && <LevelUpCeremony />}
-      <OnboardingTour />
     </>
   );
 }

@@ -721,7 +721,7 @@
       "description": "Usa el corrector ortográfico integrado del navegador en las superficies de escritura. Desactívalo cuando estés puliendo dialectos, nombres inventados o vocabulario propio y los subrayados rojos te estorben.",
       "ariaLabel": "Activar la corrección ortográfica del navegador",
       "status": "La corrección ortográfica del navegador está {state}",
-      "roadmap": "Una capa gramatical más rica (LanguageTool) está en la hoja de ruta — consulta <code>docs/ROADMAP.md</code>."
+      "tip": "Elige el idioma de corrección en los ajustes de tu navegador o dispositivo."
     },
     "exportProject": {
       "heading": "Exportar Proyecto",
@@ -743,12 +743,13 @@
     },
     "analytics": {
       "heading": "Analíticas",
-      "description": "Las analíticas respetuosas con la privacidad nos ayudan a entender cómo se usa Zagafy. Nunca se recopila el contenido del manuscrito. Las grabaciones de sesión ocultan todo el texto.",
+      "description": "Comparte información de uso para mejorar Zagafy. La grabación de sesiones y el seguimiento automático de clics están desactivados.",
       "dntNote": "Tu navegador tiene activado No Rastrear. Las analíticas se desactivan automáticamente.",
       "ariaLabel": "Activar analíticas",
       "status": "Las analíticas están {state}",
-      "enabled": "Analíticas activadas. Recarga para que los cambios surtan pleno efecto.",
-      "disabled": "Analíticas desactivadas. Recarga para que los cambios surtan pleno efecto."
+      "enabled": "Analíticas activadas.",
+      "disabled": "Analíticas desactivadas.",
+      "unavailable": "Las analíticas están desactivadas en esta sesión. El navegador no pudo guardar tu preferencia."
     },
     "onboarding": {
       "heading": "Tour de Bienvenida",
@@ -2034,8 +2035,8 @@
     "filterPlaceholder": "Filtrar este estante…"
   },
   "importPage": {
-    "title": "Ingesta de Documentos",
-    "subtitle": "Sube tu manuscrito, notas o esquemas para extraer automáticamente la inteligencia de tu historia.",
+    "title": "Importar un manuscrito",
+    "subtitle": "Trae un borrador a tu libro y revísalo antes de guardarlo.",
     "dragDrop": "Arrastra y Suelta los Archivos Aquí",
     "supports": "Admite archivos PDF, DOCX, TXT y Markdown.",
     "browseFiles": "Explorar Archivos",
@@ -2044,7 +2045,7 @@
     "moveUpAria": "Mover {name} hacia arriba",
     "moveDownAria": "Mover {name} hacia abajo",
     "removeAria": "Eliminar {name}",
-    "startIngestion": "Iniciar Ingesta",
+    "startIngestion": "Subir para análisis con IA",
     "uploading": "Subiendo Archivos...",
     "analyzing": "Analizando el Manuscrito...",
     "uploadingDesc": "Transfiriendo tus documentos de forma segura.",
@@ -2055,7 +2056,7 @@
     "metaTitle": "Título",
     "metaGenre": "Género",
     "metaSummary": "Resumen Global",
-    "ingestionComplete": "Ingesta Completa",
+    "ingestionComplete": "Importación completada",
     "successWithCount": "Se han revisado, aprobado y fusionado {count} entidades en la memoria de tu proyecto. Ya puedes seguir escribiendo con todo el contexto.",
     "successNoCount": "Tu manuscrito se ha analizado, estructurado y fusionado correctamente en la memoria de tu proyecto. Ya puedes seguir escribiendo con todo el contexto.",
     "importMore": "Importar Más Archivos",
@@ -2147,7 +2148,18 @@
       "theme": "Tema",
       "category": "Categoría",
       "clue": "Pista"
-    }
+    },
+    "filePrivacy": "Revisa archivos TXT y Markdown como texto sin formato en este dispositivo. El análisis con IA envía los archivos seleccionados al servidor y puede extraer notas de la historia. Compara el resultado con el original.",
+    "localText": "Revisar en este dispositivo",
+    "textReview": "Revisar capítulos",
+    "textNote": "Edita los títulos o desmarca las secciones que prefieras omitir. Los capítulos seleccionados se añadirán al final del borrador. Cada vista previa muestra las primeras líneas.",
+    "include": "Incluir sección {n}",
+    "sectionName": "Título de la sección {n}",
+    "textReadError": "Elige un archivo de texto o Markdown en UTF-8 que tenga contenido.",
+    "textLarge": "Elige menos archivos. Los límites son 10 MB, 1.000 secciones y 1,5 millones de caracteres por capítulo.",
+    "textSaveError": "No se pudieron guardar los capítulos. Tu revisión sigue aquí. Comprueba el almacenamiento e inténtalo de nuevo.",
+    "backFiles": "Volver a los archivos",
+    "saveText": "Añadir {count, plural, one {# capítulo} other {# capítulos}}"
   },
   "assistant": {
     "title": "Asistente Narrativo",
@@ -2617,7 +2629,8 @@
     "confirmAll": "¿Reemplazar {count, plural, one {# aparición} other {# apariciones}} de \"{query}\" en {chapters, plural, one {# capítulo} other {# capítulos}}?",
     "confirmChapter": "¿Reemplazar {count, plural, one {# aparición} other {# apariciones}} en \"{title}\"?",
     "formattingNotice": "{count, plural, one {# coincidencia cruza un límite de formato y se dejó sin cambiar — edítala manualmente.} other {# coincidencias cruzan un límite de formato y se dejaron sin cambiar — edítalas manualmente.}}",
-    "editingExcluded": "El capítulo en edición está excluido del reemplazo — guárdalo primero."
+    "editingExcluded": "El capítulo en edición está excluido del reemplazo — guárdalo primero.",
+    "saveError": "No se pudieron guardar los cambios. Revisa el libro actual y el espacio disponible antes de volver a intentarlo."
   },
   "manuscriptEditor": {
     "bold": "Negrita",

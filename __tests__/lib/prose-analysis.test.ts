@@ -89,3 +89,9 @@ describe('prose-analysis', () => {
     expect(Array.isArray(issues)).toBe(true);
   });
 });
+
+it('uses the original offsets across Windows paragraph breaks and whitespace', () => {
+  const text = 'Morning.\r\n \r\nMidday.\r\n\r\nEvening.';
+  const issue = analyzeText(text).find(i => i.category === 'pacing')!;
+  expect(text.slice(issue.startIndex, issue.endIndex)).toBe('Evening.');
+});

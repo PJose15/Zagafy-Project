@@ -86,6 +86,9 @@ export function useModalHygiene(
   ref: React.RefObject<HTMLElement | null>,
   onClose: () => void,
   active: boolean = true,
+  // Responsive panels can become non-modal without closing. Those panels
+  // restore their own focus when the user actually leaves.
+  restoreFocus: boolean = true,
 ) {
   // Keep the latest onClose in a ref so a changing callback identity doesn't
   // re-register the entry (which would hoist it to the top of the stack).
@@ -100,9 +103,9 @@ export function useModalHygiene(
       ref,
       close: () => onCloseRef.current(),
       opener:
-        document.activeElement instanceof HTMLElement ? document.activeElement : null,
+        restoreFocus && document.activeElement instanceof HTMLElement ? document.activeElement : null,
     };
     pushEntry(entry);
     return () => popEntry(entry);
-  }, [ref, active]);
+  }, [ref, active, restoreFocus]);
 }

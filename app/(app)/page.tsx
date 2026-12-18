@@ -22,7 +22,9 @@ import { usePractice } from '@/hooks/use-practice';
 import { useWorkspace } from '@/components/folio/preferences';
 import { useGamification } from '@/hooks/use-gamification';
 import { useNovelCompletion } from '@/hooks/use-novel-completion';
-import NovelCompletionRitual from '@/components/completion/NovelCompletionRitual';
+import dynamic from 'next/dynamic';
+
+const NovelCompletionRitual = dynamic(() => import('@/components/completion/NovelCompletionRitual'), { ssr: false });
 
 const DashboardGamification = React.lazy(() => import('@/components/gamification/dashboard-gamification').then(m => ({ default: m.DashboardGamification })));
 

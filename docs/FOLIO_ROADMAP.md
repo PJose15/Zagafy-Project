@@ -1,6 +1,6 @@
 # Zagafy improvement roadmap
 
-The sequence below follows an author from opening a book to preparing it for publication. The first eleven phases are on the Folio review branch. They have not been released to production.
+The sequence below follows an author from opening a book to preparing it for publication. All twelve phases are on the Folio review branch. They have not been released to production.
 
 | Phase | Area | Scope |
 | --- | --- | --- |
@@ -15,7 +15,7 @@ The sequence below follows an author from opening a book to preparing it for pub
 | 9 | Publishing | Book design, front and back matter, print PDF, EPUB, Word and a final review. |
 | 10 | Mobile experience | Phone navigation, tablet split view, touch editing, keyboard-aware layout and Focus. |
 | 11 | Public website | Welcome page, sample book tour, author letter, journal, searchable help, pricing and registration. |
-| 12 | Technical quality | Performance, accessibility, reliability and testing across the product. |
+| 12 | Technical quality | Performance, accessibility, manuscript reliability, privacy, security and release testing. |
 
 ## Reviewing onboarding and the editor
 
@@ -88,6 +88,10 @@ The sequence below follows an author from opening a book to preparing it for pub
 - Compare monthly and yearly totals on **/pricing**. Prices, book limits and monthly AI allowances come from the app's plan definitions. Annual prices are for the whole year. Changing the billing period never starts a payment.
 - Select a paid plan. With billing configured, a new author returns from registration to a review step before checkout. A paid subscriber can manage the existing subscription through the portal. Without billing, paid plans are labeled for preview and authors can still start free. Verify live provider redirects and payment configuration in a test account before release.
 
-## Next review
+## Reviewing Phase 12
 
-Phase 12 covers technical quality, including performance, accessibility, reliability and testing across the product.
+- Import a TXT or Markdown file and choose **Review on this device**. Rename a section and leave one unchecked. Reopen the book to verify the selected chapters and paragraph breaks. This option skips AI extraction. An account with cloud sync can still sync the resulting book.
+- Open **Characters**. Use Tab to focus the character name and Enter or Space to open the dossier. Edit and delete have separate controls. On **Story Brain**, change tabs with the arrow keys and select an entry by keyboard. Test both lighting modes.
+- Write in Flow, exit and reload. Use **Manuscript** to replace a phrase across chapters. Check the saved versions. In an isolated sample book restore an older JSON backup and export it again. Contact details, notes and characters omitted from the backup must stay empty.
+- With test analytics enabled, accept and revoke consent while drafting. The page should stay mounted. Also check blocked storage and a second tab. Browser session recording is disabled.
+- Follow the [release checks](RELEASE_CHECKS.md) and record any exceptions before promotion.

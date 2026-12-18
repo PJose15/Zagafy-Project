@@ -1,6 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, waitFor, cleanup } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, cleanup } from '@testing-library/react';
 import React from 'react';
+
+const navigate = vi.hoisted(() => vi.fn());
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: navigate }) }));
 
 vi.mock('next-intl', () => ({
   useTranslations: () => (key: string) => key,
@@ -106,6 +109,16 @@ describe('CollaborationSection', () => {
       expect(screen.getByText('syncFirst')).toBeTruthy();
     });
     expect(screen.queryByTestId('collaborator-email')).toBeNull();
+  });
+
+  it('opens a bound project through the router without reloading the writing desk', async () => {
+    mockGetSyncMeta.mockResolvedValue(null);
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({
+      me: 'reader', stories: [{ storyId: 'shared', title: 'Letters', role: 'reader', ownerName: 'Mara' }],
+    })));
+    render(<CollaborationSection />);
+    fireEvent.click(await screen.findByTestId('open-shared-shared'));
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith('/'));
   });
 
   it('renders nothing in keyless mode', () => {

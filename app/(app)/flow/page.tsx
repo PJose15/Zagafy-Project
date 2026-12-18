@@ -54,8 +54,8 @@ export default function FlowPage() {
   const [showSelect, setShowSelect] = useState(!session.flowChapterId);
 
   useEffect(() => {
-    if (session.flowChapterId) remember(session.flowChapterId);
-  }, [session.flowChapterId]);
+    if (chapter?.id) remember(chapter.id);
+  }, [chapter?.id]);
 
   const handleSelectChapter = (chapterId: string) => {
     setFlowChapterId(chapterId);
@@ -68,9 +68,11 @@ export default function FlowPage() {
   };
 
   const handleCloseSelect = () => {
-    if (session.flowChapterId) {
+    if (chapter) {
       setShowSelect(false);
     } else {
+      // The previous chapter may belong to another book or a restored version.
+      setFlowChapterId(null);
       router.push('/');
     }
   };

@@ -11,6 +11,7 @@ import {
 
 // Mock server-only import so tests don't fail
 vi.mock('server-only', () => ({}));
+vi.mock('posthog-node', () => { throw new Error('SDK unavailable'); });
 const { trackServerEvent } = await import('@/lib/analytics-server');
 
 describe('analytics', () => {
@@ -137,7 +138,6 @@ describe('analytics', () => {
 
     it('does not throw when posthog-node import fails', async () => {
       process.env.NEXT_PUBLIC_POSTHOG_KEY = 'phc_test_key';
-      // The import may work in test env but should not throw regardless
       await expect(
         trackServerEvent('user_1', 'ai_call_completed', { model: 'gemini' }),
       ).resolves.toBeUndefined();

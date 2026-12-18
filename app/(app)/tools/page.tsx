@@ -1,10 +1,17 @@
 'use client';
 
+import dynamic from 'next/dynamic';
+import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Search } from 'lucide-react';
 import Link from 'next/link';
 import { pageLabel, searchablePages } from '@/components/antiquarian/parchment-sidebar';
+
+const OnboardingTour = dynamic(
+  () => import('@/components/onboarding/onboarding-tour').then(mod => mod.OnboardingTour),
+  { ssr: false },
+);
 
 const groups = {
   books: ['dashboard', 'projects', 'import'],
@@ -17,6 +24,8 @@ const groups = {
 const normalize = (text: string) => text.toLocaleLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '');
 
 export default function ToolsPage() {
+  const params = useSearchParams();
+  const [tour, setTour] = useState(() => params.get('tour') === '1' ? 1 : 0);
   const [query, setQuery] = useState('');
   const t = useTranslations('folio');
   const nav = useTranslations('nav');
@@ -27,8 +36,9 @@ export default function ToolsPage() {
   })).filter(group => group.entries.length);
   return (
     <section className="folio desk-page">
+      {tour > 0 && <OnboardingTour key={tour} />}
       <div className="desk-line"><h1>{t('all')}</h1>
-        <button className="f-button" onClick={() => { setQuery(''); window.dispatchEvent(new Event('zagafy:tour')); }}>
+        <button className="f-button" onClick={() => { setQuery(''); setTour(previous => previous + 1); }}>
           {t('tour')}
         </button>
       </div>

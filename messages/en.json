@@ -721,7 +721,7 @@
       "description": "Use the browser's built-in spellchecker on writing surfaces. Turn this off when you're polishing dialect, made-up names, or invented vocabulary and the red squiggles get in the way.",
       "ariaLabel": "Enable browser spellcheck",
       "status": "Browser spellcheck is {state}",
-      "roadmap": "A richer grammar layer (LanguageTool) is on the roadmap — see <code>docs/ROADMAP.md</code>."
+      "tip": "Choose the proofing language in your browser or device settings."
     },
     "exportProject": {
       "heading": "Export Project",
@@ -743,12 +743,13 @@
     },
     "analytics": {
       "heading": "Analytics",
-      "description": "Privacy-friendly analytics help us understand how Zagafy is used. No manuscript content is ever collected. Session recordings mask all text.",
+      "description": "Share usage information to improve Zagafy. Session recording and automatic click tracking are disabled.",
       "dntNote": "Your browser has Do-Not-Track enabled. Analytics are automatically disabled.",
       "ariaLabel": "Enable analytics",
       "status": "Analytics are {state}",
-      "enabled": "Analytics enabled. Reload for changes to take full effect.",
-      "disabled": "Analytics disabled. Reload for changes to take full effect."
+      "enabled": "Analytics enabled.",
+      "disabled": "Analytics disabled.",
+      "unavailable": "Analytics are off for this session. Your browser could not save the preference."
     },
     "onboarding": {
       "heading": "Onboarding Tour",
@@ -2034,8 +2035,8 @@
     "filterPlaceholder": "Filter this shelf…"
   },
   "importPage": {
-    "title": "Document Ingestion",
-    "subtitle": "Upload your manuscript, notes, or outlines to auto-extract story intelligence.",
+    "title": "Import a manuscript",
+    "subtitle": "Bring a draft into your book and review it before saving.",
     "dragDrop": "Drag & Drop Files Here",
     "supports": "Supports PDF, DOCX, TXT, and Markdown files.",
     "browseFiles": "Browse Files",
@@ -2044,7 +2045,7 @@
     "moveUpAria": "Move {name} up",
     "moveDownAria": "Move {name} down",
     "removeAria": "Remove {name}",
-    "startIngestion": "Start Ingestion",
+    "startIngestion": "Upload for AI analysis",
     "uploading": "Uploading Files...",
     "analyzing": "Analyzing Manuscript...",
     "uploadingDesc": "Transferring your documents securely.",
@@ -2055,7 +2056,7 @@
     "metaTitle": "Title",
     "metaGenre": "Genre",
     "metaSummary": "Global Summary",
-    "ingestionComplete": "Ingestion Complete",
+    "ingestionComplete": "Import complete",
     "successWithCount": "{count} entities have been reviewed, approved, and merged into your project memory. You can now continue writing with full context.",
     "successNoCount": "Your manuscript has been successfully parsed, structured, and merged into your project memory. You can now continue writing with full context.",
     "importMore": "Import More Files",
@@ -2147,7 +2148,18 @@
       "theme": "Theme",
       "category": "Category",
       "clue": "Clue"
-    }
+    },
+    "filePrivacy": "Review TXT and Markdown as plain text on this device. AI analysis sends the selected files to the server and can extract story notes. Check the original before relying on an extraction.",
+    "localText": "Review on this device",
+    "textReview": "Review chapters",
+    "textNote": "Edit titles or uncheck sections to leave them out. Selected chapters will be added after your current draft. Each preview shows the opening lines.",
+    "include": "Include section {n}",
+    "sectionName": "Title for section {n}",
+    "textReadError": "Choose a non-empty UTF-8 text or Markdown file.",
+    "textLarge": "Try a smaller selection. The limits are 10 MB, 1,000 sections and 1.5 million characters per chapter.",
+    "textSaveError": "The chapters could not be saved. Your review is still here. Check storage and try again.",
+    "backFiles": "Back to files",
+    "saveText": "Add {count, plural, one {# chapter} other {# chapters}}"
   },
   "assistant": {
     "title": "Narrative Assistant",
@@ -2617,7 +2629,8 @@
     "confirmAll": "Replace {count, plural, one {# occurrence} other {# occurrences}} of \"{query}\" across {chapters, plural, one {# chapter} other {# chapters}}?",
     "confirmChapter": "Replace {count, plural, one {# occurrence} other {# occurrences}} in \"{title}\"?",
     "formattingNotice": "{count, plural, one {# match spans a formatting boundary and was left unchanged — edit it manually.} other {# matches span a formatting boundary and were left unchanged — edit them manually.}}",
-    "editingExcluded": "The chapter being edited is excluded from replace — save it first."
+    "editingExcluded": "The chapter being edited is excluded from replace — save it first.",
+    "saveError": "Could not save the replacements. Check the current book and available storage, then try again."
   },
   "manuscriptEditor": {
     "bold": "Bold",

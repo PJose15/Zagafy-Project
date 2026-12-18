@@ -131,6 +131,7 @@ export default function CanonLockPage() {
                 </BrassButton>
               )}
               <ParchmentSelect
+                aria-label={t('allTypes')}
                 value={filterType}
                 onChange={(e) => setFilterType(e.target.value as ItemType | 'all')}
               >
@@ -148,6 +149,7 @@ export default function CanonLockPage() {
               </ParchmentSelect>
 
               <ParchmentSelect
+                aria-label={t('allStatuses')}
                 value={filterStatus}
                 onChange={(e) => setFilterStatus(e.target.value as CanonStatus | 'all')}
               >
@@ -182,7 +184,7 @@ export default function CanonLockPage() {
                 <div className="flex items-start justify-between mb-3">
                   <div>
                     <div className="flex items-center gap-2 mb-1">
-                      <span className="text-xs font-medium text-sepia-600 uppercase tracking-wider bg-parchment-200 px-2 py-0.5 rounded">
+                      <span className="text-xs font-medium text-sepia-800 uppercase tracking-wider bg-parchment-200 px-2 py-0.5 rounded">
                         {t(`itemType.${item.type}`)}
                       </span>
                       <WaxSealBadge status={item.status} />
@@ -192,7 +194,7 @@ export default function CanonLockPage() {
                 </div>
 
                 <p className="text-sm text-sepia-600 line-clamp-3 mb-4 flex-1">
-                  {item.description || <span className="italic opacity-50">{t('noDescription')}</span>}
+                  {item.description || <span className="italic">{t('noDescription')}</span>}
                 </p>
 
                 <div className="flex items-center gap-2 pt-4 border-t border-sepia-300/30 mt-auto">

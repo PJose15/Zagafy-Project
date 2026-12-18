@@ -10,7 +10,6 @@ import { followDraft } from '@/components/folio/visible-page';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useModalHygiene } from '@/hooks/use-modal-hygiene';
 import { KeyboardOff, MoreHorizontal, MessageCircle, BookMarked, History, ListTree, Save, Maximize2, Minimize2, Zap, ChevronLeft, ChevronRight, ArrowUp, ArrowDown } from 'lucide-react';
-import { StoryIndex } from '@/components/story/story-index';
 import { useSession } from '@/lib/session';
 import { TypeSettings, useTypography } from '@/components/folio/typography';
 import { ManuscriptEditor } from '@/components/editor/ManuscriptEditor';
@@ -24,6 +23,7 @@ import { usePractice } from '@/hooks/use-practice';
 import { SessionMenu } from '@/components/folio/session-menu';
 import { getPlainText, isLexicalJson, wordCount } from '@/lib/editor/serialization';
 
+const StoryIndex = dynamic(() => import('@/components/story/story-index').then(mod => mod.StoryIndex), { ssr: false });
 const ReadingRoom = dynamic(() => import('@/components/assistant/reading-room').then(mod => mod.ReadingRoom), { ssr: false });
 
 function Draft({ chapter }: { chapter: Chapter }) {
@@ -63,7 +63,9 @@ function Draft({ chapter }: { chapter: Chapter }) {
     });
   }, []);
   const modal = phone && (showReference || showAssistant);
-  useModalHygiene(margin, closeReference, modal);
+  // Switching to a docked panel must not steal focus from a field or move
+  // the bookmark. closeReference restores the exact caret on dismissal.
+  useModalHygiene(margin, closeReference, modal, false);
   const toggleReference = useCallback(() => {
     if (showReference) return closeReference();
     const selection = window.getSelection();

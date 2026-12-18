@@ -64,12 +64,12 @@ export function EntityCatalog({ entities, onSelect }: EntityCatalogProps) {
             className="w-full pl-9 pr-3 py-2 bg-parchment-200 border border-sepia-300/40 rounded-lg text-sm text-sepia-900 focus:outline-none focus:border-brass-500/60"
           />
         </div>
-        <div className="flex gap-1">
+        <div className="flex flex-wrap gap-1">
           <button
             onClick={() => setFilterType('all')}
             aria-pressed={filterType === 'all'}
             className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-              filterType === 'all' ? 'bg-brass-500 text-cream-50' : 'text-sepia-600 hover:bg-parchment-200'
+              filterType === 'all' ? 'bg-forest-700 text-cream-50' : 'text-sepia-600 hover:bg-parchment-200'
             }`}
           >
             {t('catalog.all')}
@@ -82,7 +82,7 @@ export function EntityCatalog({ entities, onSelect }: EntityCatalogProps) {
                 onClick={() => setFilterType(type)}
                 aria-pressed={filterType === type}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center gap-1 ${
-                  filterType === type ? 'bg-brass-500 text-cream-50' : 'text-sepia-600 hover:bg-parchment-200'
+                  filterType === type ? 'bg-forest-700 text-cream-50' : 'text-sepia-600 hover:bg-parchment-200'
                 }`}
               >
                 <Icon size={12} />
@@ -135,7 +135,16 @@ function EntityRow({ entity, index, onClick }: { entity: EntityCatalogEntry; ind
       <ParchmentCard
         padding="sm"
         hover
-        className="cursor-pointer"
+        className="cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2"
+        role="button"
+        tabIndex={0}
+        aria-label={entity.name}
+        onKeyDown={event => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            onClick?.();
+          }
+        }}
         onClick={onClick}
       >
         <div className="flex items-center justify-between gap-2">

@@ -3,13 +3,13 @@
 import { isWorldBibleSection } from '@/lib/types/world-bible';
 import { isAssistantBook } from '@/lib/ai/reading';
 import { pruneReferences } from '@/lib/folio/story-index';
-import { useStory, StoryState } from '@/lib/store';
+import { defaultState, useStory, type StoryState } from '@/lib/store';
 import { useRef, useEffect, useState } from 'react';
 import { Settings, Download, Upload, Trash2, AlertTriangle, Globe, Languages, SpellCheck, BarChart3, Compass } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useProfile } from '@/hooks/use-profile';
-import { LOCALES, LOCALE_LABELS, normalizeLocale } from '@/lib/i18n/config';
+import { LOCALES, LOCALE_LABELS, normalizeLocale } from '@/lib/i18n/locales';
 import { BillingSection } from '@/components/billing/billing-section';
 import { CollaborationSection } from '@/components/collab/CollaborationSection';
 import { useToast } from '@/components/toast';
@@ -81,7 +81,7 @@ function validateImportShape(data: unknown): { ok: true } | { ok: false; reason:
     return { ok: false, reason: 'genre too long' };
   }
   // Cap common scalar string fields
-  for (const k of ['synopsis', 'author_intent', 'language', 'author_name', 'author_email', 'author_address'] as const) {
+  for (const k of ['synopsis', 'author_intent', 'style_profile', 'language', 'author_name', 'author_email', 'author_address'] as const) {
     const v = data[k];
     if (v !== undefined && (typeof v !== 'string' || v.length > MAX_STRING_FIELD)) {
       return { ok: false, reason: `${k} must be a string under ${MAX_STRING_FIELD} chars` };
@@ -194,7 +194,8 @@ export default function SettingsPage() {
         }
         if (typeof sanitized.genre === 'string') sanitized.genre = [sanitized.genre].filter(Boolean);
         try {
-          const restored = pruneReferences({ ...state, story_connections: [], edition: undefined, assistantBook: undefined, chat_messages: [], ...sanitized });
+          // A partial backup must never inherit another manuscript's private fields.
+          const restored = pruneReferences({ ...defaultState, ...sanitized });
           await restoreBook(await prepareImport(restored, projectId));
         } catch {
           toast(protection('restoreFailed'), 'error');
@@ -205,6 +206,7 @@ export default function SettingsPage() {
         toast(t('restoreProject.parseError'), 'error');
       }
     };
+    reader.onerror = () => toast(protection('restoreFailed'), 'error');
     reader.readAsText(file);
   };
 
@@ -362,11 +364,7 @@ export default function SettingsPage() {
               {t('spellcheck.status', { state: spellcheck.enabled ? tCommon('on') : tCommon('off') })}
             </span>
           </label>
-          <p className="text-xs text-sepia-600/80">
-            {t.rich('spellcheck.roadmap', {
-              code: (chunks) => <code className="font-mono text-[10px] bg-parchment-200 px-1 rounded">{chunks}</code>,
-            })}
-          </p>
+          <p className="text-xs text-sepia-800">{t('spellcheck.tip')}</p>
         </ParchmentCard>
 
         <ParchmentCard className="space-y-4">
@@ -421,7 +419,10 @@ export default function SettingsPage() {
                 checked={consent === 'granted'}
                 onChange={() => {
                   const next = consent !== 'granted';
-                  setConsent(next ? 'granted' : 'denied');
+                  if (!setConsent(next ? 'granted' : 'denied')) {
+                    toast(t('analytics.unavailable'), 'error');
+                    return;
+                  }
                   toast(
                     next ? t('analytics.enabled') : t('analytics.disabled'),
                     'success',

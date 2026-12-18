@@ -10,7 +10,9 @@
     "build": "next build",
     "analyze": "ANALYZE=true next build",
     "start": "next start",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings=0",
+    "release:check": "npm run lint && tsc --noEmit && npm test && npm audit --omit=dev --audit-level=moderate && npm run build",
+    "release:pages": "node scripts/check-pages.mjs",
     "clean": "next clean",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -106,6 +108,9 @@
     },
     "@esbuild-kit/core-utils": {
       "esbuild": "^0.25.0"
+    },
+    "@sentry/bundler-plugins": {
+      "glob": "14.0.6"
     }
   }
 }

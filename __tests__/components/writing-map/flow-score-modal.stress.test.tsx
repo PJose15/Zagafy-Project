@@ -199,7 +199,7 @@ describe('FlowScoreModal STRESS', () => {
     it('each button has descriptive aria-label with score', () => {
       renderModal();
       for (let i = 1; i <= 5; i++) {
-        expect(screen.getByLabelText(new RegExp(`${i} out of 5`))).toBeTruthy();
+        expect(screen.getByLabelText(`${i} out of 5`, { exact: false })).toBeTruthy();
       }
     });
 

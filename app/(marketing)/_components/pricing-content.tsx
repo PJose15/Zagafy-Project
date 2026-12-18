@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { ArrowRight, Check, ArrowUpRight } from 'lucide-react';
-import { parseApiResponse } from '@/lib/api-response';
+import { parseApiResponse } from '@/lib/parse-api-response';
 import { PLANS, PLAN_LIMITS, type PlanId } from '@/lib/billing';
 import { entryFor, type Interval, type CheckoutOption } from '@/lib/folio/entry';
 import { Begin } from '@/components/front/frame';
