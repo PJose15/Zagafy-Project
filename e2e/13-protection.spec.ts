@@ -105,6 +105,11 @@ test('offline editing survives a reload and imports as a separate chapter', asyn
   await page.getByRole('button', { name: 'Prepare offline copy' }).click();
   const notebook = page.getByRole('link', { name: 'Open notebook' });
   await expect(notebook).toBeVisible({ timeout: 22000 });
+  const cached = await page.evaluate(async () => {
+    const cache = await caches.open('zagafy-notebook-v1');
+    return (await cache.keys()).map(request => new URL(request.url).pathname).sort();
+  });
+  expect(cached).toEqual(['/offline.css', '/offline.html', '/offline.js']);
   await context.setOffline(true);
   await notebook.click();
   const field = page.locator('#draft');

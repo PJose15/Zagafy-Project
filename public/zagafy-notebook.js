@@ -5,7 +5,11 @@ const assets = ['/offline.html', '/offline.css', '/offline.js'];
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
-    await cache.addAll(assets.map(path => new Request(path, { credentials: 'omit', redirect: 'error', cache: 'reload' })));
+    // Protected previews need the browser's same-origin session even for
+    // static files. Reject sign-in redirects instead of caching a login page.
+    await cache.addAll(assets.map(path => new Request(path, {
+      mode: 'same-origin', credentials: 'same-origin', redirect: 'error', cache: 'reload',
+    })));
     await self.skipWaiting();
   })());
 });
