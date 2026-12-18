@@ -22,6 +22,9 @@ const frameOptionsHeader = isEmbed
   : [{ key: 'X-Frame-Options', value: 'DENY' }];
 
 const nextConfig: NextConfig = {
+  outputFileTracingIncludes: {
+    '/api/export/pdf': ['./node_modules/@fontsource/eb-garamond/files/eb-garamond-latin-{400,700}-*.woff'],
+  },
   serverExternalPackages: ['pdf-parse', '@react-pdf/renderer', 'docx'],
   headers: async () => [
     {

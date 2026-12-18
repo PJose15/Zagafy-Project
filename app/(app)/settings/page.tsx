@@ -18,6 +18,7 @@ import { HeteronymSettings } from '@/components/heteronyms/heteronym-settings';
 import { WorkspaceSettings } from '@/components/folio/preferences';
 import { ProfileSettings } from '@/components/profile/profile-settings';
 import { BrassButton, InkStampButton, CarvedHeader, ParchmentCard } from '@/components/antiquarian';
+import { isEdition } from '@/lib/export/edition';
 import { prepareImport } from '@/lib/protection/ledger';
 import { clearRecovery } from '@/lib/protection/rescue';
 import { clearAllStoryData } from '@/lib/storage/dexie-db';
@@ -31,7 +32,7 @@ const ALLOWED_KEYS = new Set<keyof StoryState>([
   'chapters', 'scenes', 'characters', 'timeline_events',
   'open_loops', 'world_rules', 'style_profile', 'active_conflicts',
   'foreshadowing_elements', 'locations', 'themes', 'canon_items',
-  'ambiguities', 'chat_messages', 'world_bible', 'story_connections', 'assistantBook',
+  'ambiguities', 'chat_messages', 'world_bible', 'story_connections', 'assistantBook', 'edition',
 ]);
 
 // DOS guards for imported payload
@@ -97,6 +98,7 @@ function validateImportShape(data: unknown): { ok: true } | { ok: false; reason:
       return { ok: false, reason: `${k} must be an array with at most ${MAX_ARRAY_ITEMS} items` };
     }
   }
+  if (data.edition !== undefined && !isEdition(data.edition)) return { ok: false, reason: 'invalid book design' };
   if (data.assistantBook !== undefined && !isAssistantBook(data.assistantBook)) {
     return { ok: false, reason: 'invalid assistant notes' };
   }
@@ -192,7 +194,7 @@ export default function SettingsPage() {
         }
         if (typeof sanitized.genre === 'string') sanitized.genre = [sanitized.genre].filter(Boolean);
         try {
-          const restored = pruneReferences({ ...state, story_connections: [], assistantBook: undefined, chat_messages: [], ...sanitized });
+          const restored = pruneReferences({ ...state, story_connections: [], edition: undefined, assistantBook: undefined, chat_messages: [], ...sanitized });
           await restoreBook(await prepareImport(restored, projectId));
         } catch {
           toast(protection('restoreFailed'), 'error');

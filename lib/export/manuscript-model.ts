@@ -44,6 +44,7 @@ export interface ManuscriptAuthor {
 }
 
 export interface ExportOptions {
+  edition?: import('./edition').Edition;
   /** Render a Shunn-style title page as the first page. */
   titlePage: boolean;
 }
@@ -106,6 +107,11 @@ function runsFromTextNode(node: Record<string, unknown>): ExportRun | null {
 }
 
 function collectRuns(node: Record<string, unknown>, out: ExportRun[]): void {
+  if (!node || typeof node !== 'object') return;
+  if (node.type === 'linebreak' || node.type === 'tab') {
+    out.push({ text: node.type === 'linebreak' ? '\n' : '\t' });
+    return;
+  }
   if (node.type === 'text') {
     const run = runsFromTextNode(node);
     if (run) out.push(run);
@@ -131,8 +137,11 @@ function parseLexical(content: string): ExportParagraph[] {
     return parsePlainText(content);
   }
   const blocks = (root?.children as Record<string, unknown>[]) ?? [];
+  if (!Array.isArray(blocks)) return [];
   const paragraphs: ExportParagraph[] = [];
-  for (const block of blocks) {
+  // A list contains multiple paragraphs. Keep item boundaries in all formats.
+  for (const block of blocks.flatMap(block =>
+    block?.type === 'list' && Array.isArray(block.children) ? block.children as Record<string, unknown>[] : [block])) {
     const runs: ExportRun[] = [];
     collectRuns(block, runs);
     const text = runs.map(r => r.text).join('');

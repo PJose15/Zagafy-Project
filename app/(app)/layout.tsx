@@ -3,6 +3,7 @@ import '../story.css';
 import '../reading.css';
 import '../practice.css';
 import '../protection.css';
+import '../publishing.css';
 import { AppShell } from '@/components/app-shell';
 
 /**

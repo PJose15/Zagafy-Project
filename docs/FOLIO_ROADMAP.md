@@ -1,6 +1,6 @@
 # Zagafy improvement roadmap
 
-The sequence below follows an author from opening a book to preparing it for publication. The first eight phases are on the Folio review branch. They have not been released to production.
+The sequence below follows an author from opening a book to preparing it for publication. The first nine phases are on the Folio review branch. They have not been released to production.
 
 | Phase | Area | Scope |
 | --- | --- | --- |
@@ -12,7 +12,7 @@ The sequence below follows an author from opening a book to preparing it for pub
 | 6 | Artificial intelligence | Literary assistant, selected sources, book memory, continuity checks and on-device reading. |
 | 7 | Writing experience | Optional opening and closing rituals, sound, per-book goals, rest days and a weekly Writing Map. |
 | 8 | Manuscript protection | Atomic local saves, rolling backups, named versions, chapter recovery and an optional offline notebook. |
-| 9 | Publishing | Formatting, export and preparation for publication. |
+| 9 | Publishing | Book design, front and back matter, print PDF, EPUB, Word and a final review. |
 | 10 | Mobile experience | Adaptation to phone, tablet and desktop. |
 | 11 | Public website | Landing page, marketing, pricing and branding. |
 | 12 | Technical quality | Performance, accessibility, reliability and testing across the product. |
@@ -61,6 +61,15 @@ The sequence below follows an author from opening a book to preparing it for pub
 - An open editor can save without a network connection. To reopen a chapter offline, expand **Offline notebook** in Versions while online. Prepare one plain-text copy per book, then open it before going offline. The notebook can be reloaded without a connection. Reconnect and add the result as a new chapter, then remove the copy when finished. Only the public notebook files are cached. Anyone with browser access can read a prepared copy.
 - These safeguards depend on available browser storage. Clearing site data, deleting a project or losing a device can remove its local copies. An abrupt process or power failure before persistence can still lose recent typing. Save an external backup regularly.
 
+## Reviewing Phase 9
+
+- Open **Publishing** in Review & publish or All tools. The section preview scrolls through the selected text. Use the magnifier to enlarge the type or the arrows to move between sections. The preview is an approximation. Check pagination in the downloaded file.
+- Choose Print PDF, EPUB or Word. Compare the Classic, Roman and Title only openings. Adjust paragraph spacing, scene separators and leading. PDF and Word offer three trim sizes, two margin widths, body size and page numbers. PDF embeds the Latin EB Garamond fonts. Word uses the installed font. Ebook readers can override typography.
+- Open **Pages** and review the public title, author or pen name, and language. Choose English or Spanish for section headings and EPUB metadata. Excluding a chapter keeps it in the draft. Discarded chapters stay out. The edition follows the manuscript order. Blank front and back matter fields are omitted.
+- Edition settings and matter belong to the book and travel with version history and project backups. When an author requests a file, the server receives the public metadata, edition options and selected chapter titles and text. The book export leaves out submission contact details, summaries, story notes and assistant conversations.
+- **Review** blocks an empty title, empty selection or empty chapter and flags repeated titles, possible draft markers and potentially unsupported PDF characters. Select a section to preview it or follow a flagged chapter to edit the manuscript. Set a file name and download. Inspect the final proof, including paper size, margins, typography and page breaks. Supply the cover separately. Exporting does not publish anything.
+- PDF contents include links and measured page references when numbering is enabled. Word includes links. EPUB retains a navigation menu when its visible contents page is off. Test the ebook in a reader at more than one size. **Pitch & submit** keeps the submission manuscript dialog, letters, marketing tools and tracker available.
+
 ## Next review
 
-Phase 9 covers publishing. Review manuscript formatting, front and back matter, export fidelity and the checks authors need before sharing their work.
+Phase 10 covers phone, tablet and desktop use, including writing, navigation, touch targets and the on-screen keyboard.

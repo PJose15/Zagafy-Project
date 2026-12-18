@@ -125,6 +125,8 @@ export async function prepareImport(book: StoryState, project: string) {
   if (!replacements.size) return book;
   return {
     ...book,
+    ...(book.edition && { edition: { ...book.edition,
+      excluded: book.edition.excluded.map(id => replacements.get(id) ?? id) } }),
     chapters: book.chapters.map(ch => ({ ...ch, id: replacements.get(ch.id) ?? ch.id })),
     scenes: book.scenes.map(s => ({ ...s, chapterId: replacements.get(s.chapterId) ?? s.chapterId })),
   };

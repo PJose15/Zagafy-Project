@@ -8,7 +8,7 @@
  */
 
 import {
-  Document,
+  Document, Footer, Bookmark, InternalHyperlink, HeadingLevel,
   Packer,
   Paragraph,
   TextRun,
@@ -22,6 +22,7 @@ import {
   type IRunOptions,
 } from 'docx';
 import type { ManuscriptModel, ExportParagraph, ExportRun } from './manuscript-model';
+import { listed, measures, paragraphStyle, sectionsFor, type Edition } from './edition';
 import { roundWordCount } from './manuscript-model';
 
 const FONT = 'Times New Roman';
@@ -168,6 +169,7 @@ function runningHeader(model: ManuscriptModel): Header {
 }
 
 export async function buildManuscriptDocx(model: ManuscriptModel): Promise<Buffer> {
+  if (model.options.edition) return bookDocx(model, model.options.edition);
   const children: Paragraph[] = [];
   const hasTitlePage = model.options.titlePage;
 
@@ -217,4 +219,56 @@ export async function buildManuscriptDocx(model: ManuscriptModel): Promise<Buffe
   });
 
   return Packer.toBuffer(doc);
+}
+
+function bookDocx(model: ManuscriptModel, e: Edition) {
+  const sections = sectionsFor(model, e);
+  const { width, height, margin, opening } = measures(e);
+  const line = { line: Math.round(240 * e.leading), lineRule: LineRuleType.AUTO };
+  const center = AlignmentType.CENTER;
+  const styles = { font: 'EB Garamond', size: 2 * e.size, color: '171412' };
+  const footer = new Footer({ children: [new Paragraph({ alignment: center,
+    children: [new TextRun({ children: [PageNumber.CURRENT], size: 20 })] })] });
+  return Packer.toBuffer(new Document({
+    title: model.title, creator: model.author.name, styles: { default: { document: { run: styles } } },
+    sections: sections.map(s => {
+      const children: Paragraph[] = [];
+      const before = (s.centered ? height * .19 : opening) * 20;
+      if (s.kicker) children.push(new Paragraph({ alignment: center, keepNext: true, spacing: { before, after: 160 },
+        children: [new TextRun({ text: s.kicker, characterSpacing: 28, size: 20 })] }));
+      if (s.heading) children.push(new Paragraph({
+        alignment: e.layout === 'plain' && !s.centered ? AlignmentType.LEFT : center,
+        heading: HeadingLevel.HEADING_1, spacing: { before: s.kicker ? 0 : before, after: 360 }, keepNext: true,
+        children: [new Bookmark({ id: s.id, children: [new TextRun({ ...styles, text: s.heading,
+          size: s.kind === 'title' ? 60 : 46, bold: false })] })],
+      }));
+      if (s.kind === 'contents') {
+        for (const item of sections.filter(listed)) children.push(new Paragraph({
+          spacing: { ...line, after: 100 },
+          children: [new InternalHyperlink({ anchor: item.id, children: [new TextRun({ text: item.label })] })],
+        }));
+      }
+      s.paragraphs.forEach((p, i) => {
+        const { indent, align, space, separator } = paragraphStyle(e, s, i);
+        const runs = p.sceneBreak ? [{ text: separator }] : p.runs;
+        children.push(new Paragraph({
+          alignment: align === 'justify' ? AlignmentType.JUSTIFIED : align,
+          indent: indent ? { firstLine: 25 * e.size } : undefined,
+          keepNext: p.sceneBreak, widowControl: true,
+          spacing: { ...line, before: !s.heading && !i ? before : space ? 14 * e.size : 0, after: p.sceneBreak ? 14 * e.size : 0 },
+          children: runs.flatMap(r => r.text.split('\n').map((text, j) =>
+            new TextRun({ ...runOptions(r), text, break: j ? 1 : undefined, italics: s.centered || r.italic,
+              size: s.kind === 'title' ? 34 : s.kind === 'copyright' ? 20 : 2 * e.size }))),
+        }));
+      });
+      return {
+        properties: { page: {
+          size: { width: width * 20, height: height * 20 },
+          margin: { left: margin * 20, right: margin * 20, top: 1040, bottom: 1040, footer: 460 },
+        } },
+        footers: e.pageNumbers && listed(s) ? { default: footer } : undefined,
+        children,
+      };
+    }),
+  }));
 }
