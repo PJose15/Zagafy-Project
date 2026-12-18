@@ -207,12 +207,12 @@ function Draft({ chapter }: { chapter: Chapter }) {
           <NewChapter beforeAdd={canLeave} />
           <button className="f-icon ref-button" aria-expanded={showReference}
             aria-label={t('reference')} title={t('reference') + ' (Alt + R)'} aria-keyshortcuts="Alt+R"
-            onPointerDown={e => e.preventDefault()} onClick={toggleReference}>
+            onMouseDown={e => e.preventDefault()} onClick={toggleReference}>
             <BookMarked size={17}/><span>{t('reference')}</span>
           </button>
           <button type="button" className="f-icon assistant-trigger" aria-label={ai('short')} aria-expanded={showAssistant}
             title={ai('short') + ' (Alt + A)'} aria-keyshortcuts="Alt+A"
-            onPointerDown={e => e.preventDefault()} onClick={toggleAssistant}><MessageCircle size={17}/><span>{ai('short')}</span></button>
+            onMouseDown={e => e.preventDefault()} onClick={toggleAssistant}><MessageCircle size={17}/><span>{ai('short')}</span></button>
           <Link className="f-icon" href="/versions" aria-label={nav('versions')} title={nav('versions')}><History size={17}/></Link>
           <Link className="f-icon" href="/manuscript" aria-label={t('manage')} title={t('manage')}><ListTree size={18}/></Link>
           <button className="f-icon" title={t('save')} aria-label={t('save')} onClick={save}><Save size={17}/></button>
@@ -225,16 +225,16 @@ function Draft({ chapter }: { chapter: Chapter }) {
           <TypeSettings settings={settings} />
           <button className="f-icon focus-trigger" aria-pressed={focus} aria-label={room(focus ? 'exit' : 'focus')}
             aria-keyshortcuts="Control+Shift+Enter Meta+Shift+Enter" title={room(focus ? 'exit' : 'focus') + ' (Ctrl / ⌘ ⇧ Enter)'}
-            onPointerDown={e => e.preventDefault()} onClick={() => changeFocus(!focus)}>
+            onMouseDown={e => e.preventDefault()} onClick={() => changeFocus(!focus)}>
             {focus ? <Minimize2 size={16}/> : <Maximize2 size={16}/>}
             <span>{room(focus ? 'exit' : 'focus')}</span>
           </button>
           <button className="touch-only keyboard-off" aria-label={touch('hide')}
-            onPointerDown={e => e.preventDefault()} onClick={() => document.getElementById('draft-text')?.blur()}>
+            onMouseDown={e => e.preventDefault()} onClick={() => document.getElementById('draft-text')?.blur()}>
             <KeyboardOff size={19}/>
           </button>
           <button className="touch-only touch-more" aria-expanded={more} aria-label={touch('more')}
-            onPointerDown={e => e.preventDefault()} onClick={() => setMore(value => !value)}>
+            onMouseDown={e => e.preventDefault()} onClick={() => setMore(value => !value)}>
             <MoreHorizontal size={21}/>
           </button>
         </div>

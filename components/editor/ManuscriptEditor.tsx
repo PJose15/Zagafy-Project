@@ -247,7 +247,9 @@ function ToolbarPlugin() {
 
   return (
     <div role="group" aria-label={room('format')}
-      onPointerDown={event => { if ((event.target as Element).closest('button')) event.preventDefault(); }}
+      // Suppress the focus change on mousedown. Cancelling pointerdown
+      // instead also suppresses WebKit's click following a touch.
+      onMouseDown={event => { if ((event.target as Element).closest('button')) event.preventDefault(); }}
       className="format-strip flex items-center gap-0.5 px-3 py-2 border-b border-sepia-300/30 bg-parchment-100/80 rounded-t-lg flex-wrap">
       <div className="format-options contents" onScroll={event => {
         const row = event.currentTarget;

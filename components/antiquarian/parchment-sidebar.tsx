@@ -176,7 +176,7 @@ export function ParchmentSidebar() {
               document.getElementById('draft-text')?.dispatchEvent(new Event('zagafy:resume'));
             }
           }}><Feather />{f('write')}</Link>
-        {writing ? <button onPointerDown={e => e.preventDefault()} onClick={toggleReference}>
+        {writing ? <button onMouseDown={e => e.preventDefault()} onClick={toggleReference}>
           <BookMarked />{touch('story')}</button> :
           <Link href="/story" aria-current={pathname === '/story' ? 'page' : undefined}><BookMarked />{touch('story')}</Link>}
         <Link href="/projects" aria-current={pathname === '/projects' ? 'page' : undefined}><Library />{touch('library')}</Link>
