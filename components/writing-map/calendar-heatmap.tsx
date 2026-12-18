@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
 import type { WritingSession } from '@/lib/types/writing-session';
 import { inkRatingText } from '@/components/antiquarian/ink-rating';
+import { useLocalDate } from '@/hooks/use-practice';
 import { formatDateKey } from '@/lib/gamification/date-utils';
 
 const CELL_SIZE = 14;
@@ -48,6 +49,7 @@ interface CalendarHeatmapProps {
 export function CalendarHeatmap({ sessions, showScores = true }: CalendarHeatmapProps) {
   const t = useTranslations('writingStats.heatmap');
   const locale = useLocale();
+  const today = useLocalDate();
   const [activeDate, setActiveDate] = useState<string>();
   const [tooltip, setTooltip] = useState<{ x: number; y: number; lines: string[] } | null>(null);
 
@@ -86,7 +88,6 @@ export function CalendarHeatmap({ sessions, showScores = true }: CalendarHeatmap
     }
 
     // Generate 365 days ending today
-    const today = new Date();
     const cells: { date: string; words: number; col: number; row: number; dayData: DayData }[] = [];
     const monthPositions = new Map<number, number>();
 
@@ -142,8 +143,9 @@ export function CalendarHeatmap({ sessions, showScores = true }: CalendarHeatmap
     }));
 
     return { cells, monthLabels };
-  }, [sessions]);
+  }, [sessions, today]);
 
+  const tabStop = activeDate && cells.some(cell => cell.date === activeDate) ? activeDate : cells[cells.length - 1].date;
   const svgWidth = DAY_LABEL_WIDTH + (WEEKS + 1) * TOTAL_CELL;
   const svgHeight = MONTH_LABEL_HEIGHT + DAYS * TOTAL_CELL;
 
@@ -222,7 +224,7 @@ export function CalendarHeatmap({ sessions, showScores = true }: CalendarHeatmap
                 style={{ animationDelay: `${cell.col * 12}ms` }}
                 role="gridcell"
                 aria-label={t('cellAria', { date: cell.date, words: cell.words })}
-                tabIndex={cell.date === (activeDate ?? cells[cells.length - 1].date) ? 0 : -1}
+                tabIndex={cell.date === tabStop ? 0 : -1}
                 data-day={cell.date}
                 onFocus={e => {
                   setActiveDate(cell.date);

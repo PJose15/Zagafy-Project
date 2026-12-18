@@ -113,7 +113,7 @@ export function SessionMenu({ project, chapter, focus, ritual, changeFocus, canL
       if (note !== undefined && !change({ cue: note.trim(), chapter: note.trim() ? chapter : '' })) return;
       silence();
       finishWriting();
-      dialog.current.close();
+      dialog.current.close('desk');
       router.push('/');
     } catch { setSaveError(true); }
     finally { setSaving(false); }
@@ -126,7 +126,18 @@ export function SessionMenu({ project, chapter, focus, ritual, changeFocus, canL
     </button>
     <dialog ref={dialog} aria-labelledby="session-heading" className="folio session-panel"
       onCancel={e => { if (saving) e.preventDefault(); }}
-      onClose={() => setOpen(false)}>
+      onClose={e => {
+        setOpen(false);
+        if (e.currentTarget.returnValue === 'desk') return;
+        // Native dialog focus restoration can leave the selection inside the
+        // toolbar even though the contenteditable is already the active element.
+        const editor = document.getElementById('draft-text');
+        const active = document.activeElement;
+        if (active === document.body || active?.matches('.session-trigger') ||
+            (active === editor && !editor?.contains(window.getSelection()?.focusNode ?? null))) {
+          editor?.dispatchEvent(new Event('zagafy:resume'));
+        }
+      }}>
       <div className="desk-line">
         <div className="small-caps"><Feather size={16}/>{t('session')}</div>
         <button type="button" className="f-icon" aria-label={t('close')} disabled={saving}

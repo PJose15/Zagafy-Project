@@ -33,19 +33,24 @@ test('a return note stays outside the draft, the ritual is optional and sound st
   await dialog.getByRole('button', { name: 'Begin writing' }).click();
   await expect(draft).toBeFocused();
   await expect(draft).toHaveText('Fog.');
+  await expect.poll(() => draft.evaluate(root => root.contains(getSelection()?.focusNode ?? null))).toBe(true);
+  await page.keyboard.type(' Low tide.');
+  await expect(draft).toHaveText('Fog. Low tide.');
   await expect(page.locator('.format-strip')).toBeHidden();
   await page.locator('.session-trigger').click();
   await dialog.getByRole('button', { name: 'Stop sound' }).click();
   await expect(dialog.getByLabel('Background sound')).toHaveValue('silent');
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
+  await expect.poll(() => draft.evaluate(root => root.contains(getSelection()?.focusNode ?? null))).toBe(true);
+  await page.keyboard.type(' Still.');
   await expect(page.locator('.format-strip')).toBeHidden();
   await finish(page);
   await page.getByRole('button', { name: 'Clear note' }).click();
   await page.reload();
   await expect(page.locator('.next-line')).toHaveCount(0);
   await page.locator('.resume-actions .primary').click();
-  await expect(draft).toHaveText('Fog.');
+  await expect(draft).toHaveText('Fog. Low tide. Still.');
   await expect(dialog).toBeHidden();
 });
 

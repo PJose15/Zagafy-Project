@@ -1331,7 +1331,7 @@
   "writingMap": {
     "errorTitle": "Writing Map",
     "title": "Writing Map",
-    "subtitleStats": "{count, plural, one {# session} other {# sessions}} — {words, number} words tracked",
+    "subtitleStats": "{count, plural, one {# session} other {# sessions}} — {words, plural, one {# word tracked} other {# words tracked}}",
     "subtitleEmpty": "Your writing patterns will appear here as you write.",
     "longestStreak": "Longest streak: {days}d",
     "activityHeading": "Activity",

@@ -82,8 +82,10 @@ function Draft({ chapter }: { chapter: Chapter }) {
       // A quick search or reference lookup may already own focus by this frame.
       if (document.activeElement !== opener && document.activeElement !== document.body) return;
       const editor = document.getElementById('draft-text');
-      if (document.activeElement !== editor) editor?.dispatchEvent(new Event('zagafy:resume'));
       const selection = window.getSelection();
+      if (document.activeElement !== editor || !editor?.contains(selection?.focusNode ?? null)) {
+        editor?.dispatchEvent(new Event('zagafy:resume'));
+      }
       if (!editor || !selection?.rangeCount || !editor.contains(selection.focusNode)) return;
       const rect = selection.getRangeAt(0).getBoundingClientRect();
       if (rect.height && (rect.top < 86 || rect.bottom > window.innerHeight - 85)) {

@@ -1331,7 +1331,7 @@
   "writingMap": {
     "errorTitle": "Mapa de Escritura",
     "title": "Mapa de Escritura",
-    "subtitleStats": "{count, plural, one {# sesión} other {# sesiones}} — {words, number} palabras registradas",
+    "subtitleStats": "{count, plural, one {# sesión} other {# sesiones}} — {words, plural, one {# palabra registrada} other {# palabras registradas}}",
     "subtitleEmpty": "Tus patrones de escritura aparecerán aquí a medida que escribas.",
     "longestStreak": "Racha más larga: {days}d",
     "activityHeading": "Actividad",
