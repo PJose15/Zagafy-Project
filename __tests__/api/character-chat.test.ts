@@ -116,6 +116,27 @@ describe('POST /api/character-chat (streaming, Gemini)', () => {
     expect(res.status).toBe(400);
   });
 
+  it.each(['', '   ', undefined])('lets authors explore a character before writing a biography (%j)', async description => {
+    mockGenerateContentStream.mockResolvedValue(geminiStream('I watch the harbor.'));
+    const res = await POST(makeRequest({
+      ...validBody, character: { ...validBody.character, description, coreIdentity: 'Observant' },
+    }));
+    expect(res.status).toBe(200);
+    expect(await readBody(res)).toBe('I watch the harbor.');
+    const prompt = mockGenerateContentStream.mock.calls[0][0].config.systemInstruction;
+    expect(prompt).toContain('Alice');
+    expect(prompt).toContain('Observant');
+    expect(prompt).not.toContain('Description:');
+  });
+
+  it.each([42, 'x'.repeat(2001)])('rejects malformed or oversized biographies before generating', async description => {
+    const res = await POST(makeRequest({
+      ...validBody, character: { ...validBody.character, description },
+    }));
+    expect(res.status).toBe(400);
+    expect(mockGenerateContentStream).not.toHaveBeenCalled();
+  });
+
   it('returns 400 for missing message', async () => {
     const res = await POST(makeRequest({ ...validBody, message: '' }));
     expect(res.status).toBe(400);

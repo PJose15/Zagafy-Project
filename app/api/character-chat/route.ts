@@ -61,8 +61,10 @@ function sanitizeCharacter(input: unknown): Character | null {
 
   const name = str(o.name, MAX_NAME);
   const role = str(o.role, MAX_ROLE);
-  const description = str(o.description, MAX_LONG);
-  if (!name || !role || !description) return null;
+  // A new character starts with a blank biography. Writers can explore
+  // that character in chat before deciding which details belong in canon.
+  const description = o.description === undefined ? '' : o.description;
+  if (!name || !role || typeof description !== 'string' || description.trim().length > MAX_LONG) return null;
 
   let currentState: CharacterState | undefined;
   if (o.currentState && typeof o.currentState === 'object') {
@@ -90,7 +92,7 @@ function sanitizeCharacter(input: unknown): Character | null {
     id: typeof o.id === 'string' ? o.id : '',
     name,
     role,
-    description,
+    description: description.trim(),
     coreIdentity: optStr(o.coreIdentity, MAX_LONG),
     relationships: optStr(o.relationships, MAX_LONG) ?? '',
     currentState,
@@ -145,7 +147,7 @@ export async function POST(req: NextRequest) {
     if (!sanitized) {
       return err(
         'validation_failed',
-        'character payload is required and must include name, role, and description',
+        'Enter a character name and role (up to 200 characters each). The optional biography can contain up to 2,000 characters.',
         400,
       );
     }
