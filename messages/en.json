@@ -1251,6 +1251,7 @@
     "startConversation": "Start a conversation with {name} in {mode} mode.",
     "thinking": "Thinking...",
     "insightsHeading": "Insights",
+    "stateUnavailable": "The reply is saved. The character’s emotional state could not be updated.",
     "oracleUnavailable": "The oracle could not see clearly this turn. Try again later.",
     "notConfigured": "Character Chat isn't configured on this deployment yet.",
     "noResponse": "The character couldn't respond.",
@@ -3175,6 +3176,9 @@
     "confirmWorkspace": "There are local books in this browser. If they are yours, you can link them to the signed-in account for cloud sync. Otherwise, use a separate browser profile.",
     "linkWorkspace": "Link my books to this account",
     "storageRequired": "Enable storage for this site to open your workspace.",
+    "setupPending": "Account setup is incomplete. You can keep writing on this device.",
+    "retrySetup": "Retry setup",
+    "signOutFailed": "Sign-out failed. Check your connection and try again.",
     "signOutAccount": "Sign out"
   }
 }

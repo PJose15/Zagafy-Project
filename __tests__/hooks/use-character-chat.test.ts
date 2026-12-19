@@ -145,6 +145,23 @@ describe('useCharacterChat', () => {
     expect(result.current.messages.at(-1)?.role).toBe('character');
   });
 
+  it('marks a failed state update even when the helper returns HTTP 200, keeping the reply', async () => {
+    const stream = createControlledStream();
+    installFetch({
+      main: { ok: true, body: { getReader: () => stream.reader } },
+      state: { ok: true, json: async () => ({ state: null, error: 'upstream_error' }) },
+    });
+    const { result, rerender } = renderHook((id: string) => useCharacterChat(id), { initialProps: 'char-a' });
+    await waitFor(() => expect(result.current.session).not.toBeNull());
+    stream.push('The fog is closing in.');
+    stream.end();
+    await act(async () => { await result.current.sendMessage('What do you see?'); });
+    await waitFor(() => expect(result.current.stateUnavailable).toBe(true));
+    expect(result.current.messages.at(-1)?.content).toBe('The fog is closing in.');
+    rerender('char-b');
+    await waitFor(() => expect(result.current.stateUnavailable).toBe(false));
+  });
+
   it('does not bleed a mid-stream reply or its state callback into a newly selected character', async () => {
     const stream = createControlledStream();
     installFetch({

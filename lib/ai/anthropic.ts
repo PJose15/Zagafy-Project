@@ -23,7 +23,15 @@ const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages';
  * `ANTHROPIC_MODEL` upgrade doesn't break every request.
  */
 export function supportsSamplingParams(model: string): boolean {
-  return !/(opus-4-[789]|opus-[5-9]|fable)/i.test(model);
+  // Opt in for model families with known support. Unknown models use their defaults.
+  const family = model.trim().toLowerCase().replace(/-\d{8}$/, '');
+  return [
+    'claude-3-opus', 'claude-3-sonnet', 'claude-3-haiku',
+    'claude-3-5-sonnet', 'claude-3-5-haiku', 'claude-3-7-sonnet',
+    'claude-opus-4', 'claude-sonnet-4', 'claude-opus-4-1',
+    'claude-opus-4-5', 'claude-sonnet-4-5', 'claude-haiku-4-5',
+    'claude-opus-4-6', 'claude-sonnet-4-6',
+  ].includes(family);
 }
 
 /**
@@ -43,9 +51,35 @@ export function extractText(raw: unknown): string {
   return '';
 }
 
+type ProviderIssue = 'credit' | 'credential' | 'permission' | 'model' | 'request' | 'empty_response' | 'malformed_response' | 'service';
+
+// Provider messages can echo submitted text. Return only a fixed diagnostic
+// category to the caller and never store the original message in application logs.
+async function classifyFailure(response: Response): Promise<ProviderIssue> {
+  if (response.status === 401) return 'credential';
+  if (response.status === 403) return 'permission';
+  if (response.status === 404) return 'model';
+  if (response.status === 402) return 'credit';
+  if (response.status !== 400) return 'service';
+  try {
+    const payload = await response.json();
+    const message = payload?.error?.message;
+    if (typeof message === 'string' && /credit balance|insufficient credits|spend limit/i.test(message)) return 'credit';
+    if (payload?.error?.type === 'billing_error') return 'credit';
+  } catch (error) {
+    if (error instanceof Error && error.name === 'AbortError') throw error;
+  }
+  return 'request';
+}
+
 export type AnthropicResult =
   | { ok: true; text: string; raw: unknown }
-  | { ok: false; kind: 'timeout' | 'rate_limited' | 'upstream'; status: number };
+  | { ok: false; kind: 'timeout' | 'rate_limited' | 'upstream'; status: number; reason?: ProviderIssue };
+
+export function helperFailure(result: Extract<AnthropicResult, { ok: false }>) {
+  if (result.reason === 'empty_response' || result.reason === 'malformed_response') return 'parse_error';
+  return result.kind === 'upstream' ? 'upstream_error' : result.kind;
+}
 
 interface CallParams {
   apiKey: string;
@@ -82,8 +116,8 @@ export async function callAnthropicMessages(params: CallParams): Promise<Anthrop
   }
 
   try {
-    const response = await withRetry(
-      async () => {
+    return await withRetry(
+      async (): Promise<AnthropicResult> => {
         const remaining = deadline - Date.now();
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), Math.max(1, Math.min(perAttemptMs, remaining)));
@@ -92,7 +126,7 @@ export async function callAnthropicMessages(params: CallParams): Promise<Anthrop
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              'x-api-key': apiKey,
+              'x-api-key': apiKey.trim(),
               'anthropic-version': '2023-06-01',
             },
             body: JSON.stringify(body),
@@ -103,7 +137,20 @@ export async function callAnthropicMessages(params: CallParams): Promise<Anthrop
             e.status = r.status;
             throw e;
           }
-          return r;
+          if (!r.ok) {
+            return { ok: false, kind: 'upstream', status: r.status, reason: await classifyFailure(r) };
+          }
+          // Keep the timer alive through body consumption, including slow or truncated responses.
+          let raw: unknown;
+          try {
+            raw = await r.json();
+          } catch (error) {
+            if (error instanceof Error && error.name === 'AbortError') throw error;
+            return { ok: false, kind: 'upstream', status: 502, reason: 'malformed_response' };
+          }
+          const text = extractText(raw);
+          return text ? { ok: true, text, raw }
+            : { ok: false, kind: 'upstream', status: 502, reason: 'empty_response' };
         } finally {
           clearTimeout(timer);
         }
@@ -119,19 +166,6 @@ export async function callAnthropicMessages(params: CallParams): Promise<Anthrop
           Date.now() < deadline - 2_000,
       },
     );
-
-    if (!response.ok) {
-      if (response.status === 429) return { ok: false, kind: 'rate_limited', status: 429 };
-      return { ok: false, kind: 'upstream', status: response.status };
-    }
-
-    let raw: unknown;
-    try {
-      raw = await response.json();
-    } catch {
-      return { ok: false, kind: 'upstream', status: 502 };
-    }
-    return { ok: true, text: extractText(raw), raw };
   } catch (e: unknown) {
     if (e instanceof Error && e.name === 'AbortError') {
       return { ok: false, kind: 'timeout', status: 504 };
@@ -181,7 +215,7 @@ export async function streamAnthropicText(params: CallParams): Promise<Anthropic
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'x-api-key': apiKey,
+        'x-api-key': apiKey.trim(),
         'anthropic-version': '2023-06-01',
       },
       body: JSON.stringify(body),

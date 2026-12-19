@@ -118,6 +118,8 @@ export function useCharacterChat(characterId: string | null) {
   // and bake its partial reply into history as if it were complete.
   const [isStreaming, setIsStreaming] = useState(false);
   const [insights, setInsights] = useState<CharacterInsight[]>([]);
+  const [stateUnavailable, setStateUnavailable] = useState(false);
+  const stateTurn = useRef(0);
   const [lastInsightError, setLastInsightError] = useState<CharacterInsightErrorReason | null>(null);
   // Canon contradictions detected in the most recent reply (Story-Brain check).
   const [contradictions, setContradictions] = useState<ContradictionFlag[]>([]);
@@ -159,6 +161,8 @@ export function useCharacterChat(characterId: string | null) {
       setError(null);
       setContradictions([]);
       setLastInsightError(null);
+      stateTurn.current++;
+      setStateUnavailable(false);
     }
     characterIdRef.current = characterId;
     abortProjectRef.current = projectId;
@@ -218,6 +222,7 @@ export function useCharacterChat(characterId: string | null) {
     // and the fire-and-forget callbacks below checks this against the ref so a
     // mid-flight character switch can't bleed state across characters.
     // (Persistence to the old session is still allowed to complete.)
+    const turn = ++stateTurn.current;
     const sentFor = characterId;
     const sentProject = projectId;
 
@@ -399,6 +404,8 @@ export function useCharacterChat(characterId: string | null) {
           .map(m => `${m.role === 'character' ? 'assistant' : 'user'}: ${m.content}`)
           .join('\n')
           .slice(-30_000);
+        const activeTurn = () => turn === stateTurn.current && characterIdRef.current === sentFor
+          && projectRef.current === sentProject;
         const priorState = liveStateRef.current ?? toEvolved(character.currentState);
         void (async () => {
           try {
@@ -412,19 +419,23 @@ export function useCharacterChat(characterId: string | null) {
                 currentState: priorState,
               }),
             });
-            if (!sres.ok) return;
-            const sdata = await sres.json();
-            if (sdata.state) {
-              // Guard the live meter (and its ref) — persisting to the old
-              // session below is still correct after a switch.
-              if ((characterIdRef.current === sentFor && projectRef.current === sentProject)) setLiveState(sdata.state as EvolvedState);
-              await updateChatSession(session.id, {
-                evolvedState: sdata.state,
-                updatedAt: new Date().toISOString(),
-              }, sentProject);
+            const sdata = sres.ok ? await sres.json() : null;
+            if (!activeTurn()) return;
+            const next = toEvolved(sdata?.state);
+            if (!next) {
+              setStateUnavailable(true);
+              return;
+            }
+            await updateChatSession(session.id, {
+              evolvedState: next,
+              updatedAt: new Date().toISOString(),
+            }, sentProject);
+            if (activeTurn()) {
+              setLiveState(next);
+              setStateUnavailable(false);
             }
           } catch {
-            /* non-blocking — leave the meter as-is */
+            if (activeTurn()) setStateUnavailable(true);
           }
         })();
       }
@@ -540,6 +551,8 @@ export function useCharacterChat(characterId: string | null) {
 
   const clearSession = useCallback(async () => {
     if (!session) return;
+    stateTurn.current++;
+    setStateUnavailable(false);
     const cleared: CharacterChatMessage[] = [];
 
     // Reset the evolving state back to the character's authored baseline.
@@ -580,6 +593,7 @@ export function useCharacterChat(characterId: string | null) {
     clearError,
     retry,
     liveState,
+    stateUnavailable,
     contradictions,
   };
 }

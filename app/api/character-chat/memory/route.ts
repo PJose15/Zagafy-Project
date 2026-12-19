@@ -4,7 +4,7 @@ import { requireUser, isAuthError } from '@/lib/auth';
 import { getErrorStatus } from '@/lib/api-error';
 import { ok, err, statusToCode, makeRequestId } from '@/lib/api-response';
 import { createRouteLogger } from '@/lib/logger';
-import { callAnthropicMessages } from '@/lib/ai/anthropic';
+import { callAnthropicMessages, helperFailure } from '@/lib/ai/anthropic';
 import { buildLocaleBlock } from '@/lib/prompts/locale';
 import { enforceAiSidecar } from '@/lib/ai-turn';
 
@@ -74,13 +74,8 @@ export async function POST(req: NextRequest) {
     });
 
     if (!result.ok) {
-      const memoryError: MemoryError =
-        result.kind === 'timeout'
-          ? 'timeout'
-          : result.kind === 'rate_limited'
-            ? 'rate_limited'
-            : 'upstream_error';
-      log.warn('memory: upstream failure', { kind: result.kind });
+      const memoryError: MemoryError = helperFailure(result);
+      log.warn('memory: upstream failure', { kind: result.kind, status: result.status, reason: result.reason });
       return ok({ memory: null, error: memoryError });
     }
 

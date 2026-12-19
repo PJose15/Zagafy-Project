@@ -4,7 +4,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { drizzle, type PgliteDatabase } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
 import * as schema from '@/db/schema';
-import type Stripe from 'stripe';
+import Stripe from 'stripe';
 import { POST } from '@/app/api/webhooks/stripe/route';
 
 const { constructEvent, listSubscriptions, sendEmail } = vi.hoisted(() => ({
@@ -29,9 +29,9 @@ function event(type = 'checkout.session.completed', object: Record<string, unkno
     metadata: { userId: 'user_wrong', plan: 'studio' }, ...object,
   } } } as unknown as Stripe.Event;
 }
-function request(signature = 'sig_test') {
+function request(signature = 'sig_test', body = '{}') {
   return new Request('http://localhost/api/webhooks/stripe', { method: 'POST',
-    headers: { 'stripe-signature': signature }, body: '{}',
+    headers: { 'stripe-signature': signature }, body,
   }) as unknown as import('next/server').NextRequest;
 }
 async function storedPlan() {
@@ -77,6 +77,28 @@ describe('Stripe webhooks with real Postgres transactions and registered migrati
     constructEvent.mockImplementation(() => { throw new Error('bad signature'); });
     expect((await POST(request())).status).toBe(401);
     expect(await claims()).toEqual([]);
+  });
+  it('verifies signed raw bodies and timestamps, refuses live data in staging and applies a test event once', async () => {
+    vi.stubEnv('ZAGAFY_STAGING', 'true');
+    const sdk = new Stripe('sk_test_fixture');
+    const secret = 'whsec_test';
+    constructEvent.mockImplementation((body, header, key) => sdk.webhooks.constructEvent(body, header, key));
+    listSubscriptions.mockResolvedValue({ data: [subscription('author')], has_more: false });
+    const payload = JSON.stringify({ ...event(), livemode: false });
+    const signed = (body: string, timestamp?: number) =>
+      sdk.webhooks.generateTestHeaderString({ payload: body, secret, timestamp });
+    const header = signed(payload);
+    expect((await POST(request(header, payload + ' '))).status).toBe(401);
+    expect((await POST(request(signed(payload, Math.floor(Date.now() / 1000) - 600), payload))).status).toBe(401);
+    const live = JSON.stringify({ ...event(), livemode: true });
+    expect((await POST(request(signed(live), live))).status).toBe(403);
+    expect(await claims()).toEqual([]);
+    expect(await storedPlan()).toBe('writer');
+    for (let i = 0; i < 2; i++) expect((await POST(request(header, payload))).status).toBe(200);
+    expect(await storedPlan()).toBe('author');
+    expect(await claims()).toHaveLength(1);
+    expect(listSubscriptions).toHaveBeenCalledTimes(1);
+    expect(sendEmail).toHaveBeenCalledTimes(1);
   });
   it('ignores unhandled events without recording or reading Stripe', async () => {
     constructEvent.mockReturnValue(event('payment_intent.succeeded'));

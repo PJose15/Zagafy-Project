@@ -16,6 +16,7 @@ import { DELETE as removeStory } from '@/app/api/stories/route';
 import { GET as catalog } from '@/app/api/stories/route';
 const identity = vi.hoisted(() => ({ userId: 'user_writer' }));
 vi.mock('@/lib/auth', () => ({ requireCloudUser: async () => ({ userId: identity.userId }), isAuthError: () => false }));
+vi.mock('@upstash/redis', () => ({ Redis: { fromEnv: () => ({ ping: async () => 'PONG' }) } }));
 vi.mock('@/lib/rate-limit', () => ({ rateLimit: async () => null }));
 let database: PgliteDatabase<typeof schema>;
 vi.mock('@/db/client', () => ({ db: () => database, isDatabaseConfigured: () => true, schema }));

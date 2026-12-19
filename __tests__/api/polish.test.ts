@@ -134,7 +134,7 @@ describe('POST /api/polish', () => {
 
   // --- Response parsing edge cases ---
 
-  it('returns empty polishedText when content array is empty', async () => {
+  it('rejects a missing model response when content array is empty', async () => {
     mockFetch.mockResolvedValue({
       ok: true,
       json: () => Promise.resolve({ content: [] }),
@@ -142,11 +142,12 @@ describe('POST /api/polish', () => {
 
     const res = await POST(makeRequest({ transcript: 'hello world' }));
     const data = await res.json();
-    expect(res.status).toBe(200);
-    expect(data.polishedText).toBe('');
+    expect(res.status).toBe(502);
+    expect(data.ok).toBe(false);
+    expect(data.polishedText).toBeUndefined();
   });
 
-  it('returns empty polishedText when content is missing', async () => {
+  it('rejects a missing model response when content is missing', async () => {
     mockFetch.mockResolvedValue({
       ok: true,
       json: () => Promise.resolve({}),
@@ -154,8 +155,9 @@ describe('POST /api/polish', () => {
 
     const res = await POST(makeRequest({ transcript: 'hello world' }));
     const data = await res.json();
-    expect(res.status).toBe(200);
-    expect(data.polishedText).toBe('');
+    expect(res.status).toBe(502);
+    expect(data.ok).toBe(false);
+    expect(data.polishedText).toBeUndefined();
   });
 
   it('extracts the text block even when a thinking block comes first (Opus 4.7+/Fable)', async () => {
@@ -251,6 +253,15 @@ describe('POST /api/polish', () => {
 
     const fetchBody = JSON.parse(mockFetch.mock.calls[0][1].body);
     expect(fetchBody.system).toContain('prose editor');
+  });
+
+  it('does not report an upstream credential or credit error as a writer authentication failure', async () => {
+    for (const status of [400, 401, 402, 403, 404]) {
+      mockFetch.mockResolvedValueOnce(Response.json({ error: { message: 'credit balance private-text' } }, { status }));
+      const response = await POST(makeRequest({ transcript: 'hello' }));
+      expect(response.status).toBe(503);
+      expect(await response.text()).not.toContain('private-text');
+    }
   });
 
   // --- Provider error messages ---

@@ -5,7 +5,7 @@ import { enforceAiSidecar } from '@/lib/ai-turn';
 import { getErrorStatus } from '@/lib/api-error';
 import { ok, err, statusToCode, makeRequestId } from '@/lib/api-response';
 import { createRouteLogger } from '@/lib/logger';
-import { callAnthropicMessages } from '@/lib/ai/anthropic';
+import { callAnthropicMessages, helperFailure } from '@/lib/ai/anthropic';
 import type { ChatMode, EvolvedState } from '@/lib/types/character-chat';
 
 export const maxDuration = 30;
@@ -103,13 +103,8 @@ export async function POST(req: NextRequest) {
     });
 
     if (!result.ok) {
-      const stateError: StateError =
-        result.kind === 'timeout'
-          ? 'timeout'
-          : result.kind === 'rate_limited'
-            ? 'rate_limited'
-            : 'upstream_error';
-      log.warn('state: upstream failure', { kind: result.kind });
+      const stateError: StateError = helperFailure(result);
+      log.warn('state: upstream failure', { kind: result.kind, status: result.status, reason: result.reason });
       return ok({ state: null, error: stateError });
     }
 

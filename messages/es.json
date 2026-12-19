@@ -1251,6 +1251,7 @@
     "startConversation": "Inicia una conversación con {name} en modo {mode}.",
     "thinking": "Pensando...",
     "insightsHeading": "Perspectivas",
+    "stateUnavailable": "La respuesta se guardó. No se pudo actualizar el estado emocional del personaje.",
     "oracleUnavailable": "El oráculo no pudo ver con claridad este turno. Inténtalo más tarde.",
     "notConfigured": "El Chat de Personajes aún no está configurado en este despliegue.",
     "noResponse": "El personaje no pudo responder.",
@@ -3175,6 +3176,9 @@
     "confirmWorkspace": "Hay libros locales en este navegador. Si son tuyos, puedes vincularlos a la cuenta actual para sincronizarlos con la nube. De lo contrario, usa otro perfil del navegador.",
     "linkWorkspace": "Vincular mis libros a esta cuenta",
     "storageRequired": "Permite el almacenamiento en este sitio para abrir tu espacio de trabajo.",
+    "setupPending": "La configuración de la cuenta está pendiente. Puedes seguir escribiendo en este dispositivo.",
+    "retrySetup": "Reintentar configuración",
+    "signOutFailed": "No se pudo cerrar la sesión. Comprueba tu conexión e inténtalo de nuevo.",
     "signOutAccount": "Cerrar sesión"
   }
 }

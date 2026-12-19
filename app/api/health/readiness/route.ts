@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { Redis } from '@upstash/redis';
 import { sql } from 'drizzle-orm';
 import { db } from '@/db/client';
 
@@ -7,7 +8,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 /** Read-only, token-gated attestation for staging release tests.
- * This proves configuration/schema presence, not provider health or launch approval. */
+ * Checks configuration, schema and Redis connectivity. Paid providers need separate tests. */
 export async function GET(request: NextRequest) {
   const headers = { 'Cache-Control': 'private, no-store' };
   const token = process.env.HEALTH_TOKEN?.trim();
@@ -59,6 +60,14 @@ export async function GET(request: NextRequest) {
       }
     } catch {
       missing.push('database_read'); // Never return connection strings or database error details.
+    }
+  }
+  if (!missing.length) {
+    try {
+      const redis = Redis.fromEnv({ retry: false, signal: AbortSignal.timeout(3000) });
+      if (await redis.ping() !== 'PONG') missing.push('redis_ping');
+    } catch {
+      missing.push('redis_ping'); // Never expose provider errors or connection details.
     }
   }
   const ready = missing.length === 0;

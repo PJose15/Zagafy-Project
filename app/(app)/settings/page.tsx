@@ -10,6 +10,7 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useProfile } from '@/hooks/use-profile';
 import { LOCALES, LOCALE_LABELS, normalizeLocale } from '@/lib/i18n/locales';
+import { WorkspaceSignOut } from '@/lib/sync/authenticated-sync-provider';
 import { BillingSection } from '@/components/billing/billing-section';
 import { CollaborationSection } from '@/components/collab/CollaborationSection';
 import { useToast } from '@/components/toast';
@@ -260,6 +261,7 @@ export default function SettingsPage() {
       <div className="space-y-8">
         <WorkspaceSettings />
         <ProfileSettings />
+        <WorkspaceSignOut />
 
         <BillingSection />
 

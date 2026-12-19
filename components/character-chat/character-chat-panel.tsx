@@ -52,6 +52,7 @@ export function CharacterChatPanel({ characterId, characterName }: CharacterChat
     clearError,
     retry,
     liveState,
+    stateUnavailable,
     contradictions,
   } = useCharacterChat(characterId);
 
@@ -114,7 +115,10 @@ export function CharacterChatPanel({ characterId, characterName }: CharacterChat
 
         {/* Living state — a pressure meter + indicator that shifts as the
             character reacts to the conversation. */}
-        {liveState && (
+        {stateUnavailable && (
+          <p role="status" className="mt-2 text-sm text-sepia-800">{t('stateUnavailable')}</p>
+        )}
+        {!stateUnavailable && liveState && (
           <div className="mt-2 flex items-center gap-2">
             <div
               className="flex items-center gap-0.5"

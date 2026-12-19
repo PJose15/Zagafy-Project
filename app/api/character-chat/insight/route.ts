@@ -6,7 +6,7 @@ import { getErrorStatus } from '@/lib/api-error';
 import { ok, err, statusToCode, makeRequestId } from '@/lib/api-response';
 import { createRouteLogger } from '@/lib/logger';
 import { anthropicConfig } from '@/lib/ai-config';
-import { callAnthropicMessages } from '@/lib/ai/anthropic';
+import { callAnthropicMessages, helperFailure } from '@/lib/ai/anthropic';
 import { buildLocaleBlock } from '@/lib/prompts/locale';
 
 export const maxDuration = 30;
@@ -72,13 +72,8 @@ export async function POST(req: NextRequest) {
     });
 
     if (!result.ok) {
-      const insightError: InsightError =
-        result.kind === 'timeout'
-          ? 'timeout'
-          : result.kind === 'rate_limited'
-            ? 'rate_limited'
-            : 'upstream_error';
-      log.warn('insight: upstream failure', { kind: result.kind });
+      const insightError: InsightError = helperFailure(result);
+      log.warn('insight: upstream failure', { kind: result.kind, status: result.status, reason: result.reason });
       return ok({ insight: null, insightError });
     }
 

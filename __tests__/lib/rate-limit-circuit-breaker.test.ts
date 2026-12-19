@@ -37,6 +37,39 @@ describe('rate-limit circuit breaker', () => {
     vi.unstubAllEnvs();
   });
 
+  it('distinguishes an untested worker from verified, stale, failed and disabled service', async () => {
+    const mod = await import('@/lib/rate-limit');
+    const { GET } = await import('@/app/api/health/route');
+    const snapshot = async () => (await GET().json()).rateLimit;
+    vi.useFakeTimers();
+    try {
+      expect(await snapshot()).toMatchObject({ mode: 'upstash', checked: false, reachable: false });
+      mockLimit.mockResolvedValueOnce({ success: true });
+      await mod.rateLimit(makeRequest());
+      expect(await snapshot()).toMatchObject({ checked: true, reachable: true });
+      vi.advanceTimersByTime(31_000);
+      expect(await snapshot()).toMatchObject({ checked: false, reachable: false });
+      mockLimit.mockRejectedValueOnce(new Error('archived'));
+      await mod.rateLimit(makeRequest());
+      expect(await snapshot()).toMatchObject({ checked: true, reachable: false });
+      mockLimit.mockResolvedValueOnce({ success: false });
+      expect((await mod.rateLimit(makeRequest()))?.status).toBe(429);
+      expect(await snapshot()).toMatchObject({ checked: true, reachable: true });
+      vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', '');
+      expect(await snapshot()).toMatchObject({ mode: 'disabled', reachable: false });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('rejects the SDK timeout result even when its success field is true', async () => {
+    const mod = await import('@/lib/rate-limit');
+    mockLimit.mockResolvedValueOnce({ success: true, reason: 'timeout' });
+    const response = await mod.rateLimit(makeRequest());
+    expect(response?.status).toBe(503);
+    expect(mod.getRateLimitHealth()).toMatchObject({ reachable: false, consecutiveFailures: 1 });
+  });
+
   it('returns 503 with circuit-open reason after 3 consecutive Upstash failures', async () => {
     const mod = await import('@/lib/rate-limit');
     mod._resetCircuitBreakerForTests();

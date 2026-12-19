@@ -40,6 +40,15 @@ describe('lib/email', () => {
       expect(mockSend).not.toHaveBeenCalled();
     });
 
+    it('disables delivery in staging even when a mail key is present', async () => {
+      process.env.ZAGAFY_STAGING = 'true';
+      process.env.RESEND_API_KEY = 're_test_123';
+      const { sendEmail, isEmailConfigured } = await import('@/lib/email');
+      expect(isEmailConfigured()).toBe(false);
+      expect(await sendEmail({ to: 'author@example.test', template: 'welcome' })).toBe(false);
+      expect(mockSend).not.toHaveBeenCalled();
+    });
+
     it('sends welcome email successfully', async () => {
       process.env.RESEND_API_KEY = 're_test_123';
       mockSend.mockResolvedValue({ data: { id: 'msg_1' }, error: null });

@@ -89,6 +89,7 @@ const breaker: BreakerSnapshot = {
   lastErrorAt: null,
 };
 let firstFailureAt = 0;
+let lastObservationAt: number | null = null;
 
 function shouldAttemptUpstream(now: number): boolean {
   if (breaker.state === 'closed' || breaker.state === 'half-open') return true;
@@ -103,6 +104,7 @@ function shouldAttemptUpstream(now: number): boolean {
 function recordUpstreamFailure(err: unknown, now: number): void {
   breaker.lastError = err instanceof Error ? err.message : String(err);
   breaker.lastErrorAt = now;
+  lastObservationAt = Date.now();
 
   if (breaker.state === 'half-open') {
     breaker.state = 'open';
@@ -124,6 +126,7 @@ function recordUpstreamFailure(err: unknown, now: number): void {
 }
 
 function recordUpstreamSuccess(): void {
+  lastObservationAt = Date.now();
   breaker.state = 'closed';
   breaker.consecutiveFailures = 0;
   firstFailureAt = 0;
@@ -136,10 +139,12 @@ export function _resetCircuitBreakerForTests(): void {
   breaker.openedAt = 0;
   breaker.lastError = null;
   breaker.lastErrorAt = null;
+  lastObservationAt = null;
   firstFailureAt = 0;
 }
 
 export interface RateLimitHealth {
+  checked: boolean;
   reachable: boolean;
   breakerState: BreakerState;
   consecutiveFailures: number;
@@ -149,8 +154,13 @@ export interface RateLimitHealth {
 
 /** Return a snapshot of the circuit breaker's current health status. */
 export function getRateLimitHealth(): RateLimitHealth {
+  // An idle serverless worker has no evidence of Redis connectivity.
+  const mode = getRateLimitMode();
+  const checked = mode === 'memory' || (mode === 'upstash' && lastObservationAt !== null
+    && Date.now() - lastObservationAt < FAILURE_WINDOW_MS);
   return {
-    reachable: breaker.state !== 'open',
+    checked,
+    reachable: mode === 'memory' || (checked && breaker.state === 'closed' && breaker.consecutiveFailures === 0),
     breakerState: breaker.state,
     consecutiveFailures: breaker.consecutiveFailures,
     lastError: breaker.lastError,
@@ -270,7 +280,12 @@ export async function rateLimit(
 
   try {
     const limiter = getUpstashLimiter(maxRequests, windowMs);
-    const { success } = await limiter.limit(key);
+    const { success, reason } = await limiter.limit(key);
+    // The SDK defaults to allowing timed-out requests. Production must fail closed.
+    if (reason === 'timeout') {
+      recordUpstreamFailure(new Error('Upstash request timed out'), now);
+      return serviceUnavailableResponse('upstash-unreachable');
+    }
     recordUpstreamSuccess();
     if (!success) return rateLimitResponse();
     return null;
