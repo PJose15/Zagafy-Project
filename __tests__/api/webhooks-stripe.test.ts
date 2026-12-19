@@ -106,6 +106,41 @@ describe('Stripe webhooks with real Postgres transactions and registered migrati
     expect(await claims()).toEqual([]);
     expect(listSubscriptions).not.toHaveBeenCalled();
   });
+  it.each([
+    { type: 'customer.subscription.created', object: { id: 'sub_writer' } },
+    { type: 'invoice.paid', object: { subscription: undefined, parent: { type: 'subscription_details', subscription_details: { subscription: 'sub_writer' } } } },
+    { type: 'invoice.paid', object: { subscription: 'sub_writer' } },
+  ])('reconciles $type even if checkout completion is delayed', async ({ type, object }) => {
+    await pg.exec("UPDATE users SET plan='free'");
+    constructEvent.mockReturnValue(event(type, object));
+    expect((await POST(request())).status).toBe(200);
+    expect(await storedPlan()).toBe('writer');
+    expect(await claims()).toHaveLength(1);
+    expect(sendEmail).not.toHaveBeenCalled();
+    constructEvent.mockReturnValue(event('checkout.session.completed', {}, 'evt_later'));
+    expect((await POST(request())).status).toBe(200);
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    expect(await storedPlan()).toBe('writer');
+  });
+  it('ignores payments for stand-alone invoices', async () => {
+    constructEvent.mockReturnValue(event('invoice.paid', { parent: null, subscription: null }));
+    expect((await POST(request())).status).toBe(200);
+    expect(listSubscriptions).not.toHaveBeenCalled();
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+  it('does not upgrade an incomplete subscription or revive one on a late paid invoice', async () => {
+    await pg.exec("UPDATE users SET plan='free'");
+    constructEvent.mockReturnValue(event('customer.subscription.created'));
+    listSubscriptions.mockResolvedValue({ data: [subscription('studio', 'incomplete')], has_more: false });
+    expect((await POST(request())).status).toBe(200);
+    expect(await storedPlan()).toBe('free');
+    constructEvent.mockReturnValue(event('invoice.paid', { subscription: 'sub_writer' }, 'evt_late'));
+    listSubscriptions.mockResolvedValue({ data: [subscription('writer', 'canceled')], has_more: false });
+    expect((await POST(request())).status).toBe(200);
+    expect(await storedPlan()).toBe('free');
+    expect(await claims()).toHaveLength(2);
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
   it('ignores non-subscription checkout without changing entitlement', async () => {
     constructEvent.mockReturnValue(event('checkout.session.completed', { mode: 'payment' }));
     expect((await POST(request())).status).toBe(200);

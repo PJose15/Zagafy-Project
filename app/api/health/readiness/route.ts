@@ -3,6 +3,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { Redis } from '@upstash/redis';
 import { sql } from 'drizzle-orm';
 import { db } from '@/db/client';
+import { isStripeTestKey } from '@/lib/stripe';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -30,7 +31,7 @@ export async function GET(request: NextRequest) {
     const url = new URL(process.env.DATABASE_URL ?? '');
     if (!['postgres:', 'postgresql:'].includes(url.protocol) || url.pathname !== '/zagafy_staging') missing.push('staging_database');
   } catch { missing.push('staging_database'); }
-  if (!process.env.STRIPE_SECRET_KEY?.startsWith('sk_test_')) missing.push('stripe_test_mode');
+  if (!isStripeTestKey(process.env.STRIPE_SECRET_KEY)) missing.push('stripe_test_mode');
   for (const key of ['CLERK_WEBHOOK_SECRET', 'STRIPE_WEBHOOK_SECRET']) {
     if (!process.env[key]?.startsWith('whsec_')) missing.push(key);
   }

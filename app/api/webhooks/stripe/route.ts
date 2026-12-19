@@ -18,8 +18,9 @@ export const runtime = 'nodejs';
  * Public route — verification is via Stripe webhook signature, not session
  * auth. Handles the subscription lifecycle:
  *
- * - checkout.session.completed → link customer + upgrade plan + confirmation email
- * - customer.subscription.updated → adjust plan on up/downgrade
+ * - checkout.session.completed → reconcile a linked customer + confirmation email
+ * - customer.subscription.created / updated → reconcile without waiting for checkout
+ * - invoice.paid → refresh access after a subscription payment or recovery
  * - customer.subscription.deleted → revert to free + cancellation email
  * - invoice.payment_failed → log + payment-failed email
  *
@@ -29,7 +30,9 @@ export const runtime = 'nodejs';
 
 const HANDLED_EVENTS = new Set([
   'checkout.session.completed',
+  'customer.subscription.created',
   'customer.subscription.updated',
+  'invoice.paid',
   'customer.subscription.deleted',
   'invoice.payment_failed',
 ]);
@@ -104,6 +107,15 @@ export async function POST(req: NextRequest) {
 
   if (!HANDLED_EVENTS.has(event.type)) {
     return ok({ ignored: event.type }, { requestId });
+  }
+
+  if (event.type === 'invoice.paid') {
+    // Stripe moved the subscription link under parent in newer API versions.
+    // Stand-alone invoices have no bearing on access to a manuscript.
+    const invoice = event.data.object as Stripe.Invoice & { subscription?: string | Stripe.Subscription | null };
+    if (!invoice.parent?.subscription_details?.subscription && !invoice.subscription) {
+      return ok({ ignored: event.type }, { requestId });
+    }
   }
 
   // The claim and entitlement update commit together. An exception or process

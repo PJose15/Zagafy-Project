@@ -97,6 +97,26 @@ describe('Checkout against migrated Postgres and idempotent provider', () => {
     await checkout(); sessions.get('cs_1')!.status = 'complete';
     const response = await checkout('author'); expect(response.status).toBe(200); expect((await response.json()).url).toContain('billing.stripe.com'); expect(mocks.create).toHaveBeenCalledTimes(1);
   });
+  it.each(['canceled', 'incomplete_expired'])('allows a fresh checkout after the linked subscription is %s', async status => {
+    await checkout();
+    Object.assign(sessions.get('cs_1')!, { status: 'complete', subscription: 'sub_closed', customer: 'cus_1' });
+    mocks.subscriptions.mockResolvedValue({ data: [{ id: 'sub_closed', status }], has_more: false });
+    const next = await checkout('author');
+    expect(next.status).toBe(200);
+    expect((await next.json()).url).toBe('https://checkout.stripe.com/cs_2');
+    expect(mocks.customer).toHaveBeenCalledTimes(1);
+    expect(mocks.create).toHaveBeenCalledTimes(2);
+    expect(openCount()).toBe(1);
+    expect((await (await checkout('author')).json()).url).toBe('https://checkout.stripe.com/cs_2');
+  });
+  it('does not treat a different canceled subscription as permission to create another checkout', async () => {
+    await checkout();
+    Object.assign(sessions.get('cs_1')!, { status: 'complete', subscription: 'sub_new', customer: 'cus_1' });
+    mocks.subscriptions.mockResolvedValue({ data: [{ id: 'sub_old', status: 'canceled' }], has_more: false });
+    const response = await checkout();
+    expect((await response.json()).url).toContain('billing.stripe.com');
+    expect(mocks.create).toHaveBeenCalledTimes(1);
+  });
   it.each(['active','trialing','past_due','unpaid','paused','incomplete'])('uses portal for %s subscription', async status => {
     mocks.subscriptions.mockResolvedValue({ data: [{ status }], has_more: false });
     expect((await checkout()).status).toBe(200); expect(mocks.create).not.toHaveBeenCalled();

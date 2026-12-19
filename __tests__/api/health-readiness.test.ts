@@ -23,6 +23,10 @@ it.each([{VERCEL_ENV:'production'},{ZAGAFY_STAGING:'false'},{CLERK_SECRET_KEY:'s
  {CLERK_WEBHOOK_SECRET:''},{STRIPE_WEBHOOK_SECRET:''},{GEMINI_API_KEY:'MY_GEMINI_API_KEY'},{ANTHROPIC_API_KEY:''}])('fails closed before database access with unsafe configuration: %j',async patch=>{
  for(const [key,value] of Object.entries(patch))vi.stubEnv(key,value);expect((await GET(request())).status).toBe(503);expect(database.execute).not.toHaveBeenCalled();expect(ping).not.toHaveBeenCalled();
 });
+it.each(['rkcs_test_fixture', 'rk_test_fixture'])('recognizes a restricted sandbox credential (%s)', async key => {
+  vi.stubEnv('STRIPE_SECRET_KEY', key);
+  expect((await GET(request())).status).toBe(200);
+});
 it('fails closed without exposing Redis errors when a configured database is archived', async () => {
   ping.mockRejectedValueOnce(new Error('private-redis-value'));
   const response = await GET(request());

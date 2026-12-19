@@ -75,14 +75,6 @@ export async function checkoutUrl(userId: string, choice: Choice, provider: Stri
         await tx.update(checkoutAttempts).set({ sessionId: session.id }).where(eq(checkoutAttempts.userId, userId));
       }
     }
-    const matches = attempt.priceId === choice.priceId && attempt.plan === choice.plan && attempt.interval === choice.interval;
-    if (session?.status === 'complete') return portal();
-    if (session?.status === 'open' && matches && session.url) return session.url;
-    if (session?.status === 'open') {
-      const expired = await provider.checkout.sessions.expire(session.id);
-      if (expired.status !== 'expired') throw new Error('Checkout expiration was not confirmed');
-    }
-    if (session && session.status !== 'expired' && session.status !== 'open') throw new Error('Unknown checkout state');
     if (!session && staleUnknown()) throw new Error('Unresolved checkout requires provider reconciliation');
     // Reconcile an unknown original outcome before rotating to a new choice.
     // Always create with the immutable original parameters first.
@@ -95,13 +87,22 @@ export async function checkoutUrl(userId: string, choice: Choice, provider: Stri
       }, { idempotencyKey: `zagafy-checkout:${attempt.id}` });
       await tx.update(checkoutAttempts).set({ sessionId: created.id }).where(eq(checkoutAttempts.userId, userId));
       session = await provider.checkout.sessions.retrieve(created.id);
-      if (session.status === 'complete') return portal();
-      if (session.status === 'open' && matches && session.url) return session.url;
-      if (session.status === 'open') {
-        const expired = await provider.checkout.sessions.expire(session.id);
-        if (expired.status !== 'expired') throw new Error('Checkout expiration was not confirmed');
-      } else if (session.status !== 'expired') throw new Error('Unknown checkout state');
     }
+    const matches = attempt.priceId === choice.priceId && attempt.plan === choice.plan && attempt.interval === choice.interval;
+    if (session.status === 'complete') {
+      // Completion is permanent even after a subscription ends. Only rotate
+      // after the same customer's list confirms this exact subscription ended.
+      // An absent match could mean payment or webhook delivery is still pending.
+      const linked = typeof session.subscription === 'string' ? session.subscription : session.subscription?.id;
+      const customer = typeof session.customer === 'string' ? session.customer : session.customer?.id;
+      const ended = linked && customer === customerId && subscriptions.data.some(s =>
+        s.id === linked && (s.status === 'canceled' || s.status === 'incomplete_expired'));
+      if (!ended) return portal();
+    } else if (session.status === 'open') {
+      if (matches && session.url) return session.url;
+      const expired = await provider.checkout.sessions.expire(session.id);
+      if (expired.status !== 'expired') throw new Error('Checkout expiration was not confirmed');
+    } else if (session.status !== 'expired') throw new Error('Unknown checkout state');
     // Persist the next reservation in this transaction, then create on a later
     // request: never expose a new key to Stripe before its DB commit.
     await tx.update(checkoutAttempts).set({ id: randomUUID(), ...choice, email: user.email, customerId,
