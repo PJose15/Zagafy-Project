@@ -52,7 +52,11 @@ export function sameBook(left: StoryState, right: StoryState) {
 
 export async function commitBook(project: string, defaults: StoryState, base: StoryState, next: StoryState, restoring = false) {
   validateBook(next);
-  await db.transaction('rw', [db.stories, db.chapters, db.storySnapshots, db.syncQueue], async () => {
+  await db.transaction('rw', [db.stories, db.chapters, db.storySnapshots, db.syncQueue, db.syncMeta], async () => {
+    const deleted = (await db.syncMeta.get(project))?.serverDeletedEntities;
+    if (deleted && next.chapters.some(ch => deleted['chapter:' + ch.id])) {
+      throw new BookChanged('Chapter was deleted in the cloud. Restore as a separate copy.');
+    }
     const { state: current, row, byId } = await readInside(project, defaults);
     if (!sameBook(current, base)) {
       if (sameBook(current, next)) return;
@@ -119,6 +123,10 @@ export async function prepareImport(book: StoryState, project: string) {
   validateBook(book);
   const rows = await db.chapters.bulkGet(book.chapters.map(ch => ch.id));
   const replacements = new Map<string, string>();
+  const deleted = (await db.syncMeta.get(project))?.serverDeletedEntities;
+  for (const chapter of book.chapters) {
+    if (deleted?.['chapter:' + chapter.id]) replacements.set(chapter.id, crypto.randomUUID());
+  }
   for (const row of rows) {
     if (row && row.projectId !== project) replacements.set(row.id, crypto.randomUUID());
   }
@@ -135,7 +143,7 @@ export async function prepareImport(book: StoryState, project: string) {
 export async function recoverAsBook(book: StoryState, defaults: StoryState) {
   const id = crypto.randomUUID();
   const restored = await prepareImport({ ...defaults, ...book }, id);
-  await db.transaction('rw', [db.stories, db.chapters, db.storySnapshots, db.syncQueue], async () => {
+  await db.transaction('rw', [db.stories, db.chapters, db.storySnapshots, db.syncQueue, db.syncMeta], async () => {
     await putStory({ ...defaults }, { projectId: id });
     await commitBook(id, defaults, defaults, restored);
   });

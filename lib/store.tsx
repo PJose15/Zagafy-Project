@@ -1,5 +1,6 @@
 'use client';
 
+import { registerPendingRecovery } from '@/lib/storage/pending-recovery';
 import React, { createContext, useContext, useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -285,6 +286,10 @@ function BoundBook({ writer, load, children }: {
 }) {
   const t = useTranslations('protection');
   const projectId = writer.project;
+  useEffect(() => registerPendingRecovery({
+    projectId, priority: 0,
+    capture: () => writer.dirty ? { state: writer.draft, committed: () => { writer.safeguard(); } } : null,
+  }), [projectId, writer]);
   const [state, setState] = useState(writer.base);
   const [savedState, setSavedState] = useState(writer.base);
   const [savedAt, setSavedAt] = useState<number | null>(null);

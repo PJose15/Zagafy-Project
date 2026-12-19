@@ -1,90 +1,25 @@
-# Staging Environment
+# Isolated staging for Zagafy
 
-> Phase 6.8 (ME-04). Updated 2026-06-09.
+Use a dedicated HTTPS **preview deployment** pinned to the exact candidate commit. Check the preview in the authorized Vercel team. A branch alias can move during a test. The previously documented staging hostname did not resolve during the December 2026 drill.
 
-## Architecture
+## Environment
 
-| Component | Production | Staging |
-|-----------|-----------|---------|
-| Deploy | Vercel `master` branch | Vercel `staging` branch |
-| URL | `zagafy.com` | `staging.zagafy.com` |
-| Database | Neon main branch | Neon `staging` branch |
-| Stripe | Live mode | Test mode |
-| Clerk | Production instance | Development instance |
-| PostHog | Production project | Staging project (or same with env filter) |
-| Sentry | Production DSN | Staging DSN |
+Keep all secrets in deployment settings or a protected runner. Never add secrets, webhook payloads, trace files, email addresses or model outputs to an issue or release record.
 
-## Setup
+| Location | Configuration |
+| --- | --- |
+| Preview | Set `ZAGAFY_STAGING=true`, `NEXT_PUBLIC_DEPLOYMENT_MODE=saas`, a unique `HEALTH_TOKEN` and `APP_URL` to the isolated HTTPS origin. Confirm `VERCEL_ENV=preview` and the deployed `VERCEL_GIT_COMMIT_SHA`. Use a dedicated Redis instance with both Upstash variables. |
+| Database | Use the staging endpoint and database `zagafy_staging`. Verify the project, branch, history window and migration ledger independently. A database name alone cannot prove isolation. Use synthetic data only. Never copy a production branch into the test environment. |
+| Clerk | Configure a development instance and both test keys. Point a separate signed webhook at `/api/webhooks/clerk` and set `CLERK_WEBHOOK_SECRET`. Set up two distinct [Clerk test addresses](https://clerk.com/docs/guides/development/testing/test-emails-and-phones) ending in `+clerk_test` before the @. Give the owner a paid test subscription and leave the second account free. |
+| Stripe | Use a sandbox secret starting with `sk_test_`, a dedicated webhook at `/api/webhooks/stripe`, its signing secret and six test price IDs for Writer, Author and Studio, monthly and yearly. Check that redirects return to the same preview. Confirm the test services can deliver signed webhooks under deployment protection. |
+| AI and mail | Use bounded staging Gemini and Anthropic credentials. Disable outgoing mail or route it to a test sink. Keep telemetry separate. |
+| Runner | Set `BASE_URL`, `STAGING_ISOLATED=true` only after confirming isolation, `STAGING_EXPECTED_SHA` to a full commit hash, the same `HEALTH_TOKEN`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` and the two pairs `E2E_CLERK_USER_EMAIL` / `E2E_CLERK_USER_PASSWORD` and `E2E_OTHER_CLERK_USER_EMAIL` / `E2E_OTHER_CLERK_USER_PASSWORD`. For a protected preview, a scoped Vercel automation credential may be provided as `VERCEL_AUTOMATION_BYPASS_SECRET`. |
 
-### 1. Vercel
+## Run in order
 
-1. In the Vercel dashboard, go to **Settings → Git → Production Branch**.
-2. Keep `master` as the production branch.
-3. Add `staging` as a branch deploy with a custom domain `staging.zagafy.com`.
-4. Set staging-specific environment variables (see below).
+1. Run `npm run release:staging`. This read-only check rejects absent credentials, redirects, mismatched commits and an unready token-protected `/api/health/readiness` response. It checks selected database columns and configuration presence. Review price amounts, provider modes, identities and migration hashes independently.
+2. Run the registration and Stripe journeys in the [launch record](LAUNCH_VALIDATION.md). Confirm the owner now has the right entitlement.
+3. Install Chromium with `npx playwright install chromium`. When authorized to consume live staging AI quota and write a disposable book, run `STAGING_RUN_LIVE=true npm run release:live`. It rechecks the deployment, signs in to three clean contexts, compares account IDs and plans, uploads one generated story with a chapter, reads it in a second context, checks denial to the free account, removes that story and verifies its deletion receipt. It then requests one micro-prompt and one transcript polish with fixed fictional text. It does not submit payment details or register new users.
+4. On an interrupted run, check the dedicated owner's library for an unfinished **Release drill** fixture. Confirm the generated ID and owner before any cleanup. Do not remove books by prefix. Complete the physical device, accessibility, recovery and rollback checks. Capture the exact SHA and provider-side evidence in the private release record.
 
-### 2. Neon database branch
-
-```bash
-# Create a staging branch from main
-neonctl branches create --name staging --project-id <project-id>
-```
-
-The staging branch inherits the schema from main but has isolated data.
-Use the staging branch connection string as `DATABASE_URL` in Vercel's
-staging environment.
-
-### 3. Stripe test mode
-
-Use Stripe test-mode API keys for the staging environment:
-- `STRIPE_SECRET_KEY` → `sk_test_...`
-- `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` → `pk_test_...`
-- `STRIPE_WEBHOOK_SECRET` → webhook secret for staging endpoint
-
-Register a separate webhook endpoint in Stripe Dashboard pointing to
-`https://staging.zagafy.com/api/webhooks/stripe`.
-
-### 4. Environment variables
-
-Set these in Vercel for the `staging` branch:
-
-```
-DATABASE_URL=<neon-staging-branch-url>
-STRIPE_SECRET_KEY=sk_test_...
-NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_test_...
-STRIPE_WEBHOOK_SECRET=whsec_...
-CLERK_SECRET_KEY=<dev-instance-key>
-NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=<dev-instance-key>
-SENTRY_DSN=<staging-dsn>
-NEXT_PUBLIC_POSTHOG_KEY=<staging-or-shared>
-```
-
-## Promotion flow
-
-```
-feature-branch → staging (auto-deploy)
-                     ↓
-              QA + E2E + load tests
-                     ↓
-              staging → master (PR + review)
-                     ↓
-              production (auto-deploy)
-```
-
-1. Merge feature branches into `staging`.
-2. Vercel auto-deploys to `staging.zagafy.com`.
-3. Run E2E tests and load tests against staging.
-4. When staging is validated, create a PR from `staging` → `master`.
-5. After review and merge, Vercel deploys to production.
-
-## E2E against staging
-
-```bash
-BASE_URL=https://staging.zagafy.com npx playwright test
-```
-
-## Load tests against staging
-
-```bash
-k6 run -e BASE_URL=https://staging.zagafy.com loadtest/dashboard.js
-```
+A green preflight is only permission to begin testing. Any missing evidence keeps promotion on hold.

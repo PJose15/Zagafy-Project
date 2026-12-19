@@ -64,7 +64,7 @@ function isNullableArray(v: unknown): boolean {
   return v === null || v === undefined || Array.isArray(v);
 }
 
-function isWritingSession(v: unknown): v is WritingSession {
+export function isWritingSession(v: unknown): v is WritingSession {
   if (typeof v !== 'object' || v === null) return false;
   const o = v as Record<string, unknown>;
   if (

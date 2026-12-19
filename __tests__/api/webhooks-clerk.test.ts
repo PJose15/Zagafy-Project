@@ -16,7 +16,11 @@ vi.mock('@/lib/email', () => ({
 }));
 
 const mockInsertOnConflict = vi.fn().mockResolvedValue(undefined);
-const mockInsertValues = vi.fn(() => ({ onConflictDoUpdate: mockInsertOnConflict }));
+const mockInserted = vi.fn().mockResolvedValue([{ id: 'user_abc123' }]);
+const mockInsertValues = vi.fn(() => ({
+  onConflictDoUpdate: mockInsertOnConflict,
+  onConflictDoNothing: () => ({ returning: mockInserted }),
+}));
 const mockInsert = vi.fn(() => ({ values: mockInsertValues }));
 
 const mockDeleteWhere = vi.fn().mockResolvedValue(undefined);
@@ -79,7 +83,7 @@ describe('POST /api/webhooks/clerk', () => {
     expect(res.status).toBe(401);
   });
 
-  it('upserts user on user.created', async () => {
+  it('creates the initial user on user.created', async () => {
     mockVerify.mockReturnValue({
       type: 'user.created',
       data: {
@@ -98,7 +102,7 @@ describe('POST /api/webhooks/clerk', () => {
       email: 'pj@example.com',
       name: 'Pedro Acosta',
     });
-    expect(mockInsertOnConflict).toHaveBeenCalled();
+    expect(mockInserted).toHaveBeenCalled();
     // Welcome email is sent on first sign-up.
     expect(mockSendEmail).toHaveBeenCalledWith(
       expect.objectContaining({

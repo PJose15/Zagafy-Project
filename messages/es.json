@@ -962,7 +962,24 @@
     "ariaDelete": "Eliminar {title}",
     "rename": "Renombrar",
     "delete": "Eliminar",
-    "importedProjectTitle": "Manuscrito importado"
+    "importedProjectTitle": "Manuscrito importado",
+    "cloud": {
+      "title": "Proyectos en la nube",
+      "description": "Abre en este dispositivo tus proyectos sincronizados y los que te han compartido.",
+      "error": "No se pudo cargar o abrir el proyecto. Comprueba tu conexión y la cuenta con la que has iniciado sesión e inténtalo de nuevo.",
+      "retry": "Reintentar",
+      "loading": "Cargando proyectos…",
+      "empty": "Todavía no hay proyectos en la nube.",
+      "planRequired": "El propietario necesita un plan con sincronización en la nube para descargar este proyecto.",
+      "opening": "Descargando…",
+      "open": "Abrir proyecto",
+      "more": "Cargar más",
+      "roles": {
+        "owner": "Tu proyecto",
+        "editor": "Compartido · Editor",
+        "reader": "Compartido · Lector"
+      }
+    }
   },
   "genesis": {
     "mode": "Modo Génesis",
@@ -1250,7 +1267,8 @@
     "clearSessionAria": "Borrar esta conversación",
     "clearConfirmTitle": "¿Borrar la conversación?",
     "clearConfirmMessage": "Se descartará todo el intercambio con {name}. Las revelaciones guardadas como canon permanecen en tu biblia.",
-    "savedAsCanon": "Guardado como canon"
+    "savedAsCanon": "Guardado como canon",
+    "errorHistory": "No se pudo guardar o cargar la conversación. Reintenta la recuperación o exporta el proyecto."
   },
   "flow": {
     "errorTitle": "Editor de Flujo",
@@ -3148,5 +3166,15 @@
     "beforeFlowSession": "Antes de la sesión de flujo",
     "beforeRichText": "Antes del texto enriquecido",
     "preReplace": "Antes de reemplazar \"{query}\""
+  },
+  "sync": {
+    "privateWorkspace": "Espacio privado",
+    "checkingAccount": "Verificando tu cuenta…",
+    "signInAgain": "Volver a iniciar sesión",
+    "workspaceAccountNotice": "Los libros de este navegador pertenecen a otra cuenta. Inicia sesión con esa cuenta o usa otro perfil del navegador. Al cerrar la sesión, los libros permanecen en este dispositivo.",
+    "confirmWorkspace": "Hay libros locales en este navegador. Si son tuyos, puedes vincularlos a la cuenta actual para sincronizarlos con la nube. De lo contrario, usa otro perfil del navegador.",
+    "linkWorkspace": "Vincular mis libros a esta cuenta",
+    "storageRequired": "Permite el almacenamiento en este sitio para abrir tu espacio de trabajo.",
+    "signOutAccount": "Cerrar sesión"
   }
 }

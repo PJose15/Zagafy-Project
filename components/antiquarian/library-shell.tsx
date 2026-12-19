@@ -21,7 +21,7 @@ import { useWordMilestones } from '@/hooks/use-word-milestones';
 import { updateSessionFlowScore } from '@/lib/types/writing-session';
 import type { FlowScore } from '@/lib/types/writing-session';
 import { GamificationProvider } from '@/hooks/use-gamification';
-import { SyncProvider } from '@/lib/sync/sync-context';
+import { AuthenticatedSyncProvider } from '@/lib/sync/authenticated-sync-provider';
 import { AiStatusBanner } from '@/components/ai/ai-status-banner';
 import { useProfile } from '@/hooks/use-profile';
 
@@ -80,7 +80,7 @@ export function LibraryShell({ children }: { children: React.ReactNode }) {
   // I18nProvider + ConsentBanner moved to the root layout (S1-I04) so
   // marketing/auth pages get them without mounting this heavy shell.
   return (
-    <SyncProvider enabled={syncEnabled}>
+    <AuthenticatedSyncProvider enabled={syncEnabled}>
       <VisiblePage />
       <WorkspaceController />
       <StoryProvider>
@@ -96,6 +96,6 @@ export function LibraryShell({ children }: { children: React.ReactNode }) {
           </GamificationProvider>
         </SessionProvider>
       </StoryProvider>
-    </SyncProvider>
+    </AuthenticatedSyncProvider>
   );
 }

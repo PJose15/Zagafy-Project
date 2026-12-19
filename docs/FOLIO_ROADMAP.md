@@ -1,6 +1,6 @@
 # Zagafy improvement roadmap
 
-The sequence below follows an author from opening a book to preparing it for publication. All twelve phases are on the Folio review branch. They have not been released to production.
+The sequence below follows an author from opening a book to preparing it for publication. The Folio review branch includes the implementation and Phase 13 validation work. Production promotion remains on hold.
 
 | Phase | Area | Scope |
 | --- | --- | --- |
@@ -16,6 +16,7 @@ The sequence below follows an author from opening a book to preparing it for pub
 | 10 | Mobile experience | Phone navigation, tablet split view, touch editing, keyboard-aware layout and Focus. |
 | 11 | Public website | Welcome page, sample book tour, author letter, journal, searchable help, pricing and registration. |
 | 12 | Technical quality | Performance, accessibility, manuscript reliability, privacy, security and release testing. |
+| 13 | Launch validation | [Release decision](LAUNCH_VALIDATION.md), registration, sync, test payments, AI, accessible device testing, recovery and rollback. |
 
 ## Reviewing onboarding and the editor
 

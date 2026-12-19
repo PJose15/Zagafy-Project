@@ -2,6 +2,8 @@
 
 Keep the change in a draft pull request until the checks below have a recorded result for the candidate commit. Use disposable books and test identities. An exported JSON backup contains the author's writing and may contain personal details.
 
+See the [Phase 13 release decision](LAUNCH_VALIDATION.md) for verified evidence and open checks. Use the [isolated staging instructions](STAGING.md) for hosted services.
+
 ## Build and test
 
 Use Node 22 as in GitHub Actions. Start from a clean checkout without provider keys or an existing local environment file. Use the repository's usual install command to resolve platform-specific optional packages.
@@ -9,6 +11,8 @@ Use Node 22 as in GitHub Actions. Start from a clean checkout without provider k
 ```sh
 npm install --no-fund --no-audit
 npx playwright install chromium
+# Local-only rehearsal. Never use embed mode on the hosted SaaS deployment.
+export NEXT_PUBLIC_DEPLOYMENT_MODE=embed
 npm run release:check
 npm run start -- --hostname 127.0.0.1 --port 3000
 ```

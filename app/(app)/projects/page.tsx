@@ -13,6 +13,7 @@ import {
   useConfirm,
   useToast,
 } from '@/components/antiquarian';
+import { CloudProjectsSection } from '@/components/projects/cloud-projects-section';
 import { useStory } from '@/lib/store';
 import { useProfile } from '@/hooks/use-profile';
 import { useProjects } from '@/hooks/use-projects';
@@ -138,6 +139,7 @@ export default function ProjectsPage() {
         </div>
       </div>
 
+      <CloudProjectsSection />
       {loading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {[0, 1, 2].map(i => (
