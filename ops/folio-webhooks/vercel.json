@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "npm ci --ignore-scripts --no-fund --no-audit",
+  "buildCommand": "mkdir -p public && echo 'Not found' > public/404.html",
+  "outputDirectory": "public",
+  "functions": {
+    "api/webhooks/*.js": {
+      "maxDuration": 30
+    }
+  }
+}
