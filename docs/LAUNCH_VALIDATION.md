@@ -1,0 +1,36 @@
+# Phase 13 launch decision
+
+**Hold production promotion.** This record covers the Folio draft candidate in [PR 131](https://github.com/PJose15/Zagafy-Project/pull/131). The PR records the tested revision and CI links. Refresh the evidence for any new deployment. The drill took place on December 18, 2026 in Puerto Rico, December 19 UTC.
+
+## Evidence collected
+
+| Area | What ran | Boundary |
+| --- | --- | --- |
+| Account registration | Real Svix signature verification over generated Clerk events in an isolated PostgreSQL database. An invalid signature was rejected, duplicate creation sent one simulated welcome and a later profile edit survived replay. A second user could neither mount the bound workspace nor sync through a stale session. | No hosted signup, email verification or OAuth exercised. |
+| Cloud sync | All eight migration SHA-256 values matched the staging ledger. PGlite ran migrations from scratch. The app uploaded an existing book and opened it into a fresh IndexedDB store. API tests exercised concurrency, conflicts, deletions and recovery. The staging runner's database paths passed against the real route handlers, including cleanup on a failed pull. | Local PostgreSQL with test identity and model adapters. No authenticated network round trip through Vercel. |
+| Billing | A signed Stripe test fixture passed through the webhook and database transaction. Replay left one event and one upgrade. The staging checks rejected live keys and events. | Stripe subscription lookup and mail delivery were simulated. No Checkout payment submitted. |
+| AI | Route tests exercised quota, helper grants and failure paths. Staging checks reject absent provider configuration. | No live Gemini or Anthropic response observed. |
+| Browser recovery | A synthetic offline edit was saved, exported, opened in a different phone-sized browser context and compared after reload in Chrome and WebKit. English and accented Spanish text were preserved. | This is recovery from an author-held JSON file. |
+| Backup safeguards | Local command fixtures exercised export failure, corrupted readback, verified upload and selective pruning. | An actual offsite object still needs to be restored. |
+
+The full local suite passed 3,144 tests in 236 files. ESLint, TypeScript and the optimized build passed. The dependency audit reported zero vulnerabilities in the tested installation. The local build used cached font files. Hosted APIs correctly refused an export with authentication unconfigured. With explicit local-only embed mode the browser run passed 55 Chrome checks and 20 selected WebKit checks, including real PDF, Word and EPUB downloads in Chrome. Automated desktop Bindery and phone Lamplight scans found zero issues in 68 views. Browser emulation and automated accessibility checks cover only part of the mobile and assistive experience.
+
+## Neon recovery drill
+
+- Took the staging reference at 01:28:48.748 UTC. The new time-limited point-in-time branch was verified at 01:29:30.392 UTC, about 42 seconds later. This interval includes setup and inspection. It excludes application recovery and traffic cutover.
+- Before any writes, counts and full-row fingerprints matched for 3 users, 1 book and 1 chapter. Migration history matched. Checks for orphaned stories, chapters, chapter versions and collaborator links found zero.
+- On the recovery branch only, exercised a synthetic owner and reader, checkpointed a chapter, advanced the version, rejected a stale write and recovered the original content as version 3. Rechecked the parent and found the same fingerprints and counts. The branch was scheduled to expire at 05:28:48 UTC.
+- The observed staging history window was six hours. The drill did not establish production retention, offsite recovery, application rollback or end-to-end recovery time.
+
+## Required evidence before launch
+
+Record each result with the exact commit, environment, time, tester and redacted evidence. Keep this decision on hold until the release owner reviews every row.
+
+| Open check | Acceptance evidence |
+| --- | --- |
+| Staging and CI | [Staging configuration](STAGING.md) passes on an isolated immutable preview. Review CI, visual comparisons, CodeQL, error monitoring and privacy checks on that SHA. Vercel project access was unavailable during this run. |
+| Registration | Register a fresh Clerk development identity, verify it, reach the desk, write a sentence, reload, expire the session and sign back in. Confirm one account and one welcome in the test sink. Verify cross-account isolation in a shared browser profile. |
+| Test payments | Follow [Stripe test instructions](https://docs.stripe.com/testing). Check monthly and annual totals, successful payment, decline and cancellation. Confirm the correct plan after webhook replay, portal return and downgrade. Keep the payment receipt and delivery IDs private. |
+| Sync and AI | Run `npm run release:live` as described in the staging guide. Confirm offline edits reconnect on two devices, conflicting text remains recoverable, collaborator read and revoke work, and all three manuscript downloads open. Check real AI replies, quotas, cancellation and provider failure without replacing the author's text. |
+| Mobile and accessibility | On iPhone, iPad and Android, exercise native keyboards, composition, dictation, selection, rotation, safe areas and offline resume. Test the full signup, writing, recovery and checkout paths with VoiceOver and TalkBack, a hardware keyboard, zoom, reduced motion and both themes. |
+| Operations | [Restore an actual offsite backup](BACKUP.md) into a new isolated database. Validate the application against the recovered data and rehearse the previous build. Record the last recoverable write, elapsed service recovery time, production retention and a tested rollback path. |

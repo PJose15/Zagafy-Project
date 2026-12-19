@@ -1,5 +1,7 @@
 # Roadmap
 
+The [Folio improvement roadmap](FOLIO_ROADMAP.md) sets the order of the current author experience work.
+
 > Living document. Updated as features land.
 > Phase reference: ZAGAFY_CLAUDE_CODE_BUILD_PLAN2.
 

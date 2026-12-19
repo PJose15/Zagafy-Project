@@ -1,31 +1,38 @@
 'use client';
 
-import { useStory, StoryState } from '@/lib/store';
+import { isWorldBibleSection } from '@/lib/types/world-bible';
+import { isAssistantBook } from '@/lib/ai/reading';
+import { pruneReferences } from '@/lib/folio/story-index';
+import { defaultState, useStory, type StoryState } from '@/lib/store';
 import { useRef, useEffect, useState } from 'react';
 import { Settings, Download, Upload, Trash2, AlertTriangle, Globe, Languages, SpellCheck, BarChart3, Compass } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useProfile } from '@/hooks/use-profile';
-import { LOCALES, LOCALE_LABELS, normalizeLocale } from '@/lib/i18n/config';
+import { LOCALES, LOCALE_LABELS, normalizeLocale } from '@/lib/i18n/locales';
 import { BillingSection } from '@/components/billing/billing-section';
 import { CollaborationSection } from '@/components/collab/CollaborationSection';
 import { useToast } from '@/components/toast';
 import { useConfirm } from '@/components/confirm-dialog';
 import { HeteronymSettings } from '@/components/heteronyms/heteronym-settings';
+import { WorkspaceSettings } from '@/components/folio/preferences';
 import { ProfileSettings } from '@/components/profile/profile-settings';
 import { BrassButton, InkStampButton, CarvedHeader, ParchmentCard } from '@/components/antiquarian';
-import { db, clearAllStoryData } from '@/lib/storage/dexie-db';
+import { isEdition } from '@/lib/export/edition';
+import { prepareImport } from '@/lib/protection/ledger';
+import { clearRecovery } from '@/lib/protection/rescue';
+import { clearAllStoryData } from '@/lib/storage/dexie-db';
 import { useSpellcheckPreference } from '@/hooks/use-spellcheck-preference';
 import { useAnalyticsConsent } from '@/hooks/use-analytics-consent';
 import { clearAllInsights, readWriterInsights } from '@/lib/writer-memory';
 
 // Only these keys from StoryState are allowed during import
 const ALLOWED_KEYS = new Set<keyof StoryState>([
-  'language', 'title', 'genre', 'synopsis', 'author_intent',
+  'language', 'title', 'genre', 'synopsis', 'author_intent', 'author_name', 'author_email', 'author_address',
   'chapters', 'scenes', 'characters', 'timeline_events',
   'open_loops', 'world_rules', 'style_profile', 'active_conflicts',
   'foreshadowing_elements', 'locations', 'themes', 'canon_items',
-  'ambiguities', 'chat_messages',
+  'ambiguities', 'chat_messages', 'world_bible', 'story_connections', 'assistantBook', 'edition',
 ]);
 
 // DOS guards for imported payload
@@ -53,6 +60,10 @@ function validateImportShape(data: unknown): { ok: true } | { ok: false; reason:
   if (data.characters.length > MAX_ARRAY_ITEMS) return { ok: false, reason: `too many characters (max ${MAX_ARRAY_ITEMS})` };
   for (const ch of data.chapters) {
     if (!isPlainObject(ch)) return { ok: false, reason: 'each chapter must be an object' };
+    if (ch.storyRefs !== undefined && (!Array.isArray(ch.storyRefs) ||
+        ch.storyRefs.length > MAX_ARRAY_ITEMS || ch.storyRefs.some(key => typeof key !== 'string'))) {
+      return { ok: false, reason: 'invalid chapter references' };
+    }
     if (typeof ch.content === 'string' && ch.content.length > MAX_CHAPTER_CONTENT) {
       return { ok: false, reason: `a chapter exceeds ${MAX_CHAPTER_CONTENT} characters` };
     }
@@ -60,8 +71,17 @@ function validateImportShape(data: unknown): { ok: true } | { ok: false; reason:
       return { ok: false, reason: `a chapter title exceeds ${MAX_STRING_FIELD} characters` };
     }
   }
+  // Older backups used one string for genre. Current books store a list.
+  if (data.genre !== undefined && typeof data.genre !== 'string' &&
+      (!Array.isArray(data.genre) || data.genre.length > MAX_ARRAY_ITEMS ||
+        data.genre.some(v => typeof v !== 'string' || v.length > MAX_STRING_FIELD))) {
+    return { ok: false, reason: 'invalid genres' };
+  }
+  if (typeof data.genre === 'string' && data.genre.length > MAX_STRING_FIELD) {
+    return { ok: false, reason: 'genre too long' };
+  }
   // Cap common scalar string fields
-  for (const k of ['genre', 'synopsis', 'author_intent', 'language'] as const) {
+  for (const k of ['synopsis', 'author_intent', 'style_profile', 'language', 'author_name', 'author_email', 'author_address'] as const) {
     const v = data[k];
     if (v !== undefined && (typeof v !== 'string' || v.length > MAX_STRING_FIELD)) {
       return { ok: false, reason: `${k} must be a string under ${MAX_STRING_FIELD} chars` };
@@ -71,19 +91,31 @@ function validateImportShape(data: unknown): { ok: true } | { ok: false; reason:
   for (const k of [
     'scenes', 'timeline_events', 'open_loops', 'world_rules',
     'active_conflicts', 'foreshadowing_elements', 'locations', 'themes',
-    'canon_items', 'ambiguities', 'chat_messages',
+    'canon_items', 'ambiguities', 'chat_messages', 'world_bible', 'story_connections',
   ] as const) {
     const v = data[k];
     if (v !== undefined && (!Array.isArray(v) || v.length > MAX_ARRAY_ITEMS)) {
       return { ok: false, reason: `${k} must be an array with at most ${MAX_ARRAY_ITEMS} items` };
     }
   }
+  if (data.edition !== undefined && !isEdition(data.edition)) return { ok: false, reason: 'invalid book design' };
+  if (data.assistantBook !== undefined && !isAssistantBook(data.assistantBook)) {
+    return { ok: false, reason: 'invalid assistant notes' };
+  }
+  if (Array.isArray(data.world_bible) && !data.world_bible.every(isWorldBibleSection)) {
+    return { ok: false, reason: 'invalid Story Bible entry' };
+  }
+  if (Array.isArray(data.story_connections) && data.story_connections.some(pair =>
+      !Array.isArray(pair) || pair.length !== 2 || pair.some(key => typeof key !== 'string'))) {
+    return { ok: false, reason: 'invalid story connections' };
+  }
   return { ok: true };
 }
 
 export default function SettingsPage() {
   const router = useRouter();
-  const { state, setState, updateField } = useStory();
+  const protection = useTranslations('protection');
+  const { state, restoreBook, updateField, projectId } = useStory();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const readerRef = useRef<FileReader | null>(null);
   const { toast } = useToast();
@@ -153,17 +185,6 @@ export default function SettingsPage() {
         });
         if (!confirmed) return;
 
-        // Auto-backup current state before overwriting (Dexie stories_backup row)
-        try {
-          await db.stories.put({
-            id: 'backup',
-            data: JSON.stringify(state),
-            updatedAt: Date.now(),
-          });
-        } catch {
-          // Backup failed — proceed anyway
-        }
-
         // Whitelist keys to prevent arbitrary state injection
         const sanitized: Record<string, unknown> = {};
         for (const key of Object.keys(validated)) {
@@ -171,12 +192,21 @@ export default function SettingsPage() {
             sanitized[key] = validated[key];
           }
         }
-        setState((prev) => ({ ...prev, ...sanitized }));
+        if (typeof sanitized.genre === 'string') sanitized.genre = [sanitized.genre].filter(Boolean);
+        try {
+          // A partial backup must never inherit another manuscript's private fields.
+          const restored = pruneReferences({ ...defaultState, ...sanitized });
+          await restoreBook(await prepareImport(restored, projectId));
+        } catch {
+          toast(protection('restoreFailed'), 'error');
+          return;
+        }
         toast(t('restoreProject.success'), 'success');
       } catch {
         toast(t('restoreProject.parseError'), 'error');
       }
     };
+    reader.onerror = () => toast(protection('restoreFailed'), 'error');
     reader.readAsText(file);
   };
 
@@ -204,6 +234,7 @@ export default function SettingsPage() {
     if (confirmed) {
       try {
         await clearAllStoryData();
+        clearRecovery();
       } catch {
         // If Dexie clear fails, fall through to reload anyway
       }
@@ -227,6 +258,7 @@ export default function SettingsPage() {
       />
 
       <div className="space-y-8">
+        <WorkspaceSettings />
         <ProfileSettings />
 
         <BillingSection />
@@ -332,11 +364,7 @@ export default function SettingsPage() {
               {t('spellcheck.status', { state: spellcheck.enabled ? tCommon('on') : tCommon('off') })}
             </span>
           </label>
-          <p className="text-xs text-sepia-600/80">
-            {t.rich('spellcheck.roadmap', {
-              code: (chunks) => <code className="font-mono text-[10px] bg-parchment-200 px-1 rounded">{chunks}</code>,
-            })}
-          </p>
+          <p className="text-xs text-sepia-800">{t('spellcheck.tip')}</p>
         </ParchmentCard>
 
         <ParchmentCard className="space-y-4">
@@ -353,7 +381,7 @@ export default function SettingsPage() {
         </ParchmentCard>
 
         <ParchmentCard className="space-y-4">
-          <h2 className="text-xl font-serif font-semibold text-sepia-900 flex items-center gap-2">
+          <h2 id="restore-file" className="text-xl font-serif font-semibold text-sepia-900 flex items-center gap-2">
             <Upload size={20} className="text-brass-500" />
             {t('restoreProject.heading')}
           </h2>
@@ -391,7 +419,10 @@ export default function SettingsPage() {
                 checked={consent === 'granted'}
                 onChange={() => {
                   const next = consent !== 'granted';
-                  setConsent(next ? 'granted' : 'denied');
+                  if (!setConsent(next ? 'granted' : 'denied')) {
+                    toast(t('analytics.unavailable'), 'error');
+                    return;
+                  }
                   toast(
                     next ? t('analytics.enabled') : t('analytics.disabled'),
                     'success',
@@ -417,8 +448,7 @@ export default function SettingsPage() {
           </p>
           <BrassButton
             onClick={() => {
-              localStorage.removeItem('zagafy_tour_completed');
-              router.push('/');
+              router.push('/tools?tour=1');
             }}
             icon={<Compass size={18} />}
           >

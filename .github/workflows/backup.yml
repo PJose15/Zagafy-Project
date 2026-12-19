@@ -13,9 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Skip cleanly (green) when the backup destination isn't configured yet,
-      # instead of failing the scheduled run every week. Add the secrets in
-      # Settings → Secrets → Actions to enable real backups.
+      # An absent backup must be visible to the release owner.
       - name: Check backup secrets are configured
         id: check
         env:
@@ -29,7 +27,8 @@ jobs:
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Backup secrets not configured (DATABASE_URL / R2_BUCKET / R2_ENDPOINT / R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY). Skipping backup — add them in Settings → Secrets → Actions to enable."
+            echo "::error::Backup configuration is incomplete. No backup was created."
+            exit 1
           fi
 
       - name: Install PostgreSQL client

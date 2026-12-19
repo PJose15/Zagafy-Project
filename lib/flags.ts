@@ -1,3 +1,5 @@
+import { analyticsClient } from './analytics';
+
 /**
  * Phase 5.9 — feature flags via PostHog.
  *
@@ -64,8 +66,8 @@ export async function isFeatureEnabled(
 export function getFeatureFlag(flag: FlagKey): boolean {
   if (typeof window === 'undefined') return FLAG_DEFAULTS[flag];
   try {
-    const posthog = require('posthog-js').default; // dynamic require — client-only
-    if (posthog.__loaded) {
+    const posthog = analyticsClient();
+    if (posthog?.__loaded) {
       const value = posthog.isFeatureEnabled(flag);
       return typeof value === 'boolean' ? value : FLAG_DEFAULTS[flag];
     }

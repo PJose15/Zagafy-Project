@@ -1,7 +1,7 @@
 import { ImageResponse } from 'next/og';
 
 export const runtime = 'edge';
-export const alt = 'Zagafy — Your antiquarian narrative workshop';
+export const alt = 'Zagafy — A writing desk for novelists';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
@@ -114,7 +114,7 @@ export default async function OpengraphImage() {
               letterSpacing: '0.01em',
             }}
           >
-            Your antiquarian narrative workshop
+            A writing desk for novelists
           </div>
 
           {/* Bottom ornament */}

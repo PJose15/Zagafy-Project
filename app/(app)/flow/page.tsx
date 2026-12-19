@@ -1,6 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useStory } from '@/lib/store';
+import { supportsFlow } from '@/lib/editor/flow-document';
+import { remember, writeUrl } from '@/lib/folio/bookmark';
+import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { useSession } from '@/lib/session';
@@ -45,7 +48,14 @@ export default function FlowPage() {
   const t = useTranslations('flow');
   const { session, setFlowChapterId } = useSession();
   const router = useRouter();
+  const room = useTranslations('writingRoom');
+  const { state, revision } = useStory();
+  const chapter = state.chapters.find(ch => ch.id === session.flowChapterId);
   const [showSelect, setShowSelect] = useState(!session.flowChapterId);
+
+  useEffect(() => {
+    if (chapter?.id) remember(chapter.id);
+  }, [chapter?.id]);
 
   const handleSelectChapter = (chapterId: string) => {
     setFlowChapterId(chapterId);
@@ -54,18 +64,20 @@ export default function FlowPage() {
 
   const handleExit = () => {
     setFlowChapterId(null);
-    router.push('/manuscript');
+    router.push(chapter ? writeUrl(chapter.id) : '/manuscript');
   };
 
   const handleCloseSelect = () => {
-    if (session.flowChapterId) {
+    if (chapter) {
       setShowSelect(false);
     } else {
+      // The previous chapter may belong to another book or a restored version.
+      setFlowChapterId(null);
       router.push('/');
     }
   };
 
-  if (showSelect || !session.flowChapterId) {
+  if (showSelect || !session.flowChapterId || !chapter) {
     return (
       <div className="fixed inset-0 z-[100] bg-mahogany-950">
         <ChapterSelectModal
@@ -73,6 +85,22 @@ export default function FlowPage() {
           onClose={handleCloseSelect}
         />
       </div>
+    );
+  }
+
+  if (!supportsFlow(chapter.content)) {
+    return (
+      <section className="folio desk-page">
+        <h1>{chapter.title}</h1>
+        <p className="my-5">{room('flowRich')}</p>
+        <div className="begin-links">
+          <button className="f-button primary" onClick={() => {
+            setFlowChapterId(null);
+            router.push(writeUrl(chapter.id) + '&focus=1');
+          }}>{room('focus')}</button>
+          <button className="f-button" onClick={() => setShowSelect(true)}>{room('chapterList')}</button>
+        </div>
+      </section>
     );
   }
 
@@ -87,7 +115,7 @@ export default function FlowPage() {
         expired-scene recovery modal) run on the switch as designed.
       */}
       <FlowEditor
-        key={session.flowChapterId}
+        key={session.flowChapterId + ':' + revision}
         chapterId={session.flowChapterId}
         onExit={handleExit}
       />

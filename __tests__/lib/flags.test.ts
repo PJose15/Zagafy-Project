@@ -7,6 +7,13 @@ import {
   type FlagKey,
 } from '@/lib/flags';
 
+vi.mock('posthog-node', () => ({
+  PostHog: class {
+    async isFeatureEnabled() { throw new Error('Offline'); }
+    async shutdown() {}
+  },
+}));
+
 describe('flags', () => {
   describe('FLAG_DEFAULTS', () => {
     it('has four flags defined', () => {
@@ -81,9 +88,8 @@ describe('flags', () => {
 
     it('does not throw when posthog-node fails', async () => {
       process.env.NEXT_PUBLIC_POSTHOG_KEY = 'phc_test';
-      // posthog-node will try to connect and fail — should fall back
       const result = await isFeatureEnabled('realtime-collaboration', 'user_123');
-      expect(typeof result).toBe('boolean');
+      expect(result).toBe(FLAG_DEFAULTS['realtime-collaboration']);
     });
   });
 });

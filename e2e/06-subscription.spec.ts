@@ -1,53 +1,53 @@
 import { test, expect } from '@playwright/test';
 import { gotoApp } from './helpers/auth';
 
-/**
- * E2E Flow 6: Subscribe to Writer plan (Stripe test mode)
- *
- * This test verifies the billing flow reaches Stripe Checkout in test mode.
- * Actual payment completion requires Stripe test card entry which is
- * handled by Stripe's hosted page.
- */
-test.describe('Subscription', () => {
-  test('initiate checkout for Writer plan', async ({ page }) => {
-    await gotoApp(page, '/');
-
-    // Navigate to settings / billing
-    const settingsLink = page.locator(
-      '[href*="settings"], [href*="billing"], [data-testid="settings"]'
-    );
-    if (await settingsLink.count() === 0) {
-      test.skip(true, 'Settings/billing page not found');
-    }
-    await settingsLink.first().click();
-    await page.waitForLoadState('networkidle');
-
-    // Look for billing tab if settings has tabs
-    const billingTab = page.locator(
-      'button:has-text("Billing"), [data-testid="billing-tab"], [href*="billing"]'
-    );
-    if (await billingTab.count() > 0) {
-      await billingTab.first().click();
-      await page.waitForTimeout(500);
-    }
-
-    // Click upgrade / subscribe button
-    const upgradeBtn = page.locator(
-      'button:has-text("Upgrade"), button:has-text("Subscribe"), button:has-text("Writer"), [data-testid="upgrade"]'
-    );
-    if (await upgradeBtn.count() === 0) {
-      test.skip(true, 'Upgrade button not found');
-    }
-
-    // Clicking should redirect to Stripe Checkout
-    const [response] = await Promise.all([
-      page.waitForResponse(resp => resp.url().includes('/api/billing/checkout'), { timeout: 5000 }).catch(() => null),
-      upgradeBtn.first().click(),
-    ]);
-
-    if (response) {
-      // Verify the checkout API returned success
-      expect(response.status()).toBeLessThan(400);
-    }
+test('Writer checkout requires a review and respects billing availability', async ({ page }) => {
+  const accounts = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) &&
+    process.env.NEXT_PUBLIC_DEPLOYMENT_MODE !== 'embed';
+  const requests: unknown[] = [];
+  const testMode = process.env.STRIPE_SECRET_KEY?.startsWith('sk_test_');
+  await page.route('**/api/billing/checkout', async route => {
+    requests.push(route.request().postDataJSON());
+    // Only a configured Stripe test account may open a real test session.
+    if (testMode) return route.continue();
+    return route.fulfill({ status: 503, json: {} });
   });
+
+  await gotoApp(page, '/settings');
+  const plans = page.locator('main a[href="/pricing"]');
+  if (accounts) {
+    await plans.first().click();
+    await expect(page.locator('.plan-account')).toBeVisible();
+  } else {
+    await expect(plans).toHaveCount(0);
+    await page.goto('/pricing');
+  }
+
+  const writer = page.locator('.plan-card').filter({ has: page.getByRole('heading', { name: 'Writer' }) });
+  await expect(writer).toBeVisible();
+  const checkout = page.getByRole('button', { name: 'Continue to Stripe' });
+  if (accounts && await page.locator('.plan-account').getByText(/current plan is (Writer|Author|Studio)/).count()) {
+    await expect(writer.locator('a')).toHaveCount(0);
+    await expect(checkout).toHaveCount(0);
+    expect(requests).toEqual([]);
+    return;
+  }
+
+  const choose = writer.locator('a');
+  const available = accounts && (await choose.innerText()).includes('Choose');
+  await choose.click();
+  await expect(page.locator('#review')).toContainText('Writer · $12 per month');
+  expect(requests).toEqual([]);
+  if (!available) {
+    await expect(page.locator('#review')).toContainText('preview');
+    await expect(checkout).toHaveCount(0);
+    return;
+  }
+
+  const response = page.waitForResponse('**/api/billing/checkout');
+  await checkout.click();
+  expect((await response).status()).toBe(testMode ? 200 : 503);
+  expect(requests).toEqual([{ plan: 'writer', interval: 'monthly' }]);
+  if (testMode) await expect(page).toHaveURL(/^https:\/\/checkout\.stripe\.com\//);
+  else await expect(page.getByRole('alert')).toContainText('Stripe could not open');
 });

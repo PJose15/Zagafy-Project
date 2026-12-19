@@ -8,8 +8,10 @@
  */
 
 import React from 'react';
+import path from 'node:path';
+import { listed, measures, paragraphStyle, sectionsFor, type Edition } from './edition';
 import {
-  Document,
+  Document, Font, Link, Svg, Path,
   Page,
   Text,
   View,
@@ -154,5 +156,67 @@ function ManuscriptDocument({ model }: { model: ManuscriptModel }) {
 }
 
 export async function buildManuscriptPdf(model: ManuscriptModel): Promise<Buffer> {
+  if (model.options.edition) return bookPdf(model, model.options.edition);
   return renderToBuffer(<ManuscriptDocument model={model} />);
+}
+
+const family = 'Bindery';
+Font.register({
+  family,
+  fonts: [400, 700].flatMap(weight => (['normal', 'italic'] as const).map(style => ({
+    src: path.join(process.cwd(), 'node_modules/@fontsource/eb-garamond/files',
+      `eb-garamond-latin-${weight}-${style}.woff`),
+    fontWeight: weight, fontStyle: style,
+  }))),
+});
+
+function Ornament() {
+  return <Svg width={84} height={10} viewBox="0 0 84 10" style={{ alignSelf: 'center', marginBottom: 17 }}>
+    <Path d="M0 5H33 M51 5H84 M35 5Q40 4 42 1Q44 4 49 5Q44 6 42 9Q40 6 35 5Z" stroke="#29231d" fill="#29231d" strokeWidth={0.55}/>
+  </Svg>;
+}
+
+async function bookPdf(model: ManuscriptModel, e: Edition) {
+  const sections = sectionsFor(model, e);
+  const { width, height, margin, opening } = measures(e);
+  const plain = e.layout === 'plain';
+  const starts = new Map<string, number>();
+  // A first pass measures actual wrapped pages. The reserved number column
+  // keeps the contents layout identical when page references are filled in.
+  const render = (measure: boolean) => renderToBuffer(
+    <Document title={model.title} author={model.author.name} language={e.language}>
+      {sections.map(s => <Page key={s.id} size={[width, height]} bookmark={s.label}
+        style={{ fontFamily: family, paddingHorizontal: margin, paddingVertical: 52,
+          fontSize: e.size, color: '#171412' }}>
+        <Text fixed style={{ position: 'absolute', fontSize: 10, bottom: 23, left: margin, right: margin,
+          textAlign: 'center' }} render={({ pageNumber, subPageNumber }) => {
+          if (measure && subPageNumber === 1) starts.set(s.id, pageNumber);
+          return e.pageNumbers && listed(s) ? String(pageNumber) : '';
+        }}/>
+        <View id={s.id} style={{ marginTop: s.centered ? height * .19 : opening }} minPresenceAhead={e.size * e.leading * 2}>
+          {s.kicker ? <Text style={{ textAlign: 'center', letterSpacing: 2, fontSize: 10, marginBottom: 10 }}>{s.kicker}</Text> : null}
+          {s.heading ? <Text style={{ fontSize: s.kind === 'title' ? 30 : 23, lineHeight: 1.16, marginBottom: 17,
+            textAlign: plain && !s.centered ? 'left' : 'center' }}>{s.heading.normalize('NFC')}</Text> : null}
+          {!plain && (s.kind === 'chapter' || s.kind === 'title') ? <Ornament/> : null}
+        </View>
+        {s.kind === 'contents' && sections.filter(listed).map(item =>
+          <View key={item.id} style={{ flexDirection: 'row', paddingVertical: 4, alignItems: 'flex-start' }}>
+            <Link src={'#' + item.id} style={{ flex: 1, color: '#171412', textDecoration: 'none' }}>{item.label.normalize('NFC')}</Link>
+            {e.pageNumbers ? <Text style={{ width: 34, textAlign: 'right' }}>{starts.get(item.id) ?? ' '}</Text> : null}
+          </View>)}
+        {s.paragraphs.map((p, i) => {
+          const { align, space, indent, separator } = paragraphStyle(e, s, i);
+          return <Text key={i} orphans={2} widows={2} minPresenceAhead={p.sceneBreak ? e.size * 2 : 0}
+            style={{ textAlign: align, lineHeight: e.leading, marginTop: space ? e.size * .7 : 0,
+              marginBottom: p.sceneBreak ? e.size * .7 : 0, fontStyle: s.centered ? 'italic' : 'normal',
+              fontSize: s.kind === 'title' ? 17 : s.kind === 'copyright' ? 10 : e.size }}>
+            {p.sceneBreak ? separator : p.runs.map((r, j) =>
+              <Text key={j} style={{ ...runStyle(r), textIndent: !j && indent ? e.size * 1.25 : 0 }}>{r.text.normalize('NFC').replaceAll('\t', '    ')}</Text>)}
+          </Text>;
+        })}
+      </Page>)}
+    </Document>
+  );
+  if (e.contents && e.pageNumbers) await render(true);
+  return render(false);
 }

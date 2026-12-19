@@ -7,6 +7,7 @@ import { getLocalMicroPrompt } from '@/lib/prompts/micro-prompt-bank';
 import { topWriterInsights, formatInsightsForPrompt } from '@/lib/writer-memory';
 
 interface MicroPromptOptions {
+  coachMemory?: boolean;
   recentText: string;
   storyContext?: MicroPromptStoryContext;
   genre?: string;
@@ -39,9 +40,10 @@ export function useMicroPrompt(): UseMicroPromptReturn {
 
       // MP-11/MP-12: pull top writer insights for personalization. Best-effort
       // — never block the prompt fetch on a memory read failure.
+      const { coachMemory, ...promptOptions } = options;
       let writerInsightsPrompt: string | undefined;
       try {
-        const top = await topWriterInsights();
+        const top = coachMemory ? await topWriterInsights() : [];
         const formatted = formatInsightsForPrompt(top);
         if (formatted) writerInsightsPrompt = formatted;
       } catch {
@@ -51,7 +53,7 @@ export function useMicroPrompt(): UseMicroPromptReturn {
       fetch('/api/micro-prompt', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...options, writerInsightsPrompt }),
+        body: JSON.stringify({ ...promptOptions, writerInsightsPrompt }),
         signal: controller.signal,
       })
         .then(res => {

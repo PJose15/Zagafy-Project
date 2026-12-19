@@ -1,5 +1,7 @@
 'use client';
 
+import { IndexLink } from '@/components/story/story-index';
+import { entryKey, removeEntry } from '@/lib/folio/story-index';
 import { useStory, TimelineEvent, CanonStatus } from '@/lib/store';
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
@@ -22,7 +24,7 @@ export default function TimelinePage() {
   const t = useTranslations('timeline');
   const tStatus = useTranslations('canonStatus');
   const tCommon = useTranslations('common');
-  const { state, updateField } = useStory();
+  const { state, updateField, setState } = useStory();
   const { confirm } = useConfirm();
   const { toast } = useToast();
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -30,6 +32,7 @@ export default function TimelinePage() {
   const [isNewItem, setIsNewItem] = useState(false);
   useUnsavedChanges(editingId !== null);
 
+  const displayed = isNewItem ? [...state.timeline_events, editForm as TimelineEvent] : state.timeline_events;
   const handleAddEvent = () => {
     const newEvent: TimelineEvent = {
       id: crypto.randomUUID(),
@@ -38,7 +41,6 @@ export default function TimelinePage() {
       impact: '',
       canonStatus: 'draft',
     };
-    updateField('timeline_events', [...state.timeline_events, newEvent]);
     setEditingId(newEvent.id);
     setEditForm(newEvent);
     setIsNewItem(true);
@@ -47,7 +49,7 @@ export default function TimelinePage() {
   const handleSave = () => {
     if (!editingId) return;
     if (!editForm.description?.trim()) return;
-    const updated = state.timeline_events.map((e) =>
+    const updated = displayed.map((e) =>
       e.id === editingId ? { ...e, ...editForm } : e
     );
     updateField('timeline_events', updated as TimelineEvent[]);
@@ -57,9 +59,6 @@ export default function TimelinePage() {
   };
 
   const handleCancel = () => {
-    if (isNewItem && editingId) {
-      updateField('timeline_events', state.timeline_events.filter(e => e.id !== editingId));
-    }
     setEditingId(null);
     setIsNewItem(false);
   };
@@ -73,17 +72,18 @@ export default function TimelinePage() {
       variant: 'danger',
     });
     if (!confirmed) return;
-    updateField('timeline_events', state.timeline_events.filter((e) => e.id !== id));
+    setState(prev => removeEntry(prev, entryKey('event', id)));
     toast(t('deletedToast'), 'success');
   };
 
   return (
     <div className="p-4 md:p-8 max-w-4xl mx-auto space-y-8">
+      <IndexLink kind="event" />
       <CarvedHeader
         title={t('title')}
         subtitle={t('subtitle')}
         actions={
-          <BrassButton onClick={handleAddEvent} icon={<Plus size={18} />}>
+          <BrassButton disabled={!!editingId} onClick={handleAddEvent} icon={<Plus size={18} />}>
             {t('addEvent')}
           </BrassButton>
         }
@@ -102,7 +102,7 @@ export default function TimelinePage() {
           />
         </div>
         <AnimatePresence>
-          {state.timeline_events.map((event, index) => (
+          {displayed.map((event, index) => (
             <motion.div
               key={event.id}
               initial={{ opacity: 0, y: 20 }}
@@ -192,6 +192,7 @@ export default function TimelinePage() {
                             setEditForm(event);
                           }}
                           className="p-1.5 text-sepia-600 hover:text-brass-500 hover:bg-sepia-300/20 rounded-md transition-colors"
+                          disabled={!!editingId}
                           aria-label={t('editAria', { date: event.date })}
                           title={t('editAria', { date: event.date })}
                         >
@@ -214,6 +215,7 @@ export default function TimelinePage() {
                         <p className="text-sm text-sepia-600">{event.impact}</p>
                       </div>
                     )}
+                    <IndexLink kind="event" entry={entryKey('event', event.id)} />
                   </motion.div>
                 )}
                 </AnimatePresence>
@@ -222,7 +224,7 @@ export default function TimelinePage() {
           ))}
         </AnimatePresence>
 
-        {state.timeline_events.length === 0 && (
+        {displayed.length === 0 && (
           <EmptyState variant="timeline" title={t('emptyTitle')} subtitle={t('emptySubtitle')} action={{ label: t('emptyAction'), onClick: handleAddEvent }} />
         )}
       </div>

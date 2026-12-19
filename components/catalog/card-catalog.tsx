@@ -4,13 +4,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { AnimatePresence, motion } from 'motion/react';
-import { BookOpen, Download, Feather, History, Library, PenLine, Replace, Search, Timer } from 'lucide-react';
+import { BookOpen, Download, Feather, History, Library, PenLine, Replace, Search, Timer, X } from 'lucide-react';
 import { springs } from '@/lib/animations';
 import { useStory } from '@/lib/store';
-import { useSession } from '@/lib/session';
+import { recentChapters, writeUrl } from '@/lib/folio/bookmark';
+import { keyOf, normalize, searchable, storyEntries, storyUrl, titleOf } from '@/lib/folio/story-index';
 import { wordCount } from '@/lib/editor/serialization';
 import { useModalHygiene } from '@/hooks/use-modal-hygiene';
-import { navItems } from '@/components/antiquarian/parchment-sidebar';
+import { pageLabel, searchablePages } from '@/components/antiquarian/parchment-sidebar';
 
 /** Anything (the sidebar hint chip, a future button) can open the catalog by
     dispatching this event — avoids threading state through the shell. */
@@ -26,7 +27,7 @@ interface CatalogEntry {
   href: string;
   label: string;
   icon: React.ReactNode;
-  section: 'recent' | 'actions' | 'pages' | 'chapters';
+  section: 'recent' | 'actions' | 'pages' | 'chapters' | 'storyIndex';
   /** P10: right-hand meta on the index card (a chapter's word count). */
   meta?: string;
   /** G1: verbs run instead of merely navigating. */
@@ -40,10 +41,13 @@ interface CatalogEntry {
  */
 export function CardCatalog() {
   const t = useTranslations('catalog');
+  const touch = useTranslations('touch');
+  const folio = useTranslations('folio');
+  const story = useTranslations('storyIndex');
+  const unsaved = useTranslations('unsavedChanges');
   const tNav = useTranslations('nav');
   const router = useRouter();
   const { state } = useStory();
-  const { setFlowChapterId } = useSession();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
@@ -98,26 +102,45 @@ export function CardCatalog() {
   }, [open, openCatalog, close]);
 
   const results = useMemo<CatalogEntry[]>(() => {
+    if (!open) return [];
     const q = query.trim().toLowerCase();
-    const pages = navItems
+    const pages = searchablePages
+      .filter(n => !q || [pageLabel(n.key, tNav, folio), tNav(n.key), n.href].some(label => label.toLowerCase().includes(q)))
       .map(n => ({
         id: `page-${n.key}`,
         href: n.href,
-        label: tNav(n.key),
+        label: pageLabel(n.key, tNav, folio),
         icon: <n.icon size={15} aria-hidden="true" className="text-brass-600 shrink-0" />,
         section: 'pages' as const,
-      }))
-      .filter(p => !q || p.label.toLowerCase().includes(q));
+      }));
     const chapters = state.chapters
       .map((c, i) => ({
         id: `chapter-${c.id}`,
-        href: '/manuscript',
+        href: writeUrl(c.id),
         label: `${i + 1}. ${c.title}`,
         icon: <BookOpen size={15} aria-hidden="true" className="text-sepia-500 shrink-0" />,
         section: 'chapters' as const,
         meta: t('wordsShort', { count: wordCount(c.content) }),
       }))
       .filter(c => !q || c.label.toLowerCase().includes(q));
+
+    // Look up a reference in-place when a manuscript is already open.
+    const term = normalize(q);
+    const references = term ? storyEntries(state)
+      .filter(entry => searchable(entry).includes(term)).slice(0, 8)
+      .map((entry, i) => {
+        const key = keyOf(entry);
+        const href = storyUrl(entry.kind, key);
+        return {
+          id: 'reference-' + i, href, section: 'storyIndex' as const, label: titleOf(entry),
+          icon: <BookOpen size={15} aria-hidden="true" className="text-sepia-500 shrink-0" />,
+          meta: story('singular.' + entry.kind),
+          run: () => {
+            const request = new CustomEvent('zagafy:open-story', { detail: key, cancelable: true });
+            if (window.dispatchEvent(request)) router.push(href);
+          },
+        };
+      }) : [];
 
     // G1: verbs — the catalog can do things, not just go places.
     const stampIntent = (intent: string) => {
@@ -127,18 +150,17 @@ export function CardCatalog() {
         /* the navigation still lands on the right page */
       }
     };
-    const lastWritten = [...state.chapters].reverse().find(c => c.content.trim());
+    const lastWritten = recentChapters(state.chapters)[0];
     const allActions: CatalogEntry[] = [
       ...(lastWritten
         ? [{
             id: 'action-continue',
-            href: '/flow',
+            href: writeUrl(lastWritten.id),
             label: t('actionContinue', { title: lastWritten.title }),
             icon: <PenLine size={15} aria-hidden="true" className="text-forest-700 shrink-0" />,
             section: 'actions' as const,
             run: () => {
-              setFlowChapterId(lastWritten.id);
-              router.push('/flow');
+              router.push(writeUrl(lastWritten.id));
             },
           }]
         : []),
@@ -193,23 +215,24 @@ export function CardCatalog() {
     const recent: CatalogEntry[] = q
       ? []
       : recentKeys
-          .map(key => navItems.find(n => n.key === key))
-          .filter((n): n is (typeof navItems)[number] => !!n)
+          .map(key => searchablePages.find(n => n.key === key))
+          .filter((n): n is (typeof searchablePages)[number] => !!n)
           .slice(0, 4)
           .map(n => ({
             id: `recent-${n.key}`,
             href: n.href,
-            label: tNav(n.key),
+            label: pageLabel(n.key, tNav, folio),
             icon: <History size={15} aria-hidden="true" className="text-sepia-500 shrink-0" />,
             section: 'recent' as const,
           }));
 
-    return [...recent, ...actions.slice(0, q ? 8 : 5), ...pages.slice(0, q ? 12 : 7), ...chapters.slice(0, 8)];
-  }, [query, state.chapters, recentKeys, tNav, t, router, setFlowChapterId]);
+    return [...recent, ...actions.slice(0, q ? 8 : 5), ...pages.slice(0, q ? 12 : 7), ...chapters.slice(0, 8), ...references];
+  }, [query, state, recentKeys, tNav, folio, t, story, router, open]);
 
   const clamped = Math.min(active, Math.max(results.length - 1, 0));
 
   const go = (entry: CatalogEntry) => {
+    if (document.querySelector('.story-index[data-form=true],[data-unsent=true]') && !window.confirm(unsaved('confirmLeave'))) return;
     close();
     if (entry.run) entry.run();
     else router.push(entry.href);
@@ -238,7 +261,7 @@ export function CardCatalog() {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-[120] flex items-start justify-center px-4 pt-[14vh]"
+          className="workspace-search fixed inset-0 z-[120] flex items-start justify-center px-4 pt-[14vh]"
           role="dialog"
           aria-modal="true"
           aria-label={t('title')}
@@ -270,6 +293,7 @@ export function CardCatalog() {
                 placeholder={t('placeholder')}
                 className="w-full bg-transparent text-sm text-sepia-900 placeholder:text-sepia-600 focus:outline-none"
               />
+              <button className="touch-only" aria-label={touch('close')} onClick={close}><X size={19}/></button>
               <kbd className="shrink-0 rounded border border-sepia-300/50 bg-parchment-200 px-1.5 py-0.5 font-mono text-[10px] text-sepia-600">esc</kbd>
             </div>
 
@@ -284,7 +308,7 @@ export function CardCatalog() {
                   <div key={r.id}>
                     {header && (
                       <p className="label-caps px-4 pb-1 pt-2 text-[10px] text-sepia-600">
-                        {t(header)}
+                        {header === 'storyIndex' ? story('heading') : t(header)}
                       </p>
                     )}
                     <button

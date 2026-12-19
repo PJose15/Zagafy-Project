@@ -5,24 +5,15 @@
  * Used for migration, find-replace, prose analysis, and export.
  */
 
-import {
-  $createParagraphNode,
-  $createTextNode,
-  $getRoot,
-  createEditor,
-  type SerializedEditorState,
-} from 'lexical';
+import type { SerializedEditorState } from 'lexical';
 
 /**
  * Convert a plain-text string into a Lexical serialized state (JSON).
  * Each line becomes a paragraph node; empty lines are preserved.
  */
 export function plaintextToLexicalJson(text: string): string {
-  const editor = createEditor({ namespace: 'migration', onError: () => {} });
-  const state = editor.parseEditorState(
-    JSON.stringify(buildLexicalStateFromText(text)),
-  );
-  return JSON.stringify(state.toJSON());
+  // The editor already accepts this exact shape on first open.
+  return JSON.stringify(buildLexicalStateFromText(text));
 }
 
 /**
@@ -63,7 +54,8 @@ export function buildLexicalStateFromText(text: string): SerializedEditorState {
 export function lexicalJsonToPlaintext(json: string): string {
   try {
     const state: SerializedEditorState = JSON.parse(json);
-    return extractTextFromNode(state.root);
+    return state?.root?.type === 'root' && Array.isArray(state.root.children)
+      ? extractTextFromNode(state.root) : json;
   } catch {
     return json; // Fallback: treat as plain text if parse fails
   }
@@ -89,10 +81,10 @@ function extractTextFromNode(node: Record<string, unknown>): string {
  * Detect whether a content string is Lexical JSON or plain text.
  */
 export function isLexicalJson(content: string): boolean {
-  if (!content || content.length < 10) return false;
+  if (!content || content.length < 10 || !content.trimStart().startsWith('{')) return false;
   try {
     const parsed = JSON.parse(content);
-    return parsed?.root?.type === 'root';
+    return parsed?.root?.type === 'root' && Array.isArray(parsed.root.children);
   } catch {
     return false;
   }
@@ -103,10 +95,9 @@ export function isLexicalJson(content: string): boolean {
  * If it's Lexical JSON, extracts text. If it's plain text, returns as-is.
  */
 export function getPlainText(content: string): string {
-  if (isLexicalJson(content)) {
-    return lexicalJsonToPlaintext(content);
-  }
-  return content;
+  // Manuscript-wide counts and previews can call this for every chapter.
+  // Skip JSON.parse entirely for ordinary prose and parse rich text only once.
+  return content?.trimStart().startsWith('{') ? lexicalJsonToPlaintext(content) : content;
 }
 
 /**

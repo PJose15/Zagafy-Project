@@ -34,6 +34,7 @@ vi.mock('@/hooks/use-flow-autosave', () => ({
   useFlowAutosave: vi.fn().mockReturnValue({
     scheduleAutosave: mockScheduleAutosave,
     saveNow: mockSaveNow,
+    snapshot: vi.fn(() => 'Initial text'),
     initialContent: 'Initial text',
   }),
 }));
@@ -107,6 +108,14 @@ vi.mock('@/hooks/use-braindump', () => ({
     history: [],
   }),
 }));
+
+vi.mock('@/lib/protection/ledger', async () => {
+  const storage = await import('@/lib/storage/dexie-db');
+  return {
+    openBook: async (_id: string, defaults: object) => ({ ...defaults, ...await storage.getStory() }),
+    commitBook: vi.fn().mockResolvedValue(undefined),
+  };
+});
 
 import { StoryProvider } from '@/lib/store';
 import { SessionProvider } from '@/lib/session';
@@ -198,6 +207,7 @@ describe('FlowEditor', () => {
     vi.mocked(useFlowAutosave).mockReturnValueOnce({
       scheduleAutosave: mockScheduleAutosave,
       saveNow: mockSaveNow,
+      snapshot: vi.fn(() => 'Initial text'),
       initialContent: '',
     });
     const onExit = vi.fn();
@@ -315,6 +325,6 @@ describe('FlowEditor', () => {
     fireEvent.click(screen.getByText('Burn it — I’m sure'));
 
     expect(textarea.value).toBe('Initial text');
-    expect(mockScheduleAutosave).toHaveBeenCalledWith('Initial text');
+    expect(mockScheduleAutosave).toHaveBeenCalledWith('Initial text', 'Initial text');
   });
 });

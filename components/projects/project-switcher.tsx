@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { ChevronsUpDown, Check, Library, Plus } from 'lucide-react';
+import { useStory } from '@/lib/store';
 import { useProjects } from '@/hooks/use-projects';
 import { createProject, switchProject } from '@/lib/projects/projects';
 
@@ -20,8 +21,8 @@ export function ProjectSwitcher({ onNavigate }: { onNavigate?: () => void }) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  const active = projects.find(p => p.id === activeId);
-  const activeTitle = active?.title || t('untitled');
+  const { state } = useStory();
+  const activeTitle = state.title || t('untitled');
 
   useEffect(() => {
     if (!open) return;

@@ -6,15 +6,9 @@ Zagafy targets **WCAG 2.2 Level AA** compliance across all user-facing pages.
 
 ## Automated Audit
 
-We run automated accessibility checks using **axe-core** integrated with Playwright (`@axe-core/playwright`). The E2E accessibility test suite covers:
+The Playwright accessibility suite checks the desk, setup wizard, settings, manuscript, Flow, Canon, Story Brain, import, writing room and welcome page directly. It fails on critical or serious axe findings using the WCAG 2.0 A and AA, 2.1 A and AA, and 2.2 AA tags.
 
-- Dashboard
-- Genesis (story creation wizard)
-- Settings
-- Manuscript editor
-- Flow mode
-
-Tests assert zero critical or serious violations against the `wcag2a`, `wcag2aa`, and `wcag22aa` rule sets.
+The [release scan](RELEASE_CHECKS.md) also checks all page routes with a sample book in Bindery and Lamplight. Automated checks cover only the rendered states. Keyboard, screen reader and physical device review remain part of release testing.
 
 Run the audit locally:
 

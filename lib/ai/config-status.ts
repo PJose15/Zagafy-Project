@@ -12,7 +12,7 @@ import { isAuthEnabled } from '@/lib/auth';
 export interface AiConfigStatus {
   /** Gemini powers chat, assistant, coach, micro-prompt, publishing, ingest. */
   geminiConfigured: boolean;
-  /** Anthropic/Claude powers Character Chat only. */
+  /** Anthropic/Claude powers transcript polishing and Character Chat helpers. */
   anthropicConfigured: boolean;
   /** When true, signed-out users are 401'd on every AI route + redirected to sign-in. */
   authEnabled: boolean;

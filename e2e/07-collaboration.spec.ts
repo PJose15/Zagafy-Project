@@ -1,48 +1,39 @@
 import { test, expect } from '@playwright/test';
 import { gotoApp } from './helpers/auth';
 
-/**
- * E2E Flow 7: Collaborate — invite, accept, edit as collaborator
- *
- * This test verifies the collaboration invitation flow exists and is
- * functional. Full multi-user testing requires separate browser contexts.
- */
-test.describe('Collaboration', () => {
-  test('invite a collaborator', async ({ page }) => {
-    // Collaboration lives in the settings page (CollaborationSection).
-    await gotoApp(page, '/settings');
-
-    // Wait for the collaboration section to render (SaaS mode only)
-    const collabSection = page.locator('[data-testid="collaboration"]');
-    if (await collabSection.count() > 0) {
-      await collabSection.scrollIntoViewIfNeeded();
+test('collaboration follows account availability and never sends a real invitation', async ({ page }) => {
+  const accounts = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) &&
+    process.env.NEXT_PUBLIC_DEPLOYMENT_MODE !== 'embed';
+  const requests: unknown[] = [];
+  await page.route('**/api/collaborators**', route => {
+    const request = route.request();
+    if (request.method() === 'POST') {
+      const data = request.postDataJSON();
+      requests.push(data);
+      return route.fulfill({ json: { ok: true, data: { collaborator: { ...data, userId: 'reader' } } } });
     }
-
-    // Look for share / collaborate button
-    const shareBtn = page.locator(
-      'button:has-text("Share"), button:has-text("Collaborate"), button:has-text("Invite"), [data-testid="share"]'
-    );
-    if (await shareBtn.count() === 0) {
-      test.skip(true, 'Collaboration UI not found — feature may not be implemented yet');
-    }
-
-    await shareBtn.first().click();
-    await page.waitForTimeout(500);
-
-    // Look for email input in share modal
-    const emailInput = page.locator(
-      'input[type="email"], input[placeholder*="email"], [data-testid="collaborator-email"]'
-    );
-    if (await emailInput.count() > 0) {
-      await emailInput.first().fill('collaborator@test.example.com');
-
-      const sendBtn = page.locator(
-        'button:has-text("Send"), button:has-text("Invite"), [data-testid="send-invite"]'
-      );
-      if (await sendBtn.count() > 0) {
-        await sendBtn.first().click();
-        await page.waitForTimeout(1000);
-      }
-    }
+    return route.fulfill({ json: { ok: true, data: { stories: [], collaborators: [], me: 'owner' } } });
   });
+  await gotoApp(page, '/settings');
+  await expect(page.getByLabel('Open Zagafy to')).toBeVisible();
+  const section = page.getByTestId('collaboration');
+  if (!accounts) {
+    await expect(section).toHaveCount(0);
+    expect(requests).toEqual([]);
+    return;
+  }
+  await expect(section).toBeVisible();
+  const form = page.getByTestId('invite-form');
+  const unbound = section.getByText(/Sync this project first/);
+  await expect(form.or(unbound)).toBeVisible();
+  if (await form.isVisible()) {
+    const email = 'editor@example.test';
+    await page.getByTestId('collaborator-email').fill(email);
+    await page.getByTestId('invite-collaborator').click();
+    await expect(page.getByTestId('collaborator-list')).toContainText(email);
+    expect(requests).toEqual([expect.objectContaining({ email, role: 'editor' })]);
+  } else {
+    await expect(section.getByTestId('collaborator-email')).toHaveCount(0);
+    expect(requests).toEqual([]);
+  }
 });

@@ -6,6 +6,7 @@
  * helpers for the binary download response.
  */
 
+import { isEdition } from './edition';
 import { NextRequest, NextResponse } from 'next/server';
 import { rateLimit } from '@/lib/rate-limit';
 import { requireUser, isAuthError } from '@/lib/auth';
@@ -102,18 +103,31 @@ export async function prepareExport(req: NextRequest): Promise<PrepareResult> {
   }
 
   const options = (b.options ?? {}) as Record<string, unknown>;
-  const model = buildManuscriptModel({
-    title,
-    author: asAuthor(b.author),
-    chapters,
-    options: { titlePage: options.titlePage !== false },
-  });
+  const edition = options.edition;
+  if (edition !== undefined && (!isEdition(edition) || !title.trim() || title.length > 500 ||
+      chapters.some(c => c.title.length > 10000))) {
+    return { ok: false, response: err('validation_failed', 'Invalid book design', 400) };
+  }
+  let model: ManuscriptModel;
+  try {
+    model = buildManuscriptModel({
+      title,
+      author: asAuthor(b.author),
+      chapters,
+      options: { titlePage: options.titlePage !== false, edition },
+    });
+  } catch {
+    return { ok: false, response: err('validation_failed', 'Unreadable manuscript data', 400) };
+  }
 
   if (model.totalWordCount === 0) {
     return { ok: false, response: err('validation_failed', 'Nothing to export — all selected chapters are empty', 400) };
   }
 
-  return { ok: true, model, filenameBase: sanitizeFilename(title || 'manuscript') };
+  if (edition && model.chapters.some(ch => !ch.wordCount)) {
+    return { ok: false, response: err('validation_failed', 'Empty chapter in edition', 400) };
+  }
+  return { ok: true, model, filenameBase: sanitizeFilename(edition?.filename.trim() || title || 'manuscript') };
 }
 
 /**

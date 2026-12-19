@@ -1,55 +1,47 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { isAnalyticsEnabled, isDoNotTrack, readConsent } from '@/lib/analytics';
+import type { PostHog } from 'posthog-js';
+import { isAnalyticsEnabled, setAnalyticsClient } from '@/lib/analytics';
+import { useAnalyticsConsent } from '@/hooks/use-analytics-consent';
 
-/**
- * Phase 5.8 — PostHog client initialization.
- *
- * Renders nothing visible. Initializes posthog-js when:
- * 1. NEXT_PUBLIC_POSTHOG_KEY is set
- * 2. User has granted consent (localStorage)
- * 3. DNT / GPC is not active
- *
- * Session recordings mask all text to protect manuscript content.
- */
 export function PostHogProvider({ children }: { children: React.ReactNode }) {
-  const initRef = useRef(false);
+  const client = useRef<PostHog | null>(null);
+  const { consent, dnt } = useAnalyticsConsent();
 
   useEffect(() => {
-    if (initRef.current) return;
     const key = process.env.NEXT_PUBLIC_POSTHOG_KEY;
-    const host = process.env.NEXT_PUBLIC_POSTHOG_HOST;
-    if (!key) return;
-    if (isDoNotTrack()) return;
-    if (readConsent() !== 'granted') return;
+    if (!key || dnt || consent !== 'granted') {
+      setAnalyticsClient();
+      client.current?.opt_out_capturing();
+      return;
+    }
 
-    initRef.current = true;
-
-    import('posthog-js').then((posthogModule) => {
-      const posthog = posthogModule.default;
-      posthog.init(key, {
-        api_host: host || 'https://us.i.posthog.com',
-        capture_pageview: true,
-        capture_pageleave: true,
-        autocapture: false, // We use explicit trackEvent calls
-        session_recording: {
-          maskAllInputs: true,
-          maskTextSelector: '*', // Mask all text — manuscript privacy
-        },
-        persistence: 'localStorage+cookie',
-        respect_dnt: true,
-        loaded: (ph) => {
-          // In development, enable debug mode for visibility
-          if (process.env.NODE_ENV === 'development') {
-            ph.debug();
-          }
-        },
-      });
+    let cancelled = false;
+    // Check again after loading. An author can revoke consent in another
+    // tab while the script is downloading, or leave the page entirely.
+    void import('posthog-js').then(({ default: sdk }) => {
+      if (cancelled || !isAnalyticsEnabled()) return;
+      if (!client.current) {
+        sdk.init(key, {
+          api_host: process.env.NEXT_PUBLIC_POSTHOG_HOST || 'https://us.i.posthog.com',
+          capture_pageview: true,
+          capture_pageleave: true,
+          autocapture: false,
+          disable_session_recording: true,
+          disable_surveys: true,
+          persistence: 'localStorage+cookie',
+          respect_dnt: true,
+        });
+        client.current = sdk;
+      }
+      if (sdk.has_opted_out_capturing()) sdk.opt_in_capturing();
+      setAnalyticsClient(sdk);
     }).catch(() => {
-      // PostHog load failure should never break the app
+      // An unavailable analytics service must not interrupt writing.
     });
-  }, []);
+    return () => { cancelled = true; setAnalyticsClient(); };
+  }, [consent, dnt]);
 
   return <>{children}</>;
 }

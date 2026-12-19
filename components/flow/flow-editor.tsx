@@ -1,9 +1,17 @@
 'use client';
 
+import { finishWriting, recordEdit } from '@/lib/folio/practice';
+import { usePractice } from '@/hooks/use-practice';
+
 import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
+import { TypeSettings, useTypography } from '@/components/folio/typography';
+import { bookmarks, remember } from '@/lib/folio/bookmark';
+import { flowBookmark, flowOffset, supportsFlow } from '@/lib/editor/flow-document';
 import { useMicroPrompt } from '@/hooks/use-micro-prompt';
+import { SaveMark } from '@/components/protection/save-mark';
 import { useFlowAutosave } from '@/hooks/use-flow-autosave';
 import { useSession } from '@/lib/session';
+import { useWorkspace } from '@/components/folio/preferences';
 import { useStory } from '@/lib/store';
 import { useSceneChange } from '@/hooks/use-scene-change';
 import { useToast } from '@/components/toast';
@@ -32,7 +40,7 @@ import { useBraindump } from '@/hooks/use-braindump';
 import { BraindumpPanel } from './braindump-panel';
 import { BraindumpHistoryDrawer } from './braindump-history-drawer';
 import { BraindumpToolbarMessage } from './braindump-toolbar-message';
-import { Theater, Shuffle, Mic, ClipboardList, BookCopy, Lightbulb, Shield } from 'lucide-react';
+import { MoreHorizontal, Theater, Shuffle, Mic, ClipboardList, BookCopy, Lightbulb, Shield } from 'lucide-react';
 import { shouldBlockKey } from '@/lib/no-retreat-handler';
 import { NoRetreatToggle } from './no-retreat-toggle';
 import { NoRetreatEndModal } from './no-retreat-end-modal';
@@ -46,7 +54,6 @@ import { useStoryCoach } from '@/hooks/use-story-coach';
 import { SceneryChangePrompt } from './scenery-change-prompt';
 import { DetourEditor } from './detour-editor';
 import { CoachPanel } from '@/components/story-coach/coach-panel';
-import { getAdaptiveConfig } from '@/lib/adaptive-experience';
 import { ClosingRitual } from './closing-ritual';
 import { getPlainText } from '@/lib/editor/serialization';
 import { useTranslations } from 'next-intl';
@@ -63,9 +70,15 @@ interface FlowEditorProps {
 
 export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
   const t = useTranslations('flow.editor');
+  const touch = useTranslations('touch');
+  const [tools, setTools] = useState(false);
   const { session, setFlowChapterId } = useSession();
-  const { state } = useStory();
-  const { scheduleAutosave, saveNow, initialContent } = useFlowAutosave(chapterId);
+  const { state, projectId } = useStory();
+  const { prefs } = usePractice(projectId);
+  const { flowPrompts, closingPrompt, coachMemory } = useWorkspace();
+  const settings = useTypography();
+  const room = useTranslations('writingRoom');
+  const { scheduleAutosave, saveNow, initialContent, snapshot } = useFlowAutosave(chapterId);
   const { prompt, isLoading, fetchPrompt, clearPrompt } = useMicroPrompt();
   const { toast } = useToast();
   const { confirm } = useConfirm();
@@ -125,7 +138,7 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
   const [toolbarMessage, setToolbarMessage] = useState<'unsupported' | 'denied' | null>(null);
 
   // Version history state
-  const chapterVersions = useChapterVersions(chapterId, initialContent);
+  const chapterVersions = useChapterVersions(chapterId, chapter?.content ?? initialContent);
   const [versionPanelOpen, setVersionPanelOpen] = useState(false);
   const [compareOpen, setCompareOpen] = useState(false);
 
@@ -135,7 +148,7 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
   const sessionStartOffsetRef = useRef<number>(initialContent.length);
   // Full content snapshot at no-retreat arm time — Burn restores this string.
   // A plain slice(0, offset) would corrupt text after any mid-document edit.
-  const sessionStartContentRef = useRef<string>(initialContent);
+  const sessionStartContentRef = useRef<string>(chapter?.content ?? initialContent);
   const noRetreatStartTimeRef = useRef<number>(0);
   const noRetreatStartWordCountRef = useRef<number>(0);
   // Word count when this flow session started (the editor is keyed by chapterId,
@@ -166,18 +179,23 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
   // Closing ritual state
   const [closingRitualOpen, setClosingRitualOpen] = useState(false);
 
-  // Adaptive config: auto-enable noRetreat for perfectionism block
+  // No Retreat is opt-in, even after a check-in about perfectionism.
+  // Keep the position even if we leave before the debounced save fires.
+  // Scene-change returns below take precedence over a saved bookmark.
   useEffect(() => {
-    const config = getAdaptiveConfig(session.blockType);
-    if (config.noRetreat && !noRetreatMode) {
-      sessionStartOffsetRef.current = content.length;
-      sessionStartContentRef.current = content;
-      noRetreatStartTimeRef.current = Date.now();
-      noRetreatStartWordCountRef.current = wordCount;
-      setNoRetreatMode(true);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    const field = textareaRef.current;
+    if (!field) return;
+    const mark = bookmarks(projectId).find(item => item.id === chapterId);
+    const offset = flowOffset(snapshot(), mark);
+    field.setSelectionRange(offset, offset);
+    if (offset === field.value.length) field.scrollTop = field.scrollHeight;
+    const persist = () => remember(chapterId, projectId, flowBookmark(snapshot(), field.selectionEnd));
+    window.addEventListener('pagehide', persist);
+    return () => {
+      window.removeEventListener('pagehide', persist);
+      persist();
+    };
+  }, [chapterId, projectId, snapshot]);
 
   // On mount: check for pending return data (cursor restore + toast)
   useEffect(() => {
@@ -280,6 +298,7 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
       if (!confirmed) return;
       sceneChange.cancelSceneChange();
     }
+    finishWriting();
     if (wordCount > 0) {
       setClosingRitualOpen(true);
       return;
@@ -309,12 +328,12 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
     } else {
       // Turning on — capture session start
       sessionStartOffsetRef.current = content.length;
-      sessionStartContentRef.current = content;
+      sessionStartContentRef.current = snapshot();
       noRetreatStartTimeRef.current = Date.now();
       noRetreatStartWordCountRef.current = wordCount;
       setNoRetreatMode(true);
     }
-  }, [noRetreatMode, content, wordCount]);
+  }, [noRetreatMode, content, wordCount, snapshot]);
 
   const handleNoRetreatSave = useCallback(() => {
     setNoRetreatMode(false);
@@ -324,8 +343,9 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
   const handleNoRetreatBurn = useCallback(() => {
     // Revert to the exact content snapshotted when the session was armed
     const originalContent = sessionStartContentRef.current;
-    setContent(originalContent);
-    scheduleAutosave(originalContent);
+    const plain = getPlainText(originalContent);
+    setContent(plain);
+    scheduleAutosave(plain, originalContent);
     setNoRetreatMode(false);
     setNoRetreatEndOpen(false);
   }, [scheduleAutosave]);
@@ -421,19 +441,23 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
     const recentText = words.slice(-600).join(' ');
 
     fetchPrompt({
-      recentText,
+      recentText, coachMemory,
       storyContext,
       genre: genre || undefined,
       protagonistName: protagonist?.name,
       blockType: session.blockType,
       heteronym: activeHeteronym,
     });
-  }, [content, storyContext, genre, protagonist?.name, session.blockType, fetchPrompt, activeHeteronym]);
+  }, [content, storyContext, genre, protagonist?.name, session.blockType, fetchPrompt, activeHeteronym, coachMemory]);
 
   const resetPauseTimer = useCallback(() => {
     if (pauseTimerRef.current) clearTimeout(pauseTimerRef.current);
-    pauseTimerRef.current = setTimeout(triggerMicroPrompt, PAUSE_TIMEOUT);
-  }, [triggerMicroPrompt]);
+    if (flowPrompts) pauseTimerRef.current = setTimeout(triggerMicroPrompt, PAUSE_TIMEOUT);
+  }, [triggerMicroPrompt, flowPrompts]);
+
+  useEffect(() => {
+    if (!flowPrompts && pauseTimerRef.current) clearTimeout(pauseTimerRef.current);
+  }, [flowPrompts]);
 
   // Cleanup
   useEffect(() => {
@@ -443,7 +467,26 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
     };
   }, []);
 
+  // Soft keyboards can send beforeinput without a corresponding keydown.
+  // Let an IME finish constructing a character without treating it as a deletion.
+  useEffect(() => {
+    const field = textareaRef.current;
+    if (!field) return;
+    function guard(event: InputEvent) {
+      if (!field || !event.cancelable || event.isComposing || event.inputType.includes('Composition')) return;
+      const replacesEarlierText = event.inputType.startsWith('insert') &&
+        field.selectionStart !== field.selectionEnd && field.selectionStart < sessionStartOffsetRef.current;
+      if (event.inputType.startsWith('delete') || event.inputType === 'historyUndo' || replacesEarlierText) {
+        event.preventDefault();
+        metricsCollectorRef.current.recordDeletionAttempt();
+      }
+    }
+    field.addEventListener('beforeinput', guard);
+    return () => field.removeEventListener('beforeinput', guard);
+  }, []);
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.nativeEvent.isComposing) return;
     // Block destructive keys — default always-block OR smart no-retreat
     const isDestructive =
       e.key === 'Backspace' ||
@@ -518,12 +561,13 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
 
   const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const newContent = e.target.value;
+    recordEdit(projectId, content, newContent);
     setContent(newContent);
     scheduleAutosave(newContent);
   };
 
   return (
-    <div className="fixed inset-0 z-[150] bg-parchment-200 flex flex-col">
+    <div className="flow-page fixed inset-0 z-[150] bg-parchment-200 flex flex-col" style={settings.style}>
       <MomentumGlow momentum={momentum} />
 
       {/* Voice banner */}
@@ -535,7 +579,8 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
 
       {/* Header — fades to near-zero while typing, whispers back on pause */}
       <div
-        className={`relative z-10 flex items-center justify-between px-6 py-3 border-b border-sepia-300/30 transition-opacity ease-out ${
+        data-tools={tools}
+        className={`flow-header relative z-20 flex items-center justify-between px-6 py-3 border-b border-sepia-300/30 transition-opacity ease-out ${
           chromeDimmed ? 'opacity-[0.06] duration-1000 pointer-events-none' : 'opacity-100 duration-500'
         }`}
       >
@@ -550,9 +595,13 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
           <h2 className="text-sm font-medium text-sepia-600 truncate max-w-xs">
             {chapter?.title || t('fallbackTitle')}
           </h2>
-          <span className="text-xs text-sepia-600">{t('words', { count: wordCount })}</span>
+          {!prefs.hideCounts && <span className="text-xs text-sepia-600">{t('words', { count: wordCount })}</span>}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flow-actions flex items-center gap-2">
+          <SaveMark compact/>
+          <button className="touch-only touch-more" aria-label={touch('more')} aria-expanded={tools}
+            onClick={() => setTools(open => !open)}><MoreHorizontal size={20}/></button>
+          <TypeSettings settings={settings} flow />
           <div className="relative">
             <button
               onClick={() => setVersionPanelOpen(!versionPanelOpen)}
@@ -571,9 +620,14 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
                 versions={chapterVersions.versions}
                 activeVersionId={chapterVersions.activeVersion?.id ?? null}
                 onSwitch={(id) => {
+                  const version = chapterVersions.versions.find(v => v.id === id);
+                  if (version && !supportsFlow(version.content)) {
+                    toast(room('flowRich'), 'info');
+                    return;
+                  }
                   // Save current content to current version before switching
                   if (chapterVersions.activeVersion) {
-                    chapterVersions.createVersion(content, chapterVersions.activeVersion.label + t('autoSuffix'), 'auto-snapshot');
+                    chapterVersions.createVersion(snapshot(), chapterVersions.activeVersion.label + t('autoSuffix'), 'auto-snapshot');
                   }
                   const target = chapterVersions.switchVersion(id);
                   if (target) {
@@ -581,7 +635,7 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
                     // the flow textarea works in plain text.
                     const plain = getPlainText(target.content);
                     setContent(plain);
-                    scheduleAutosave(plain);
+                    scheduleAutosave(plain, target.content);
                   }
                   setVersionPanelOpen(false);
                 }}
@@ -589,7 +643,7 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
                 onMarkCanonical={chapterVersions.markCanonical}
                 onDelete={chapterVersions.remove}
                 onCreate={() => {
-                  chapterVersions.createVersion(content, t('versionLabel', { letter: String.fromCharCode(65 + chapterVersions.versionCount) }), 'manual');
+                  chapterVersions.createVersion(snapshot(), t('versionLabel', { letter: String.fromCharCode(65 + chapterVersions.versionCount) }), 'manual');
                   setVersionPanelOpen(false);
                 }}
                 onCompare={() => {
@@ -605,6 +659,7 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
               setCoachPanelOpen(prev => !prev);
               if (!coachPanelOpen) {
                 storyCoach.refresh(chapterId, {
+                  projectId, coachMemory,
                   chapterContent: content,
                   chapterTitle: chapter?.title,
                   storyContext: storyContext.synopsis ?? '',
@@ -668,6 +723,7 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
             <ClipboardList size={16} />
           </button>
           <button
+            data-exit
             onClick={handleExitWithGuard}
             className="text-sm text-sepia-600 hover:text-sepia-700 transition-colors px-3 py-1 rounded-lg hover:bg-parchment-200"
           >
@@ -698,16 +754,18 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
       )}
 
       {/* Editor */}
-      <div className="relative z-10 flex-1 flex flex-col items-center px-4 py-8">
+      <div className="flow-body relative z-10 flex-1 min-h-0 flex flex-col items-center px-4 py-8">
         <textarea
           ref={textareaRef}
           value={content}
           onChange={handleChange}
           onKeyDown={handleKeyDown}
+          onPointerDown={() => setTools(false)}
+          onFocus={() => setTools(false)}
           autoFocus
           placeholder={t('placeholder')}
-          className="w-full max-w-3xl flex-1 bg-transparent text-sepia-900 text-lg leading-relaxed font-serif placeholder-sepia-600 focus:outline-none resize-none"
-          spellCheck={false}
+          className="flow-text w-full max-w-3xl flex-1 bg-transparent text-sepia-900 text-lg leading-relaxed font-serif placeholder-sepia-600 focus:outline-none resize-none"
+          spellCheck={settings.prefs.check}
         />
 
         {/* Block detector prompt */}
@@ -798,6 +856,7 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
           isLoading={storyCoach.isLoading}
           error={storyCoach.error}
           onRefresh={() => storyCoach.refresh(chapterId, {
+            projectId, coachMemory,
             chapterContent: content,
             chapterTitle: chapter?.title,
             storyContext: storyContext.synopsis ?? '',
@@ -814,6 +873,8 @@ export function FlowEditor({ chapterId, onExit }: FlowEditorProps) {
 
       {/* Closing ritual */}
       <ClosingRitual
+        useAI={closingPrompt}
+        hideCounts={prefs.hideCounts}
         open={closingRitualOpen}
         stats={{
           wordsWritten: Math.max(0, wordCount - sessionStartWordCountRef.current),

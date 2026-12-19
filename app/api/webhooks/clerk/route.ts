@@ -86,13 +86,15 @@ export async function POST(req: NextRequest) {
         return ok({ skipped: 'no_email' }, { requestId });
       }
       const name = pickName(evt.data);
-      await db()
-        .insert(users)
-        .values({ id: evt.data.id, email, name })
-        .onConflictDoUpdate({
-          target: users.id,
-          set: { email, name },
-        });
+      // Concurrent deliveries and a late creation event must not send
+      // another welcome or overwrite the more recent account profile.
+      const insert = db().insert(users).values({ id: evt.data.id, email, name });
+      if (evt.type === 'user.created') {
+        const created = await insert.onConflictDoNothing({ target: users.id }).returning({ id: users.id });
+        if (!created.length) return ok({ skipped: 'duplicate' }, { requestId });
+      } else {
+        await insert.onConflictDoUpdate({ target: users.id, set: { email, name } });
+      }
       log.info('user synced', { userId: evt.data.id, type: evt.type });
 
       // Send the welcome email on first sign-up only (not on profile updates).

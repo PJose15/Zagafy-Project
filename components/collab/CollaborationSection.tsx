@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useRouter } from 'next/navigation';
 import { Users, UserPlus, BookOpen, LogOut, Trash2, Loader2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
@@ -12,7 +13,7 @@ import {
   useConfirm,
 } from '@/components/antiquarian';
 import { useToast } from '@/components/toast';
-import { parseApiResponse } from '@/lib/api-response';
+import { parseApiResponse } from '@/lib/parse-api-response';
 import { getSyncMeta } from '@/lib/sync/sync-queue';
 import { useSync } from '@/lib/sync/sync-context';
 import { importSharedStory } from '@/lib/collab-client';
@@ -47,6 +48,7 @@ export function CollaborationSection() {
   const t = useTranslations('collab');
   const { toast } = useToast();
   const { confirm } = useConfirm();
+  const router = useRouter();
   const { syncNow } = useSync();
 
   const [serverStoryId, setServerStoryId] = useState<string | null>(null);
@@ -85,6 +87,8 @@ export function CollaborationSection() {
         const bound = meta?.serverStoryId ?? null;
         setServerStoryId(bound);
         if (bound) void loadCollaborators(bound);
+      } catch {
+        if (!cancelled) setServerStoryId(null);
       } finally {
         if (!cancelled) setMetaLoaded(true);
       }
@@ -208,20 +212,20 @@ export function CollaborationSection() {
       try {
         await importSharedStory(s.storyId, s.title);
         toast(t('openSuccess'), 'success');
-        // Pull the shared story now that the (new) active project is bound,
-        // then reload so the whole app rehydrates from the new project.
+        // The project switch rehydrates the store. Keep it mounted so
+        // pending saves and the sync provider survive navigation.
         try {
           await syncNow();
         } catch {
-          // The pull will also run when SyncProvider restarts after reload.
+          // Keep the local binding for the next sync.
         }
-        window.location.assign('/');
+        router.push('/');
       } catch {
         toast(t('genericError'), 'error');
         setOpening(null);
       }
     },
-    [syncNow, t, toast],
+    [router, syncNow, t, toast],
   );
 
   if (!authEnabled) return null;
@@ -326,7 +330,7 @@ export function CollaborationSection() {
                 <div className="flex shrink-0 items-center gap-2">
                   <BrassButton
                     onClick={() => handleOpen(s)}
-                    disabled={opening === s.storyId}
+                    disabled={opening !== null}
                     data-testid={`open-shared-${s.storyId}`}
                   >
                     {opening === s.storyId ? (

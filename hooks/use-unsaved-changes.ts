@@ -9,7 +9,7 @@ import { useTranslations } from 'next-intl';
  * capture-phase click interceptor for App Router client-side navigation
  * (sidebar Links never fire beforeunload).
  */
-export function useUnsavedChanges(hasUnsavedChanges: boolean) {
+export function useUnsavedChanges(hasUnsavedChanges: boolean, includeSearch = false) {
   const t = useTranslations('unsavedChanges');
 
   useEffect(() => {
@@ -37,7 +37,7 @@ export function useUnsavedChanges(hasUnsavedChanges: boolean) {
         return;
       }
       if (url.origin !== window.location.origin) return;
-      if (url.pathname === window.location.pathname) return;
+      if (url.pathname === window.location.pathname && (!includeSearch || url.search === window.location.search)) return;
       if (!window.confirm(t('confirmLeave'))) {
         e.preventDefault();
         // Stop the event before React's delegated Link handler sees it.
@@ -51,5 +51,5 @@ export function useUnsavedChanges(hasUnsavedChanges: boolean) {
       window.removeEventListener('beforeunload', handler);
       document.removeEventListener('click', clickHandler, true);
     };
-  }, [hasUnsavedChanges, t]);
+  }, [hasUnsavedChanges, includeSearch, t]);
 }

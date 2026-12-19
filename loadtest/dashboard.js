@@ -30,7 +30,7 @@ export const options = {
   },
 };
 
-export default function () {
+export default function dashboardScenario() {
   // GET dashboard page
   const dashRes = http.get(`${BASE_URL}/`);
   dashboardLatency.add(dashRes.timings.duration);

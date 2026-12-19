@@ -75,7 +75,8 @@ export default function StoryBrainPage() {
 
       {/* Tab Bar — roving tabindex: Left/Right walk the tablist, wrapping */}
       <div
-        className="flex gap-1 border-b border-sepia-300/30 pb-0"
+        aria-label={t('title')}
+        className="grid grid-cols-2 sm:flex sm:flex-wrap gap-1 border-b border-sepia-300/30 pb-0"
         role="tablist"
         onKeyDown={(e) => {
           if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
@@ -91,10 +92,11 @@ export default function StoryBrainPage() {
             key={tab.id}
             id={`storybrain-tab-${tab.id}`}
             role="tab"
+            aria-controls="storybrain-panel"
             aria-selected={activeTab === tab.id}
             tabIndex={activeTab === tab.id ? 0 : -1}
             onClick={() => setActiveTab(tab.id)}
-            className={`px-4 py-2 text-sm font-medium rounded-t-lg transition-colors relative ${
+            className={`min-w-0 min-h-11 px-1 sm:px-4 py-2 [overflow-wrap:anywhere] text-sm font-medium rounded-t-lg transition-colors relative ${
               activeTab === tab.id
                 ? 'bg-parchment-100 text-sepia-900 border border-sepia-300/30 border-b-transparent -mb-px'
                 : 'text-sepia-600 hover:text-sepia-700 hover:bg-parchment-200/50'
@@ -115,7 +117,7 @@ export default function StoryBrainPage() {
       </div>
 
       {/* Tab Content — M2: dim while deferred value is stale */}
-      <div role="tabpanel" aria-labelledby={`storybrain-tab-${activeTab}`} className={`transition-opacity ${isStale ? 'opacity-60' : ''}`}>
+      <div id="storybrain-panel" role="tabpanel" tabIndex={0} aria-labelledby={`storybrain-tab-${activeTab}`} className={`transition-opacity ${isStale ? 'opacity-60' : ''}`}>
         <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={activeTab}

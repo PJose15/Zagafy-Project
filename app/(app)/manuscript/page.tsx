@@ -14,6 +14,8 @@ import { useReadingTimeLabel } from '@/lib/i18n/useReadingTimeLabel';
 import { FindReplaceDialog } from '@/components/manuscript/FindReplaceDialog';
 import { ManuscriptEditor } from '@/components/editor/ManuscriptEditor';
 import { getPlainText, wordCount, isLexicalJson } from '@/lib/editor/serialization';
+import Link from 'next/link';
+import { remember, writeUrl } from '@/lib/folio/bookmark';
 import { addVersion } from '@/lib/types/chapter-version';
 import { CommentsPanel } from '@/components/comments/CommentsPanel';
 import type { CommentSelection, ManuscriptComment } from '@/lib/types/comment';
@@ -73,11 +75,12 @@ function DraggableChapter({
 
 export default function ManuscriptPage() {
   const t = useTranslations('manuscript');
+  const room = useTranslations('writingRoom');
   const tStatus = useTranslations('canonStatus');
   const tCommon = useTranslations('common');
   const tVersionLabels = useTranslations('versionLabels');
   const readingTime = useReadingTimeLabel();
-  const { state, updateField } = useStory();
+  const { state, updateField, saveNow, restoreBook } = useStory();
   const { confirm } = useConfirm();
   const { toast } = useToast();
   // Latest chapters for deferred callbacks (undo restore fires seconds later).
@@ -152,6 +155,7 @@ export default function ManuscriptPage() {
       c.id === editingId ? { ...c, ...editForm } : c
     );
     updateField('chapters', updatedChapters as Chapter[]);
+    remember(editingId);
     toast(t('savedToast'), 'success');
     setEditingId(null);
     setIsNewItem(false);
@@ -220,7 +224,9 @@ export default function ManuscriptPage() {
       variant: 'danger',
     });
     if (!confirmed) return;
-    updateField('chapters', state.chapters.filter((c) => c.id !== id));
+    // Finish any pending draft before the transaction that archives the removal.
+    try { await saveNow(); } catch { return; }
+    updateField('chapters', chaptersRef.current.filter((c) => c.id !== id));
     // A2: a grace period — the toast can slide the chapter back onto its shelf.
     toast(t('deletedToast', { title: chapter?.title || t('deleteFallback') }), 'info', {
       label: tCommon('undo'),
@@ -340,14 +346,16 @@ export default function ManuscriptPage() {
   const handleFindReplaceApply = useCallback(
     (edits: Array<{ chapterId: string; newContent: string }>) => {
       const idToContent = new Map(edits.map(e => [e.chapterId, e.newContent]));
-      updateField(
-        'chapters',
-        state.chapters.map(c =>
+      // Commit the whole batch before reporting new search results. The
+      // protected write rejects stale drafts and keeps a pre-change backup.
+      return restoreBook({
+        ...state,
+        chapters: state.chapters.map(c =>
           idToContent.has(c.id) ? { ...c, content: idToContent.get(c.id)! } : c,
         ),
-      );
+      });
     },
-    [state.chapters, updateField],
+    [state, restoreBook],
   );
 
   return (
@@ -474,7 +482,11 @@ export default function ManuscriptPage() {
                 <div className="p-6">
                   <div className="flex items-start justify-between mb-4">
                     <div className="flex items-center gap-3">
-                      <h2 className="text-2xl font-serif font-semibold text-sepia-900">{chapter.title}</h2>
+                      <h2 className="text-2xl font-serif font-semibold text-sepia-900">
+                        <Link className="hover:underline underline-offset-4" title={room('write')} href={writeUrl(chapter.id)}>
+                          {chapter.title}
+                        </Link>
+                      </h2>
                       {chapter.canonStatus && (
                         <WaxSealBadge status={chapter.canonStatus} />
                       )}

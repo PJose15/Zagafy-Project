@@ -26,9 +26,7 @@ We defend against:
 - **DoS via huge uploads** — 50MB per file, 10 files max, 2M char total,
   20 chunks max in `app/api/ingest/route.ts`.
 - **Secrets in commits** — gitleaks pre-commit hook (Phase 2.5).
-- **Stale or vulnerable deps** — `npm audit --audit-level=moderate` runs as
-  a CI gate (Phase 6, SG-03). Dependabot keeps deps updated weekly.
-  Runtime deps are pinned to exact versions (SG-08).
+- **Dependency monitoring** — GitHub CI checks high or critical production findings. The release check also blocks moderate or higher findings across production and development dependencies. See [Dependencies](DEPENDENCIES.md).
 - **Static analysis** — ESLint with `eslint-plugin-security` (eval, unsafe
   regex, child_process, timing attacks) + GitHub CodeQL weekly + on-PR
   (Phase 6, SG-04).
@@ -46,7 +44,7 @@ We do **not** defend against:
 | Layer            | Mechanism                                                              |
 | ---------------- | ---------------------------------------------------------------------- |
 | Transport        | HSTS preload (`next.config.ts`)                                        |
-| Origin           | CORS allowlist in `middleware.ts` (incl. AI Studio embed origins)      |
+| Origin           | API requests use Origin first and fall back to Referer only when absent. HTTPS AI Studio hosts are allowed in embed mode.      |
 | Headers          | CSP, X-Frame-Options DENY, Referrer-Policy, Permissions-Policy         |
 | Rate limit       | Upstash sliding window per IP × route; circuit breaker on outage       |
 | Input validation | Per-route sanitizers (character payload, transcript caps, file caps)   |

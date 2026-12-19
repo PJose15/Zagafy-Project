@@ -9,12 +9,37 @@
  *
  * Privacy rules:
  * - Manuscript content is NEVER sent as an event property.
- * - Session recording masks all text (`maskAllText: true`).
+ * - Session recording and automatic click tracking are disabled.
  * - Users can opt out via settings; opt-out is persisted in localStorage.
  * - Do-Not-Track header is respected.
  */
 
 // ─── Consent / opt-out (client) ──────────────────────────────────
+
+import type { PostHog } from 'posthog-js';
+
+let client: PostHog | undefined;
+let blocked = false;
+const flagListeners = new Set<() => void>();
+let stopFlags: (() => void) | undefined;
+
+export function setAnalyticsClient(next?: PostHog) {
+  if (next === client) return;
+  client = next;
+  stopFlags?.();
+  const refresh = () => flagListeners.forEach(listener => listener());
+  stopFlags = next?.onFeatureFlags(refresh);
+  refresh();
+}
+
+export function onFlagChange(callback: () => void) {
+  flagListeners.add(callback);
+  return () => { flagListeners.delete(callback); };
+}
+
+export function analyticsClient() {
+  return isAnalyticsEnabled() ? client : undefined;
+}
 
 const CONSENT_KEY = 'zagafy_analytics_consent';
 
@@ -22,14 +47,27 @@ export type ConsentState = 'granted' | 'denied' | 'pending';
 
 export function readConsent(): ConsentState {
   if (typeof window === 'undefined') return 'pending';
-  const stored = localStorage.getItem(CONSENT_KEY);
-  if (stored === 'granted' || stored === 'denied') return stored;
+  if (blocked) return 'denied';
+  try {
+    const stored = localStorage.getItem(CONSENT_KEY);
+    if (stored === 'granted' || stored === 'denied') return stored;
+  } catch {
+    return 'denied';
+  }
   return 'pending';
 }
 
-export function writeConsent(state: 'granted' | 'denied'): void {
-  if (typeof window === 'undefined') return;
-  localStorage.setItem(CONSENT_KEY, state);
+export function writeConsent(state: 'granted' | 'denied'): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    localStorage.setItem(CONSENT_KEY, state);
+    blocked = false;
+    return true;
+  } catch {
+    // A failed write cannot grant consent, even if a previous grant exists.
+    blocked = true;
+    return false;
+  }
 }
 
 /** True when the browser sends DNT:1 or GPC:1 headers. */
@@ -78,8 +116,8 @@ export function trackEvent(
   if (!isAnalyticsEnabled()) return;
   // Lazy import — posthog-js is only loaded when consent is granted
   try {
-    const posthog = require('posthog-js').default; // dynamic require — client-only
-    if (posthog.__loaded) {
+    const posthog = client;
+    if (posthog?.__loaded) {
       posthog.capture(event, properties);
     }
   } catch {
@@ -97,8 +135,8 @@ export function identifyUser(
   if (typeof window === 'undefined') return;
   if (!isAnalyticsEnabled()) return;
   try {
-    const posthog = require('posthog-js').default; // dynamic require — client-only
-    if (posthog.__loaded) {
+    const posthog = client;
+    if (posthog?.__loaded) {
       posthog.identify(userId, traits);
     }
   } catch {
@@ -112,8 +150,8 @@ export function identifyUser(
 export function resetAnalytics(): void {
   if (typeof window === 'undefined') return;
   try {
-    const posthog = require('posthog-js').default; // dynamic require — client-only
-    if (posthog.__loaded) {
+    const posthog = client;
+    if (posthog?.__loaded) {
       posthog.reset();
     }
   } catch {

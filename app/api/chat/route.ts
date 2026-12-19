@@ -1,5 +1,7 @@
 import { NextRequest } from 'next/server';
 import { GoogleGenAI, FinishReason, Content } from '@google/genai';
+import { readingPrompt } from '@/lib/prompts/reading';
+import { validReading, readingText, citedSources, type Reading } from '@/lib/ai/reading';
 import { buildWritingAssistantPrompt } from '@/lib/prompts/writing-assistant';
 import { rateLimit } from '@/lib/rate-limit';
 import { requireUser, isAuthError } from '@/lib/auth';
@@ -37,7 +39,11 @@ export async function POST(req: NextRequest) {
     const { userInput, isBlockedRequest, language, chatHistory, knownEntities, blockType } = body;
     const heteronym = body.heteronym && typeof body.heteronym === 'object' && typeof body.heteronym.name === 'string'
       ? body.heteronym : null;
-    const storyContext = typeof body.storyContext === 'string' ? body.storyContext : '';
+    const reading: Reading | undefined = body.reading;
+    if (reading !== undefined && (!validReading(reading) || reading.task === 'continuity')) {
+      return err('validation_failed', 'Invalid reading request', 400);
+    }
+    const storyContext = reading ? readingText(reading) : typeof body.storyContext === 'string' ? body.storyContext : '';
 
     if (typeof userInput !== 'string' || !userInput.trim()) {
       return err('validation_failed', 'Missing required field: userInput', 400);
@@ -47,7 +53,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Validate and build multi-turn history
-    const history = buildMultiTurnHistory(chatHistory);
+    const history = reading ? [] : buildMultiTurnHistory(chatHistory);
     const historyTextLength = history.reduce((sum, c) =>
       sum + (c.parts?.reduce((s, p) => s + ((p as { text?: string }).text?.length || 0), 0) || 0), 0);
 
@@ -72,8 +78,8 @@ export async function POST(req: NextRequest) {
     if (quotaResponse) return quotaResponse;
 
     const ai = new GoogleGenAI({ apiKey });
-    const isBlocked = !!isBlockedRequest;
-    const systemPrompt = buildWritingAssistantPrompt(language, blockType, heteronym ?? null);
+    const isBlocked = !reading && !!isBlockedRequest;
+    const systemPrompt = reading ? readingPrompt(language, reading) : buildWritingAssistantPrompt(language, blockType, heteronym ?? null);
     const config = isBlocked ? AI_CONFIG.chatBlocked : AI_CONFIG.chat;
     const responseSchema = isBlocked ? BLOCKED_RESPONSE_SCHEMA : NORMAL_RESPONSE_SCHEMA;
 
@@ -83,7 +89,7 @@ export async function POST(req: NextRequest) {
       ? `[Note: This conversation has ${totalHistoryItems} messages but only the most recent ${MAX_HISTORY_TURNS} exchanges are included. Earlier discussion may be missing. If the user references something you don't recall, explain that older messages were trimmed.]\n\n`
       : '';
 
-    const contextMessage = `${truncationNotice}<story_context>\n${storyContext}\n</story_context>\n\n<user_request>\n${userInput}\n</user_request>`;
+    const contextMessage = reading ? JSON.stringify({ sources: JSON.parse(storyContext), question: userInput }) : `${truncationNotice}<story_context>\n${storyContext}\n</story_context>\n\n<user_request>\n${userInput}\n</user_request>`;
 
     // Use multi-turn chat with history
     const chat = ai.chats.create({
@@ -105,9 +111,33 @@ export async function POST(req: NextRequest) {
 
     const response = await withRetry(() => chat.sendMessage({ message: contextMessage }));
 
+    const finishReason = response.candidates?.[0]?.finishReason;
+    // A private reading must never fall back to unstructured prose, or
+    // accidentally include a scene starter from the legacy blocked mode.
+    if (reading) {
+      if (finishReason && finishReason !== 'STOP') {
+        return err('upstream_unavailable', 'The reading was incomplete.', 502);
+      }
+      const parsed = safeParseGeminiResponse<Partial<ChatResponseNormal> | null>(response.text || '', null);
+      if (!parsed || typeof parsed.recommendation !== 'string' || !parsed.recommendation.trim()) {
+        return err('parse_error', 'No usable feedback returned.', 502);
+      }
+      const lines = (items: unknown) => Array.isArray(items)
+        ? items.filter((s): s is string => typeof s === 'string' && !!s.trim() && s !== 'None').slice(0, 8) : [];
+      const structured: ChatResponseNormal = {
+        recommendation: parsed.recommendation.trim(),
+        informationGaps: lines(parsed.informationGaps),
+        conflictsDetected: lines(parsed.conflictsDetected),
+        alternatives: lines(parsed.alternatives),
+        confidenceNotes: lines(parsed.confidenceNotes),
+        contextUsed: citedSources(parsed.contextUsed, reading),
+        generatedText: reading.task === 'sample' && typeof parsed.generatedText === 'string' ? parsed.generatedText.trim() : '',
+      };
+      return ok({ text: buildNormalText(structured), isBlockedMode: false, structured });
+    }
+
     // Check if the response was blocked or truncated
-    const candidate = response.candidates?.[0];
-    const finishReason = candidate?.finishReason;
+
 
     if (finishReason === FinishReason.SAFETY || finishReason === FinishReason.PROHIBITED_CONTENT || finishReason === FinishReason.BLOCKLIST) {
       return ok({

@@ -32,11 +32,8 @@ interface FindReplaceDialogProps {
    * so a store-level replace there would be erased by the next Save.
    */
   excludedChapterId?: string | null;
-  /**
-   * Apply edits to chapter content. The callback should perform the
-   * StoryState update (typically via useStory().updateField('chapters', ...)).
-   */
-  onApplyEdits: (edits: Array<{ chapterId: string; newContent: string }>) => void;
+  /** Resolve after the complete batch is saved, or reject to leave the original intact. */
+  onApplyEdits: (edits: Array<{ chapterId: string; newContent: string }>) => void | Promise<void>;
 }
 
 const PREVIEW_LIMIT = 200;
@@ -169,14 +166,14 @@ export function FindReplaceDialog({
         totalReplaced += result.replaced;
       }
       if (edits.length > 0) {
-        onApplyEdits(edits);
+        await onApplyEdits(edits);
       }
-      // Surface in console for now; no toast plumbing in this dialog.
-      console.info(`[find-replace] replaced ${totalReplaced} occurrence(s) across ${edits.length} chapter(s)`);
       if (totalReplaced < expected) {
         const gap = expected - totalReplaced;
         setNotice(t('formattingNotice', { count: gap }));
       }
+    } catch {
+      setNotice(t('saveError'));
     } finally {
       setWorking(false);
     }

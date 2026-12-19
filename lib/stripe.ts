@@ -11,17 +11,18 @@ import Stripe from 'stripe';
 let cached: Stripe | null = null;
 
 export function stripe(): Stripe {
-  if (cached) return cached;
   const key = process.env.STRIPE_SECRET_KEY;
-  if (!key) {
+  if (!key || !isStripeConfigured()) {
     throw new Error(
       'STRIPE_SECRET_KEY is not set. Add it to .env.local for billing features.',
     );
   }
-  cached = new Stripe(key);
+  if (cached) return cached;
+  cached = new Stripe(key, { timeout: 10_000, maxNetworkRetries: 1 });
   return cached;
 }
 
 export function isStripeConfigured(): boolean {
-  return Boolean(process.env.STRIPE_SECRET_KEY);
+  const key = process.env.STRIPE_SECRET_KEY;
+  return process.env.ZAGAFY_STAGING === 'true' ? Boolean(key?.startsWith('sk_test_')) : Boolean(key);
 }

@@ -3,7 +3,7 @@ import { FeaturesContent } from '../_components/features-content';
 
 export const metadata: Metadata = {
   title: 'Features — Zagafy',
-  description: 'Explore the tools that make Zagafy your antiquarian narrative workshop.',
+  description: 'Follow a sample chapter through the writing desk, Story Index, assistant, versions and publishing.',
 };
 
 export default function FeaturesPage() {

@@ -90,7 +90,7 @@ export function ChapterSelectModal({ onSelect, onClose }: ChapterSelectModalProp
                   {i + 1}. {chapter.title}
                 </p>
                 {chapter.summary && (
-                  <p className="text-xs text-sepia-600 mt-1 line-clamp-1">{chapter.summary}</p>
+                  <p className="text-xs text-sepia-800 mt-1 line-clamp-1">{chapter.summary}</p>
                 )}
               </motion.button>
             ))}

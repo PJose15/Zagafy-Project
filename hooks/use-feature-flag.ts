@@ -1,6 +1,7 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
+import { onFlagChange } from '@/lib/analytics';
 import { getFeatureFlag, FLAG_DEFAULTS, type FlagKey } from '@/lib/flags';
 
 /**
@@ -10,25 +11,9 @@ import { getFeatureFlag, FLAG_DEFAULTS, type FlagKey } from '@/lib/flags';
  * PostHog is not loaded. Re-evaluates when PostHog flags are refreshed.
  */
 
-function subscribe(callback: () => void): () => void {
-  if (typeof window === 'undefined') return () => {};
-  // posthog-js emits events when flags are loaded/updated
-  try {
-    const posthog = require('posthog-js').default;
-    if (posthog.__loaded && posthog.onFeatureFlags) {
-      const unsub = posthog.onFeatureFlags(callback);
-      // onFeatureFlags returns an unsubscribe function in newer versions
-      if (typeof unsub === 'function') return unsub;
-    }
-  } catch {
-    // PostHog not available
-  }
-  return () => {};
-}
-
 export function useFeatureFlag(flag: FlagKey): boolean {
   return useSyncExternalStore(
-    subscribe,
+    onFlagChange,
     () => getFeatureFlag(flag),
     () => FLAG_DEFAULTS[flag],
   );

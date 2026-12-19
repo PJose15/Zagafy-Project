@@ -1,3 +1,5 @@
+import { queueLocalMutation, notifyLocalMutation } from '@/lib/sync/local-mutation';
+import { isRecoverySnapshot } from '@/lib/storage/recovery-snapshot';
 import { db, type DexieStorySnapshot } from '@/lib/storage/dexie-db';
 import type { StoryState } from '@/lib/store';
 import { getPlainText } from '@/lib/editor/serialization';
@@ -15,11 +17,13 @@ import { getActiveProjectId } from '@/lib/projects/active-project';
  */
 
 export const DEFAULT_SNAPSHOT_CAP = 30;
+export const AUTOMATIC_CAP = 12;
 export const DEFAULT_STORY_ID = 'current';
 
 export interface StorySnapshot {
   id: string;
   storyId: string;
+  kind?: DexieStorySnapshot['kind'];
   name: string;
   description: string;
   createdAt: number;
@@ -31,6 +35,7 @@ export interface StorySnapshot {
 export interface SnapshotMetadata {
   id: string;
   storyId: string;
+  kind?: DexieStorySnapshot['kind'];
   name: string;
   description: string;
   createdAt: number;
@@ -42,6 +47,7 @@ function rowToMetadata(row: DexieStorySnapshot): SnapshotMetadata {
   return {
     id: row.id,
     storyId: row.storyId,
+    kind: row.kind,
     name: row.name,
     description: row.description,
     createdAt: row.createdAt,
@@ -84,14 +90,16 @@ export async function createSnapshot(
     description?: string;
     storyId?: string;
     cap?: number;
+    kind?: DexieStorySnapshot['kind'];
   },
 ): Promise<SnapshotMetadata> {
   const storyId = options.storyId ?? getActiveProjectId();
-  const cap = options.cap ?? DEFAULT_SNAPSHOT_CAP;
+  const cap = options.kind ? AUTOMATIC_CAP : options.cap ?? DEFAULT_SNAPSHOT_CAP;
   const trimmedName = options.name.trim() || `Snapshot ${new Date().toLocaleString()}`;
   const row: DexieStorySnapshot = {
     id: crypto.randomUUID(),
     storyId,
+    kind: options.kind,
     name: trimmedName,
     description: (options.description ?? '').trim(),
     createdAt: Date.now(),
@@ -100,19 +108,25 @@ export async function createSnapshot(
     data: JSON.stringify(state),
   };
 
-  await db.transaction('rw', db.storySnapshots, async () => {
+  await db.transaction('rw', [db.storySnapshots, db.syncQueue], async () => {
     await db.storySnapshots.put(row);
+    if (!isRecoverySnapshot(row)) await queueLocalMutation(storyId, 'storySnapshot', row.id);
     const all = await db.storySnapshots
       .where('storyId')
       .equals(storyId)
+      .filter(r => (options.kind ? Boolean(r.kind) : !isRecoverySnapshot(r)) && r.id !== row.id)
       .sortBy('createdAt');
-    if (all.length > cap) {
-      const excess = all.length - cap;
+    // Never prune the row just saved on a timestamp tie, or a named
+    // milestone to make space for a rotating automatic backup.
+    if (all.length >= cap) {
+      const excess = all.length + 1 - cap;
       const oldestIds = all.slice(0, excess).map(r => r.id);
       await db.storySnapshots.bulkDelete(oldestIds);
+      if (!options.kind) for (const id of oldestIds) await queueLocalMutation(storyId, 'storySnapshot', id, 'delete');
     }
   });
 
+  if (!isRecoverySnapshot(row)) notifyLocalMutation();
   return rowToMetadata(row);
 }
 
@@ -135,7 +149,13 @@ export async function getSnapshot(id: string): Promise<StorySnapshot | null> {
 
 /** Delete a snapshot by ID from the local database. */
 export async function deleteSnapshot(id: string): Promise<void> {
-  await db.storySnapshots.delete(id);
+  await db.transaction('rw', [db.storySnapshots, db.syncQueue], async () => {
+    const row = await db.storySnapshots.get(id);
+    if (!row) return;
+    await db.storySnapshots.delete(id);
+    if (!isRecoverySnapshot(row)) await queueLocalMutation(row.storyId, 'storySnapshot', id, 'delete');
+  });
+  notifyLocalMutation();
 }
 
 export interface SnapshotDelta {
