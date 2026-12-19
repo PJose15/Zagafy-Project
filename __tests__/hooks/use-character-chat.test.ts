@@ -159,7 +159,47 @@ describe('useCharacterChat', () => {
     await waitFor(() => expect(result.current.stateUnavailable).toBe(true));
     expect(result.current.messages.at(-1)?.content).toBe('The fog is closing in.');
     rerender('char-b');
-    await waitFor(() => expect(result.current.stateUnavailable).toBe(false));
+    await waitFor(() => expect(result.current.session?.characterId).toBe('char-b'));
+    expect(result.current.stateUnavailable).toBe(false);
+    rerender('char-a');
+    await waitFor(() => expect(result.current.session?.characterId).toBe('char-a'));
+    expect(result.current.stateUnavailable).toBe(true);
+  });
+
+  it('shows a saved assessment only for the reply it belongs to, including after remount', async () => {
+    const stream = createControlledStream();
+    installFetch({
+      main: { ok: true, body: { getReader: () => stream.reader } },
+      state: { ok: true, json: async () => ({
+        state: { emotionalState: 'afraid', pressureLevel: 'High', indicator: 'under pressure' },
+      }) },
+    });
+    const first = renderHook(() => useCharacterChat('char-a'));
+    await waitFor(() => expect(first.result.current.session).not.toBeNull());
+    stream.push('A storm.');
+    stream.end();
+    await act(async () => { await first.result.current.sendMessage('What is coming?'); });
+    await waitFor(() => expect(first.result.current.liveState?.pressureLevel).toBe('High'));
+    first.unmount();
+    const second = renderHook(() => useCharacterChat('char-a'));
+    await waitFor(() => expect(second.result.current.session).not.toBeNull());
+    expect(second.result.current.stateUnavailable).toBe(false);
+    expect(second.result.current.liveState?.pressureLevel).toBe('High');
+
+    const later = createControlledStream();
+    installFetch({ main: { ok: true, body: { getReader: () => later.reader } } });
+    later.push('The sky has cleared.');
+    later.end();
+    await act(async () => { await second.result.current.sendMessage('And now?'); });
+    await waitFor(() => expect(second.result.current.stateUnavailable).toBe(true));
+    second.unmount();
+    const third = renderHook(() => useCharacterChat('char-a'));
+    await waitFor(() => expect(third.result.current.session).not.toBeNull());
+    expect(third.result.current.messages.at(-1)?.content).toBe('The sky has cleared.');
+    expect(third.result.current.stateUnavailable).toBe(true);
+    await act(async () => { await third.result.current.clearSession(); });
+    expect(third.result.current.stateUnavailable).toBe(false);
+    expect(third.result.current.liveState?.pressureLevel).toBe('Low');
   });
 
   it('does not bleed a mid-stream reply or its state callback into a newly selected character', async () => {

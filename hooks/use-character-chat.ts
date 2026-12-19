@@ -193,6 +193,11 @@ export function useCharacterChat(characterId: string | null) {
       const loadedInsights = await readInsights(projectId);
       if (!active) return;
       setSession(existing); setMessages(existing.messages); setModeState(existing.mode);
+      // Only a successful assessment for the latest reply can make the meter
+      // current. Retain the previous state as context for a future retry.
+      const lastReply = existing.messages.filter(m => m.role === 'character').at(-1);
+      setStateUnavailable(Boolean(lastReply && (!existing.evolvedState ||
+        (existing.assessedReplyId !== undefined && existing.assessedReplyId !== lastReply.id))));
       setLiveState(existing.evolvedState ?? toEvolved(state.characters.find(c=>c.id===characterId)?.currentState));
       memoryRef.current = existing.memory;
       setInsights(loadedInsights.filter(i=>i.characterId===characterId));
@@ -349,6 +354,7 @@ export function useCharacterChat(characterId: string | null) {
       if ((characterIdRef.current === sentFor && projectRef.current === sentProject)) setMessages(finalMessages);
       await updateChatSession(session.id, {
         messages: finalMessages,
+        assessedReplyId: null,
         updatedAt: new Date().toISOString(),
       }, sentProject);
 
@@ -428,6 +434,7 @@ export function useCharacterChat(characterId: string | null) {
             }
             await updateChatSession(session.id, {
               evolvedState: next,
+              assessedReplyId: charMsg.id,
               updatedAt: new Date().toISOString(),
             }, sentProject);
             if (activeTurn()) {
@@ -562,6 +569,7 @@ export function useCharacterChat(characterId: string | null) {
       clearedAt: new Date().toISOString(),
       messages: cleared,
       evolvedState: baseline ?? undefined,
+      assessedReplyId: null,
       updatedAt: new Date().toISOString(),
     }, projectId); } catch { setError({code:'historyError',notConfigured:false,lastInput:''});return; }
     if(projectRef.current===projectId) {setMessages(cleared);setContradictions([]);}

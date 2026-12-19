@@ -100,6 +100,8 @@ export interface CharacterChatSession {
   updatedAt: string;
   /** Conversation-local evolving emotional state (see EvolvedState). */
   evolvedState?: EvolvedState;
+  /** Reply assessed by evolvedState. Null while pending or unavailable, absent on legacy sessions. */
+  assessedReplyId?: string | null;
   /**
    * Durable cross-session memory — a concise running summary of what the
    * character has learned/revealed across conversations. Survives a session
