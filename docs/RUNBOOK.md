@@ -4,6 +4,23 @@ Production observability guide. Phase 5.11.
 
 ---
 
+## Loss of a device or service
+
+Record the incident start in UTC, affected accounts, last verified recovery point and known writes since that point. Keep the original data available for reconciliation. Use a trusted device and an independent record of provider contacts and recovery methods. Never ask for a recovery code in a ticket.
+
+| Failure | Immediate response | Evidence before reopening writes |
+| --- | --- | --- |
+| Lost Mac or suspected compromise | Secure primary email, source control, database, object storage, identity and deployment access from a trusted device. Review active sessions, revoke lost-device access and rotate potentially exposed credentials. Use the [replacement computer procedure](BACKUP.md#recover-without-the-original-computer). | Independent key and archive checksums, full restore, owner access and audit of actions since loss |
+| Neon outage | Keep local edits queued. Preserve affected devices. Restore the newest verified export into a separate isolated PostgreSQL environment if needed. | Matching migrations and rows, deletion receipts, synthetic revision and conflict checks. Reconcile writes from the previous database before cutover. |
+| R2 outage | Treat the backup failure as real. Preserve older copies. Check the last independently held kit and any database recovery history. | Verify the kit age, recovery result and first new offsite readback when R2 returns. Report any missed recovery goal. |
+| Identity outage | Require verified identities for cloud operations. Preserve existing local edits. Never switch a hosted environment into embed mode. | Confirm correct accounts and denials for other accounts, then retry the queue. Verify stale replies cannot acknowledge the wrong manuscript. |
+| Hosting or source control outage | Preserve local author exports, trusted release references and the independent kit. A database restore alone cannot recreate hosting. | Review an isolated rebuild, provider settings and rollback before redirecting traffic. |
+| Monitoring or email outage | Inspect independent workflow results and stored backup timestamps. Arrange an authorized alternative notification route. | Verify missed-run and recovery notices before relying on the route again. |
+
+Keep one authoritative writer during recovery. Require incident-owner approval for any traffic switch. Never overwrite a live database to test a restore. Preserve unsynced author devices and avoid clearing browser storage or switching accounts until recovery copies are safe.
+
+Before launch, verify independent second factors and recovery options for every critical administrator, including the primary mailbox. Store backup codes away from the devices they protect. Review access quarterly and after any role change. Test a secondary sign-in before relying on it. Keep account-specific findings and emergency contacts in the private operations record.
+
 ## Alert Inventory
 
 Four alerts are configured. Each fires when its condition holds for 5 minutes.

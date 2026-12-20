@@ -50,5 +50,6 @@ expected=$(PGDATABASE=zagafy_staging bash scripts/backup/fingerprint.sh)
 PATH="$dir:$PATH" TMPDIR="$dir" R2_BUCKET=drill R2_ENDPOINT=https://00000000000000000000000000000000.r2.cloudflarestorage.com \
   AWS_ACCESS_KEY_ID=fixture AWS_SECRET_ACCESS_KEY=fixture bash scripts/backup-db.sh > "$dir/log"
 trusted=$(awk '/^\[backup\] Verified .* SHA-256 / {print $NF}' "$dir/log")
+python3 scripts/backup/test-kit.py "$trusted" "$expected"
 query zagafy_staging -c "DELETE FROM stories WHERE id='book'"
 [[ "$(query zagafy_staging -c 'SELECT count(*) FROM chapters')" == 0 ]] || exit 1

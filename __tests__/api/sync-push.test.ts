@@ -179,7 +179,7 @@ describe('POST /api/sync/push', () => {
     expect(res.status).toBe(200);
     const data = await res.json();
     expect(data.ok).toBe(true);
-    expect(data.data.applied).toBe(0);
+    expect(data.data).toMatchObject({ applied: 0, accountId: 'user_test', storyId: 'story-1' });
     expect(data.data.conflicts).toEqual([]);
     expect(data.data.serverTimestamp).toBeDefined();
   });
@@ -275,7 +275,7 @@ describe('POST /api/sync/push', () => {
     expect(res.status).toBe(200);
     const data = await res.json();
     expect(data.ok).toBe(true);
-    expect(data.data.applied).toBe(1);
+    expect(data.data).toMatchObject({ applied: 1, accountId: 'user_test', storyId: 'story-shared' });
     // Editor path must NOT go through the story insert/ownership upsert
     expect(mockInsertValues).not.toHaveBeenCalled();
     // Title/updatedAt updates must never set ownerId

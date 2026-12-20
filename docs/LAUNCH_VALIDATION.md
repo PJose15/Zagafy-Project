@@ -48,6 +48,13 @@ On 20 December 2026 UTC, isolated Chrome and phone-sized WebKit profiles ran the
 - The draft workflow selects the retention tier from the event, checks the complete encrypted readback and separates the daily signal from the half-hourly signal. An isolated AWS CLI rehearsal and local HTTP receiver tested the transport paths. These tests do not demonstrate a scheduled GitHub run, a real S3 credential or delivery to an inbox.
 - At activation, verify the protected environment, both monitor routes, two consecutive scheduled uploads, the daily event and a restore from a scheduled object. Observe expiry on the approved prefixes when eligible. Retest recovery with the separately held offline key.
 
+## Phase 13E account and provider recovery
+
+- An owner-only second storage location returned the same encrypted staging archive and portable recovery scripts as the local checksum record. A new isolated PostgreSQL cluster restored all 15 tables and migration hashes from the downloaded ZIP with the original identity. The portable kit includes no database connection string or raw identity.
+- The synthetic rehearsal now exercises the passphrase-protected identity in a clean directory and rejects an incorrect passphrase and changed digest. Record the actual independent key recovery privately, without publishing administrator or storage details.
+- The API returns a retryable error if it cannot verify a cloud session. Sync requests have a time limit. Account-bound workspaces check the account and book on push, pull and deletion acknowledgements. Local tests cover retries and retention of edits. Deploy the compatible API before serving updated clients.
+- Still required for launch are a separate offline recovery copy, tested backup sign-in methods, a timed hosted recovery with identity and deployment configuration, an authorized cutover rehearsal and a rollback test.
+
 ## Required evidence before launch
 
 Record each result with the exact commit, environment, time, tester and redacted evidence. Keep this decision on hold until the release owner reviews every row.

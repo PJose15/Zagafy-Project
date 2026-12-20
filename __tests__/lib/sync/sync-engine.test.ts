@@ -94,6 +94,31 @@ describe('SyncEngine', () => {
     expect(clearEntries).not.toHaveBeenCalled();
   });
 
+  it('releases a stalled upload and retries without losing queued edits', async () => {
+    vi.mocked(readQueue).mockResolvedValue({
+      entries: [{ id: 'q', entityType: 'story', entityId: 'current', op: 'upsert', timestamp: 1 }],
+      coveredIds: ['q'],
+    });
+    const started = new Promise<AbortSignal>(resolve => {
+      mockFetch.mockImplementationOnce((_url, init) => new Promise((_done, reject) => {
+        resolve(init.signal);
+        init.signal.addEventListener('abort', () => reject(new Error('timed out')));
+      }));
+    });
+    const sync = engine.start();
+    const signal = await started;
+    await vi.advanceTimersByTimeAsync(30_000);
+    await sync;
+    expect(signal.aborted).toBe(true);
+    expect(engine.getStatus()).toBe('error');
+    expect(clearEntries).not.toHaveBeenCalled();
+    mockFetch.mockResolvedValueOnce(new Response('', { status: 503 }));
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(mockFetch.mock.calls[1][1].signal.aborted).toBe(false);
+    expect(clearEntries).not.toHaveBeenCalled();
+  });
+
   it('sends manuscript metadata and chapter parents before history in a bounded batch', async () => {
     const entries = Array.from({ length: 500 }, (_, i) => ({ id: `q_v${i}`, entityType: 'chapterVersion' as const, entityId: `v${i}`, op: 'upsert' as const, timestamp: 1 }));
     const all = [...entries, { id: 'q_story', entityType: 'story' as const, entityId: 'current', op: 'upsert' as const, timestamp: 2 }, { id: 'q_chapter', entityType: 'chapter' as const, entityId: 'ch_parent', op: 'upsert' as const, timestamp: 2 }];

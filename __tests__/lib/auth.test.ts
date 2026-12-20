@@ -74,6 +74,19 @@ describe('lib/auth', () => {
       expect(mockAuth).not.toHaveBeenCalled();
     });
 
+    it('keeps cloud access closed during provider failure and verifies a later session', async () => {
+      process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = 'pk_test_xxx';
+      mockAuth.mockRejectedValueOnce(new Error('private provider detail')).mockResolvedValueOnce({ userId: 'owner' });
+      const auth = await freshAuthModule();
+      const failed = await auth.requireCloudUser();
+      expect(auth.isAuthError(failed)).toBe(true);
+      if (auth.isAuthError(failed)) {
+        expect(failed.status).toBe(503);
+        expect(await failed.text()).not.toContain('private provider detail');
+      }
+      expect(await auth.requireCloudUser()).toEqual({ userId: 'owner', embedMode: false });
+    });
+
     it('returns 401 when auth enabled and no session', async () => {
       process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = 'pk_test_xxx';
       mockAuth.mockResolvedValue({ userId: null });

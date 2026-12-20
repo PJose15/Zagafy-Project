@@ -58,15 +58,31 @@ The notification step requires a successful archive step and its matching verifi
 - At 45 minutes since a confirmed recovery point, escalate to the release owner and secure a new encrypted copy on approved storage. At one hour, record a missed recovery goal. Never suppress an alert by sending a manual success ping.
 - Record job ID, start time, exact object key, SHA-256, application revision and last known recoverable write in an independent operations log. Keep that log available if R2 or GitHub is unavailable.
 
+## Recover without the original computer
+
+On the owner’s trusted encrypted computer, use a private directory containing the original `recovery.agekey` and its matching `recipient.txt`. Back up the key under a separate long, unique passphrase. Keep the passphrase in an independent password manager or a secure physical record that remains available without the laptop, storage account or primary email. Never supply it in a request, command argument or environment variable.
+
+```sh
+bash scripts/backup/seal-key.sh "$PRIVATE_DIRECTORY"
+bash scripts/backup/make-recovery-kit.sh "$VERIFIED_DOWNLOAD" "$TRUSTED_SHA256" \
+  "$SOURCE_FINGERPRINT" "$PRIVATE_DIRECTORY/staging.recovery.zip"
+```
+
+The first command asks for the passphrase in the terminal and tests the decrypted key against the original before publishing `recovery-key.age`. The second packages a verified encrypted snapshot, the matching SQL migrations, the digest and row baseline, a standalone rehearsal and [instructions](RECOVERY_KIT.md). It includes neither the recovery identity nor credentials. Only package a download whose source baseline, retention and storage destination were approved. Use separate filenames for successive recovery points.
+
+Record the SHA-256 of each file outside the storage account. Store only the ZIP and the separately encrypted `recovery-key.age` in an owner-only destination, verify permissions, download both, then compare their hashes with the external record. Follow the enclosed instructions using those downloads and the independently held passphrase. Do not retire an older identity until every dependent backup has expired or a replacement recovery path has been tested.
+
+A second cloud account does not provide offline access. Keep a tested disconnected copy as well. Refresh the kit after migrations, key rotation and material changes. Record its capture time, retention scope and restoration evidence. If it is older than the regular recovery target, report the actual gap before using it.
+
 ## Local recovery rehearsal
 
-Use an unprivileged account with the PostgreSQL 18 server and client programs on PATH, age 1.4, Bash and shasum. The [rehearsal](../scripts/rehearse-recovery.sh) starts a fresh cluster on a private Unix socket with TCP disabled. It never accepts a target database URL. It removes its cluster and working files on exit.
+Use an unprivileged account with the PostgreSQL 18 server and client programs on PATH, age 1.4 including age-inspect, Bash, Python 3, zip, unzip and shasum. The [rehearsal](../scripts/rehearse-recovery.sh) starts a fresh cluster on a private Unix socket with TCP disabled. It never accepts a target database URL. It removes its cluster and working files on exit.
 
 ```sh
 bash scripts/rehearse-recovery.sh
 ```
 
-This creates a synthetic owner, reader and multilingual manuscript, uses the real export and encryption commands and substitutes local object storage. It deletes the synthetic source book and tests truncated ciphertext, an incorrect identity and a mismatched digest. The recovered migration hashes and ordered row fingerprints must match. The test also saves a revision in the recovered database.
+This creates a synthetic owner, reader and multilingual manuscript, uses the real export and encryption commands and substitutes local object storage. It deletes the synthetic source book and tests truncated ciphertext, an incorrect identity and a mismatched digest. The recovered migration hashes and ordered row fingerprints must match. The test also saves a revision in the recovered database. A separate disposable identity is protected with a synthetic passphrase. The portable recovery test rejects a mistyped passphrase and a substituted digest, checks the complete file allowlist and restores the extracted bundle using only the encrypted identity.
 
 ### Verify an actual R2 object
 

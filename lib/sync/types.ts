@@ -90,6 +90,9 @@ export interface PushRequest {
 
 /** Shape returned by POST /api/sync/push. */
 export interface PushResponse {
+  /** Required by account-bound clients before removing local queue entries. */
+  accountId?: string;
+  storyId?: string;
   applied: number;
   conflicts: ConflictRecord[];
   serverTimestamp: string;

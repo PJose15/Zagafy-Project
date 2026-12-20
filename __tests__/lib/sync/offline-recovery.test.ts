@@ -156,3 +156,46 @@ it('keeps a removed project deleted when a delayed download arrives', async () =
   expect(await db.syncMeta.get(project)).toBeUndefined();
   expect(await db.chapters.get('z')).toBeUndefined();
 });
+
+it.each([
+  { accountId: 'other', storyId: 'server' },
+  { accountId: 'owner', storyId: 'different' },
+  { accountId: undefined, storyId: undefined },
+])('retains local changes for a mismatched push or deletion receipt ($accountId, $storyId)', async scope => {
+  engine.destroy();
+  engine = new SyncEngine({ accountId: 'owner' });
+  await recordDelta('chapter', 'z', 'upsert');
+  const network = vi.fn()
+    .mockResolvedValueOnce(response({ ...scope, applied: 1, conflicts: [], serverTimestamp: timestamp }))
+    .mockResolvedValueOnce(new Response(null, { status: 410 }))
+    .mockResolvedValueOnce(response({ ...pull, ...scope, storyDeletedAt: timestamp }));
+  vi.stubGlobal('fetch', network);
+  for (let i = 0; i < 2; i++) {
+    await engine.syncNow();
+    expect(engine.getStatus()).toBe('error');
+    expect(await db.syncQueue.count()).toBe(1);
+    const meta = await db.syncMeta.get(project);
+    expect(meta?.lastPushedAt).toBeNull();
+    expect(meta?.serverDeletedAt).toBeFalsy();
+    expect((await read()).chapters[0].content).toBe('Draft one');
+  }
+  expect(network).toHaveBeenCalledTimes(3);
+});
+
+it('retries after a provider outage and accepts a matching receipt for the same book', async () => {
+  engine.destroy();
+  engine = new SyncEngine({ accountId: 'owner' });
+  await recordDelta('chapter', 'z', 'upsert');
+  const network = vi.fn()
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(response({ storyId: 'server', accountId: 'owner', applied: 1, conflicts: [], serverTimestamp: timestamp }))
+    .mockResolvedValueOnce(response({ ...pull, accountId: 'owner' }));
+  vi.stubGlobal('fetch', network);
+  await engine.syncNow();
+  expect(await db.syncQueue.count()).toBe(1);
+  await engine.syncNow();
+  expect(engine.getStatus()).toBe('idle');
+  expect(await db.syncQueue.count()).toBe(0);
+  expect((await db.syncMeta.get(project))?.lastPushedAt).toBe(timestamp);
+  expect((await read()).chapters[0].content).toBe('Draft one');
+});

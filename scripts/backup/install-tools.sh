@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$RUNNER_TEMP"
 curl -fsSL --retry 3 https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-amd64.tar.gz -o age.tar.gz
 echo '63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd  age.tar.gz' | sha256sum -c -
-tar -xzf age.tar.gz age/age age/age-keygen
+tar -xzf age.tar.gz age/age age/age-keygen age/age-inspect
 echo "$RUNNER_TEMP/age" >> "$GITHUB_PATH"
 
 # Avoid the image's default pg_dump, which may be older than Neon.

@@ -26,6 +26,8 @@ loadtest/*.json
 # Database archives, reader credentials and recovery keys are never source files.
 *.dump
 *.dump.age*
+*.recovery.zip
+recovery-key.age
 *.agekey
 *.pgpass
 *.pgpass.age

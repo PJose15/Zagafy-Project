@@ -85,7 +85,7 @@ export async function POST(req: NextRequest) {
   }
 
   if (deltas.length === 0) {
-    return ok({ applied: 0, conflicts: [], serverTimestamp: new Date().toISOString() }, { requestId });
+    return ok({ accountId: userId, storyId, applied: 0, conflicts: [], serverTimestamp: new Date().toISOString() }, { requestId });
   }
 
   // Cap batch size to prevent abuse
@@ -218,7 +218,7 @@ export async function POST(req: NextRequest) {
 
       const serverTimestamp = new Date().toISOString();
       log.info('push complete', { applied, conflicts: conflicts.length, deltas: deltas.length });
-      return ok({ applied, conflicts, chapterVersions, chatVersions, storyVersion, serverTimestamp }, { requestId });
+      return ok({ accountId: userId, storyId, applied, conflicts, chapterVersions, chatVersions, storyVersion, serverTimestamp }, { requestId });
     });
   } catch (dbErr) {
     log.error('push failed', dbErr);

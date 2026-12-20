@@ -66,6 +66,30 @@ export class SyncEngine {
     this.pullIntervalMs = config.pullIntervalMs ?? 60_000;
   }
 
+  // One deadline per request, including its response body. Leaving the account
+  // still aborts immediately. Always release listeners, even on a failed sync.
+  private beginRequest() {
+    const request = new AbortController();
+    const abort = () => request.abort();
+    if (this.session.signal.aborted) abort();
+    else this.session.signal.addEventListener('abort', abort, { once: true });
+    const timer = setTimeout(abort, 30_000);
+    return {
+      signal: request.signal,
+      release: () => {
+        clearTimeout(timer);
+        this.session.signal.removeEventListener('abort', abort);
+      },
+    };
+  }
+
+  private verifyScope(result: PushResponse | PullResponse, storyId: string) {
+    const expected = this.accountHeaders['x-zagafy-account'];
+    if (expected && (result.accountId !== expected || result.storyId !== storyId)) {
+      throw new Error('Cloud response did not match the requested account and book');
+    }
+  }
+
   // ─── Lifecycle ───
 
   /**
@@ -159,6 +183,7 @@ export class SyncEngine {
     if (this.pushing || this.destroyed) return;
     this.pushing = true;
     this.setStatus('pushing');
+    let request: ReturnType<SyncEngine['beginRequest']> | undefined;
 
     try {
       // Bind the entire push cycle to one project: resolvePayload/getStoryTitle
@@ -235,8 +260,9 @@ export class SyncEngine {
       const storyTitle = await getStoryTitle(projectId);
 
       if (this.destroyed) return;
+      request = this.beginRequest();
       const res = await fetch('/api/sync/push', {
-        signal: this.session.signal,
+        signal: request.signal, redirect: 'error', cache: 'no-store',
         method: 'POST',
         headers: { ...this.accountHeaders, 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -248,9 +274,12 @@ export class SyncEngine {
 
       if (!res.ok) {
         if (res.status === 410) {
-          const receiptResponse = await fetch(`/api/sync/pull?storyId=${encodeURIComponent(serverStoryId)}`, { signal: this.session.signal, headers: this.accountHeaders });
+          request.release();
+          request = this.beginRequest();
+          const receiptResponse = await fetch(`/api/sync/pull?storyId=${encodeURIComponent(serverStoryId)}`, { signal: request.signal, redirect: 'error', cache: 'no-store', headers: this.accountHeaders });
           if (!receiptResponse.ok) throw new Error('Unable to verify cloud project deletion; local changes retained');
           const receipt = (await receiptResponse.json()).data as PullResponse;
+          this.verifyScope(receipt, serverStoryId);
           if (!receipt.storyDeletedAt || this.destroyed) throw new Error('Cloud project deletion is not confirmed');
           await this.applyPulledData(receipt, projectId);
           this.setStatus('error');
@@ -270,6 +299,7 @@ export class SyncEngine {
       const result = data.data;
       if (this.destroyed) return;
 
+      this.verifyScope(result, serverStoryId);
       // A legacy/partial server acknowledgement must never erase mutations it
       // did not apply. Keep the whole queue if the response cannot account for
       // every sent delta; the transactional server accounts for all of them.
@@ -326,6 +356,7 @@ export class SyncEngine {
         this.emit({ type: 'error', message: String(e) });
       }
     } finally {
+      request?.release();
       this.pushing = false;
     }
   }
@@ -335,6 +366,7 @@ export class SyncEngine {
   private async pull(): Promise<void> {
     if (this.pulling || this.destroyed) return;
     this.pulling = true;
+    let request: ReturnType<SyncEngine['beginRequest']> | undefined;
     const prevStatus = this.status;
     this.setStatus('pulling');
 
@@ -366,7 +398,8 @@ export class SyncEngine {
       params.set('storyId', serverStoryId);
 
       if (this.destroyed) return;
-      const res = await fetch(`/api/sync/pull?${params.toString()}`, { signal: this.session.signal, headers: this.accountHeaders });
+      request = this.beginRequest();
+      const res = await fetch(`/api/sync/pull?${params.toString()}`, { signal: request.signal, redirect: 'error', cache: 'no-store', headers: this.accountHeaders });
 
       if (!res.ok) {
         if (res.status === 401) {
@@ -379,10 +412,7 @@ export class SyncEngine {
 
       const data = await res.json() as { data: PullResponse };
       const result = data.data;
-      const expected = this.accountHeaders['x-zagafy-account'];
-      if (expected && (result.accountId !== expected || result.storyId !== serverStoryId)) {
-        throw new Error('Cloud response did not match the requested account and book');
-      }
+      this.verifyScope(result, serverStoryId);
 
       // Apply pulled data to Dexie (scoped to the active/bound project).
       if (this.destroyed) return;
@@ -406,6 +436,7 @@ export class SyncEngine {
         this.emit({ type: 'error', message: String(e) });
       }
     } finally {
+      request?.release();
       this.pulling = false;
     }
   }

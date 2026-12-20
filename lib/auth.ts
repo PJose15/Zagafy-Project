@@ -43,12 +43,15 @@ export async function requireUser(): Promise<AuthResult> {
     return { userId: EMBED_USER_ID, embedMode: true };
   }
 
-  const { auth } = await import('@clerk/nextjs/server');
-  const session = await auth();
-  if (!session.userId) {
-    return err('unauthorized', 'Sign in required', 401);
+  try {
+    const { auth } = await import('@clerk/nextjs/server');
+    const session = await auth();
+    if (!session.userId) return err('unauthorized', 'Sign in required', 401);
+    return { userId: session.userId, embedMode: false };
+  } catch {
+    // A provider outage must never select the anonymous workspace or reveal SDK diagnostics.
+    return err('upstream_unavailable', 'Sign-in verification is temporarily unavailable. Please retry.', 503);
   }
-  return { userId: session.userId, embedMode: false };
 }
 
 /**
