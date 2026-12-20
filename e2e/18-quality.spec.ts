@@ -84,6 +84,9 @@ test('catalog commands work in place, protect an unsaved form and never repeat o
 test('catalog keeps the keyboard selection visible, restores focus and ignores accents', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await openBook(page, '/tools', true);
+  await expect(page).toHaveTitle('Todas las herramientas · Zagafy');
+  await page.evaluate(() => { document.title = 'Zagafy'; });
+  await expect(page).toHaveTitle('Todas las herramientas · Zagafy');
   const opener = page.locator('.workspace-header button');
   await opener.press('Enter');
   const search = page.locator('.workspace-search input');

@@ -87,6 +87,8 @@ try {
           await page.screenshot({ path: `${captures}/${width}-${name}.jpg`, type: 'jpeg', quality: 78, animations: 'disabled' });
         }
         const issues = await page.evaluate(paths => ({
+          title: document.title.trim(),
+          primaryHeadings: document.querySelectorAll('main h1').length,
           overflow: document.documentElement.scrollWidth - innerWidth,
           unknown: Array.from(document.links).filter(a => a.origin === location.origin &&
             !a.pathname.startsWith('/api/') && !paths.includes(a.pathname)).map(a => a.pathname),
@@ -94,7 +96,8 @@ try {
         const result = await new AxeBuilder({ page })
           .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
         const violations = result.violations.map(v => ({ rule: v.id, nodes: v.nodes.map(n => n.target) }));
-        if (issues.overflow > 0 || issues.unknown.length || violations.length) {
+        if (!issues.title || issues.title === 'Zagafy' || issues.primaryHeadings === 0 ||
+          issues.overflow > 0 || issues.unknown.length || violations.length) {
           problems.push({ light, width, route, ...issues, violations });
         }
         checked++;

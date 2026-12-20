@@ -25,19 +25,41 @@ export function RouteTitle() {
       key = navItems.find(n => n.href !== '/' && (pathname === n.href || pathname.startsWith(n.href + '/')))?.key;
     }
     const label = pathname === '/genesis' ? f('setup') : key && pageLabel(key, t, f);
-    document.title = label ? `${label} · Zagafy` : 'Zagafy';
+    const title = label ? `${label} · Zagafy` : 'Zagafy';
+    document.title = title;
+    // Next can stream the root metadata after the local workspace hydrates.
+    // Repair only the generic fallback, leaving other page titles alone.
+    // Streamed titles may be direct children of body. Observe the title
+    // itself and its replacement, never the manuscript's subtree.
+    let node = document.querySelector('title');
+    const observer = new MutationObserver(() => {
+      const current = document.querySelector('title');
+      if (current && current !== node) {
+        node = current;
+        observer.observe(current, { subtree: true, childList: true, characterData: true });
+      }
+      if (location.pathname === pathname && title !== 'Zagafy' &&
+          (!document.title || document.title === 'Zagafy')) {
+        document.title = title;
+      }
+    });
+    if (node) observer.observe(node, { subtree: true, childList: true, characterData: true });
+    observer.observe(document.head, { childList: true });
+    observer.observe(document.body, { childList: true });
 
     // G3: keep a small most-recently-visited ledger for the Card Catalog.
     if (key && key !== 'settings') {
       try {
         const raw = localStorage.getItem('zagafy_recent_rooms');
-        const list: string[] = raw ? JSON.parse(raw) : [];
+        const saved: unknown = raw ? JSON.parse(raw) : [];
+        const list = Array.isArray(saved) ? saved.filter(item => typeof item === 'string') : [];
         const next = [key, ...list.filter(k => k !== key)].slice(0, 5);
         localStorage.setItem('zagafy_recent_rooms', JSON.stringify(next));
       } catch {
         /* the catalog simply shows no recents */
       }
     }
+    return () => observer.disconnect();
   }, [pathname, t, f]);
 
   return null;

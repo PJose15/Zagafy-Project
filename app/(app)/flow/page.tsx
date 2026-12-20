@@ -106,6 +106,7 @@ export default function FlowPage() {
 
   return (
     <FeatureErrorBoundary title={t('errorTitle')}>
+      <h1 className="sr-only">{chapter.title}</h1>
       {/*
         Key by chapterId so a scene-change depart/return (which swaps
         session.flowChapterId) remounts the editor. This re-seeds `content` from
