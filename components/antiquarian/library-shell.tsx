@@ -32,7 +32,7 @@ const FlowScoreModal = dynamic(() => import('@/components/writing-map/flow-score
 function LibraryShellInner({ children }: { children: React.ReactNode }) {
   const { ritual, achievements } = useWorkspace();
   const pathname = usePathname();
-  const writingOnly = ['/', '/write', '/projects', '/tools', '/story', '/assistant', '/writing-map', '/versions', '/publishing'].includes(pathname);
+  const usesGemini = ['/bible', '/characters', '/import'].includes(pathname);
   const { pendingFlowScore, dismissFlowScore } = useSessionTracker();
   // A4: gold moments when the manuscript crosses a round word count.
   useWordMilestones(achievements);
@@ -54,7 +54,7 @@ function LibraryShellInner({ children }: { children: React.ReactNode }) {
         className="folio-main flex-1 min-w-0 relative"
       >
         <WorkspaceHeader />
-        {!writingOnly && <AiStatusBanner />}
+        {usesGemini && <AiStatusBanner />}
         {ritual && ['/write', '/flow', '/manuscript'].includes(pathname) ? <DiagnosticGate>{children}</DiagnosticGate> : children}
       </main>
       {achievements && pendingFlowScore && (

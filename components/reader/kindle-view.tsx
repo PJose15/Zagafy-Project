@@ -7,9 +7,10 @@ import { estimateReadingTime } from '@/lib/reader-utils';
 import { ProseAnnotations } from './prose-annotations';
 import type { ProseIssue } from '@/lib/prose-analysis';
 
-type KindleTheme = 'light' | 'sepia' | 'dark';
+type KindleTheme = 'folio' | 'light' | 'sepia' | 'dark';
 
 const themes: Record<KindleTheme, { bg: string; text: string }> = {
+  folio: { bg: 'bg-[var(--page)]', text: 'text-[var(--ink)]' },
   light: { bg: 'bg-white', text: 'text-gray-900' },
   sepia: { bg: 'bg-amber-50', text: 'text-amber-900' },
   dark: { bg: 'bg-gray-900', text: 'text-gray-100' },
@@ -25,7 +26,7 @@ const PREFS_KEY = 'zagafy_reader_prefs';
 
 export function KindleView({ title, content, issues }: KindleViewProps) {
   const tr = useTranslations('readerView');
-  const [theme, setTheme] = useState<KindleTheme>('sepia');
+  const [theme, setTheme] = useState<KindleTheme>('folio');
   const [fontSize, setFontSize] = useState(18);
   const [lineSpacing, setLineSpacing] = useState<'normal' | 'relaxed' | 'loose'>('relaxed');
 
@@ -37,7 +38,7 @@ export function KindleView({ title, content, issues }: KindleViewProps) {
       if (!raw) return;
       const p = JSON.parse(raw);
       // eslint-disable-next-line react-hooks/set-state-in-effect -- two-pass hydration-safe storage restore
-      if (p.theme === 'light' || p.theme === 'sepia' || p.theme === 'dark') setTheme(p.theme);
+      if (p.theme === 'folio' || p.theme === 'light' || p.theme === 'sepia' || p.theme === 'dark') setTheme(p.theme);
       if (typeof p.fontSize === 'number' && p.fontSize >= 14 && p.fontSize <= 28) setFontSize(p.fontSize);
       if (p.lineSpacing === 'normal' || p.lineSpacing === 'relaxed' || p.lineSpacing === 'loose') setLineSpacing(p.lineSpacing);
     } catch {
@@ -69,23 +70,24 @@ export function KindleView({ title, content, issues }: KindleViewProps) {
   }
 
   return (
-    <div className={`min-h-[60vh] ${t.bg} transition-colors`} data-testid="kindle-view">
+    <div className={`min-h-[60vh] ${t.bg} ${t.text} transition-colors`} data-testid="kindle-view" data-theme={theme}>
       {/* Controls bar */}
-      <div className="flex items-center justify-between px-4 py-2 border-b border-sepia-300/20">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap gap-2 items-center justify-between px-4 py-2 border-b border-sepia-300/20">
+        <div className="flex flex-wrap items-center gap-2">
           {(Object.keys(themes) as KindleTheme[]).map(k => (
             <button
               key={k}
               onClick={() => setTheme(k)}
-              className={`text-xs px-2 py-1 rounded ${theme === k ? 'bg-sepia-300/50 font-medium' : 'hover:bg-sepia-200/30'} ${t.text}`}
+              aria-pressed={theme === k}
+              className={`text-xs px-2 py-1 rounded ${theme === k ? 'ring-1 ring-current font-semibold' : 'hover:underline'} ${t.text}`}
               aria-label={tr('themeAria', { theme: tr(`theme.${k}`) })}
             >
               {tr(`theme.${k}`)}
             </button>
           ))}
         </div>
-        <div className="flex items-center gap-3">
-          <label className="flex items-center gap-1 text-xs text-sepia-600">
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="flex items-center gap-2 text-xs">
             <span>Aa</span>
             <input
               type="range"
@@ -100,7 +102,7 @@ export function KindleView({ title, content, issues }: KindleViewProps) {
           <select
             value={lineSpacing}
             onChange={e => setLineSpacing(e.target.value as typeof lineSpacing)}
-            className="text-xs bg-transparent border border-sepia-300/30 rounded px-1"
+            className={`text-xs ${t.bg} ${t.text} border border-current rounded px-1`}
             aria-label={tr('lineSpacingAria')}
           >
             <option value="normal">{tr('spacingTight')}</option>
@@ -131,7 +133,7 @@ export function KindleView({ title, content, issues }: KindleViewProps) {
       </div>
 
       {/* Progress */}
-      <div className="sticky bottom-0 px-4 py-2 text-xs text-sepia-600 text-center border-t border-sepia-300/20">
+      <div className="px-4 py-2 text-xs text-center border-t border-sepia-300/20">
         {tr('kindleStats', { words: wordCount, readTime: readTimeLabel })}
       </div>
     </div>

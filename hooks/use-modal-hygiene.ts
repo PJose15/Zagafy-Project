@@ -31,7 +31,8 @@ function handleKey(e: KeyboardEvent) {
   if (e.key !== 'Tab') return;
   const root = top.ref.current;
   if (!root) return;
-  const focusables = root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
+  const focusables = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR))
+    .filter(el => el.tabIndex >= 0 && !el.closest('[hidden],[inert]') && el.getClientRects().length > 0);
   if (focusables.length === 0) return;
   const first = focusables[0];
   const last = focusables[focusables.length - 1];

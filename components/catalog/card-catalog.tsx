@@ -1,7 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { AnimatePresence, motion } from 'motion/react';
 import { BookOpen, Download, Feather, History, Library, PenLine, Replace, Search, Timer, X } from 'lucide-react';
@@ -10,6 +10,7 @@ import { useStory } from '@/lib/store';
 import { recentChapters, writeUrl } from '@/lib/folio/bookmark';
 import { keyOf, normalize, searchable, storyEntries, storyUrl, titleOf } from '@/lib/folio/story-index';
 import { wordCount } from '@/lib/editor/serialization';
+import { hasUnsavedForm } from '@/hooks/use-unsaved-changes';
 import { useModalHygiene } from '@/hooks/use-modal-hygiene';
 import { pageLabel, searchablePages } from '@/components/antiquarian/parchment-sidebar';
 
@@ -17,9 +18,6 @@ import { pageLabel, searchablePages } from '@/components/antiquarian/parchment-s
     dispatching this event — avoids threading state through the shell. */
 export const OPEN_CATALOG_EVENT = 'zagafy:open-catalog';
 
-/** G1: cross-page action handshake — the catalog stamps an intent here and
-    the destination page performs it on mount (post-hydration, so it's safe). */
-export const PENDING_ACTION_KEY = 'zagafy_pending_action';
 const RECENT_ROOMS_KEY = 'zagafy_recent_rooms';
 
 interface CatalogEntry {
@@ -47,6 +45,7 @@ export function CardCatalog() {
   const unsaved = useTranslations('unsavedChanges');
   const tNav = useTranslations('nav');
   const router = useRouter();
+  const pathname = usePathname();
   const { state } = useStory();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -54,7 +53,16 @@ export function CardCatalog() {
   const [recentKeys, setRecentKeys] = useState<string[]>([]);
   const panelRef = useRef<HTMLDivElement>(null);
 
-  const close = useCallback(() => setOpen(false), []);
+  // Dismissal returns to the opener. A chosen command owns focus instead.
+  // Native focus() on Lexical resets its caret, so resume at the bookmark.
+  const opener = useRef<HTMLElement | null>(null);
+  const close = useCallback(() => {
+    const target = opener.current;
+    setOpen(false);
+    if (!target?.isConnected) return;
+    if (target.id === 'draft-text') target.dispatchEvent(new Event('zagafy:resume'));
+    else target.focus({ preventScroll: true });
+  }, []);
 
   // G20: Escape clears the query first; a second Escape closes the drawer.
   const queryRef = useRef(query);
@@ -67,24 +75,31 @@ export function CardCatalog() {
       setActive(0);
       return;
     }
-    setOpen(false);
-  }, []);
-  useModalHygiene(panelRef, handleEscape, open);
+    close();
+  }, [close]);
+  useModalHygiene(panelRef, handleEscape, open, false);
+  useLayoutEffect(() => {
+    if (open) panelRef.current?.querySelector('input')?.focus();
+  }, [open]);
 
   const openCatalog = useCallback(() => {
+    if (document.activeElement instanceof HTMLElement && !panelRef.current?.contains(document.activeElement)) {
+      opener.current = document.activeElement;
+    }
     setQuery('');
     setActive(0);
     // G3: pull the recent-rooms ledger fresh each time the drawer opens.
     try {
       const raw = localStorage.getItem(RECENT_ROOMS_KEY);
-      setRecentKeys(raw ? (JSON.parse(raw) as string[]) : []);
+      const recent: unknown = raw ? JSON.parse(raw) : [];
+      setRecentKeys(Array.isArray(recent) ? recent.filter(key => typeof key === 'string') : []);
     } catch {
       setRecentKeys([]);
     }
     setOpen(true);
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
@@ -103,9 +118,9 @@ export function CardCatalog() {
 
   const results = useMemo<CatalogEntry[]>(() => {
     if (!open) return [];
-    const q = query.trim().toLowerCase();
+    const q = normalize(query);
     const pages = searchablePages
-      .filter(n => !q || [pageLabel(n.key, tNav, folio), tNav(n.key), n.href].some(label => label.toLowerCase().includes(q)))
+      .filter(n => !q || [pageLabel(n.key, tNav, folio), tNav(n.key), n.href].some(label => normalize(label).includes(q)))
       .map(n => ({
         id: `page-${n.key}`,
         href: n.href,
@@ -122,12 +137,11 @@ export function CardCatalog() {
         section: 'chapters' as const,
         meta: t('wordsShort', { count: wordCount(c.content) }),
       }))
-      .filter(c => !q || c.label.toLowerCase().includes(q));
+      .filter(c => !q || normalize(c.label).includes(q));
 
     // Look up a reference in-place when a manuscript is already open.
-    const term = normalize(q);
-    const references = term ? storyEntries(state)
-      .filter(entry => searchable(entry).includes(term)).slice(0, 8)
+    const references = q ? storyEntries(state)
+      .filter(entry => searchable(entry).includes(q)).slice(0, 8)
       .map((entry, i) => {
         const key = keyOf(entry);
         const href = storyUrl(entry.kind, key);
@@ -142,14 +156,6 @@ export function CardCatalog() {
         };
       }) : [];
 
-    // G1: verbs — the catalog can do things, not just go places.
-    const stampIntent = (intent: string) => {
-      try {
-        sessionStorage.setItem(PENDING_ACTION_KEY, intent);
-      } catch {
-        /* the navigation still lands on the right page */
-      }
-    };
     const lastWritten = recentChapters(state.chapters)[0];
     const allActions: CatalogEntry[] = [
       ...(lastWritten
@@ -166,25 +172,17 @@ export function CardCatalog() {
         : []),
       {
         id: 'action-new-chapter',
-        href: '/manuscript',
+        href: '/manuscript?action=new-chapter',
         label: t('actionNewChapter'),
         icon: <Feather size={15} aria-hidden="true" className="text-forest-700 shrink-0" />,
         section: 'actions',
-        run: () => {
-          stampIntent('new-chapter');
-          router.push('/manuscript');
-        },
       },
       {
         id: 'action-find-replace',
-        href: '/manuscript',
+        href: '/manuscript?action=find-replace',
         label: t('actionFindReplace'),
         icon: <Replace size={15} aria-hidden="true" className="text-forest-700 shrink-0" />,
         section: 'actions',
-        run: () => {
-          stampIntent('find-replace');
-          router.push('/manuscript');
-        },
       },
       {
         id: 'action-sprint',
@@ -209,7 +207,9 @@ export function CardCatalog() {
         section: 'actions',
       },
     ];
-    const actions = allActions.filter(a => !q || a.label.toLowerCase().includes(q));
+    const actions = allActions.filter(a =>
+      !(a.id === 'action-new-chapter' && pathname === '/manuscript' && hasUnsavedForm()) &&
+      (!q || normalize(a.label).includes(q)));
 
     // G3: recently visited rooms lead the drawer when it opens un-queried.
     const recent: CatalogEntry[] = q
@@ -227,18 +227,24 @@ export function CardCatalog() {
           }));
 
     return [...recent, ...actions.slice(0, q ? 8 : 5), ...pages.slice(0, q ? 12 : 7), ...chapters.slice(0, 8), ...references];
-  }, [query, state, recentKeys, tNav, folio, t, story, router, open]);
+  }, [query, state, recentKeys, tNav, folio, t, story, router, pathname, open]);
 
-  const clamped = Math.min(active, Math.max(results.length - 1, 0));
+  const clamped = Math.max(0, Math.min(active, results.length - 1));
+  const activeId = results[clamped]?.id;
+  useEffect(() => {
+    if (open && activeId) document.getElementById(activeId)?.scrollIntoView({ block: 'nearest' });
+  }, [open, activeId, query]);
 
   const go = (entry: CatalogEntry) => {
-    if (document.querySelector('.story-index[data-form=true],[data-unsent=true]') && !window.confirm(unsaved('confirmLeave'))) return;
-    close();
+    const staysInManager = pathname === '/manuscript' && entry.href.split('?')[0] === pathname;
+    if (!staysInManager && hasUnsavedForm() && !window.confirm(unsaved('confirmLeave'))) return;
+    setOpen(false);
     if (entry.run) entry.run();
     else router.push(entry.href);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.nativeEvent.isComposing || !results.length) return;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       setActive(Math.min(clamped + 1, results.length - 1));
@@ -279,11 +285,11 @@ export function CardCatalog() {
             <div className="flex items-center gap-2.5 border-b border-sepia-300/40 px-4 py-3">
               <Search size={16} aria-hidden="true" className="text-brass-600 shrink-0" />
               <input
-                autoFocus
+                aria-label={t('placeholder')}
                 role="combobox"
                 aria-expanded="true"
                 aria-controls="catalog-results"
-                aria-activedescendant={results[clamped]?.id}
+                aria-activedescendant={activeId}
                 value={query}
                 onChange={e => {
                   setQuery(e.target.value);
@@ -297,7 +303,7 @@ export function CardCatalog() {
               <kbd className="shrink-0 rounded border border-sepia-300/50 bg-parchment-200 px-1.5 py-0.5 font-mono text-[10px] text-sepia-600">esc</kbd>
             </div>
 
-            <div id="catalog-results" role="listbox" className="max-h-[46vh] overflow-y-auto py-2 custom-scrollbar">
+            <div id="catalog-results" role="listbox" aria-label={t('title')} className="max-h-[46vh] overflow-y-auto py-2 custom-scrollbar">
               {results.length === 0 && (
                 <p className="px-4 py-6 text-center text-sm italic text-sepia-600">{t('noResults')}</p>
               )}
@@ -315,6 +321,7 @@ export function CardCatalog() {
                       type="button"
                       id={r.id}
                       role="option"
+                      tabIndex={-1}
                       aria-selected={i === clamped}
                       onClick={() => go(r)}
                       onMouseMove={() => setActive(i)}

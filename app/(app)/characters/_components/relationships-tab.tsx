@@ -21,8 +21,8 @@ export function RelationshipsTab({ editForm, setEditForm, characters, currentCha
 
   return (
     <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2">
-      <label className="block text-xs font-medium text-sepia-600 uppercase tracking-wider mb-2">{t('generalNotesLabel')}</label>
-      <textarea
+      <label htmlFor="character-generalNotesLabel" className="block text-xs font-medium text-sepia-600 uppercase tracking-wider mb-2">{t('generalNotesLabel')}</label>
+      <textarea id="character-generalNotesLabel"
         value={editForm.relationships || ''}
         onChange={(e) => setEditForm({ ...editForm, relationships: e.target.value })}
         className="w-full h-24 bg-parchment-200 border border-sepia-300/50 rounded-lg px-4 py-3 text-sm text-sepia-600 font-sans resize-y focus:outline-none focus:ring-2 focus:ring-brass-400/40"
@@ -45,9 +45,10 @@ export function RelationshipsTab({ editForm, setEditForm, characters, currentCha
 
         <div className="space-y-3">
           {rels.map((rel, idx) => (
-            <div key={idx} className="bg-parchment-200 border border-sepia-300/50 rounded-xl p-4 flex gap-4 items-start">
-              <div className="w-1/3">
+            <div key={idx} className="bg-parchment-200 border border-sepia-300/50 rounded-xl p-4 flex flex-col gap-4 items-start">
+              <div className="w-full">
                 <select
+                  aria-label={t('selectCharacter')}
                   value={rel.targetId}
                   onChange={(e) => {
                     updateRels(rels.map((r, i) => (i === idx ? { ...r, targetId: e.target.value } : r)));
@@ -60,15 +61,16 @@ export function RelationshipsTab({ editForm, setEditForm, characters, currentCha
                   ))}
                 </select>
               </div>
-              <div className="w-2/3 space-y-3">
+              <div className="w-full space-y-3">
                 <div className="flex items-center gap-4">
-                  <div className="flex-1">
+                  <div className="min-w-0 flex-1">
                     <div className="flex justify-between text-xs text-sepia-600 mb-1">
                       <span>{t('trust', { value: rel.trustLevel })}</span>
                     </div>
                     <input
                       type="range"
                       min="0" max="100"
+                      aria-label={t('trust', { value: rel.trustLevel })}
                       value={rel.trustLevel}
                       onChange={(e) => {
                         updateRels(rels.map((r, i) => (i === idx ? { ...r, trustLevel: parseInt(e.target.value) } : r)));
@@ -76,13 +78,14 @@ export function RelationshipsTab({ editForm, setEditForm, characters, currentCha
                       className="w-full accent-forest-500"
                     />
                   </div>
-                  <div className="flex-1">
+                  <div className="min-w-0 flex-1">
                     <div className="flex justify-between text-xs text-sepia-600 mb-1">
                       <span>{t('tension', { value: rel.tensionLevel })}</span>
                     </div>
                     <input
                       type="range"
                       min="0" max="100"
+                      aria-label={t('tension', { value: rel.tensionLevel })}
                       value={rel.tensionLevel}
                       onChange={(e) => {
                         updateRels(rels.map((r, i) => (i === idx ? { ...r, tensionLevel: parseInt(e.target.value) } : r)));
@@ -93,6 +96,7 @@ export function RelationshipsTab({ editForm, setEditForm, characters, currentCha
                 </div>
                 <input
                   type="text"
+                  aria-label={t('dynamicsPlaceholder')}
                   value={rel.dynamics}
                   onChange={(e) => {
                     updateRels(rels.map((r, i) => (i === idx ? { ...r, dynamics: e.target.value } : r)));

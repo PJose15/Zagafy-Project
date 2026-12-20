@@ -2583,6 +2583,7 @@
     "prevPageAria": "Previous page",
     "nextPageAria": "Next page",
     "theme": {
+      "folio": "Folio",
       "light": "Light",
       "sepia": "Sepia",
       "dark": "Dark"
@@ -2769,8 +2770,8 @@
     "portalError": "Failed to open billing portal. Please try again."
   },
   "aiStatus": {
-    "title": "AI features are unavailable on this deployment.",
-    "body": "<code>GEMINI_API_KEY</code> isn't configured. Set it in your hosting provider's environment variables (and redeploy) to enable the assistant, coaching, publishing, and ingestion.",
+    "title": "AI analysis is unavailable right now.",
+    "body": "You can still write, edit and save your work.",
     "dismiss": "Dismiss"
   },
   "projectSwitcher": {

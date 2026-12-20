@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { AnimatePresence, motion } from 'motion/react';
@@ -20,6 +20,7 @@ type ReaderMode = 'print' | 'kindle' | 'audiobook';
 
 export default function ReaderPage() {
   const t = useTranslations('reader');
+  const nav = useTranslations('nav');
   const { state } = useStory();
   const router = useRouter();
   const [chapterIndex, setChapterIndex] = useState(0);
@@ -27,6 +28,7 @@ export default function ReaderPage() {
   const [issues, setIssues] = useState<ProseIssue[]>([]);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analyzedAt, setAnalyzedAt] = useState<number | null>(null);
+  const requestId = useRef(0);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
 
   const chapters = state.chapters.filter(ch => ch.canonStatus !== 'discarded');
@@ -43,14 +45,14 @@ export default function ReaderPage() {
   // CB-08: hydrate cached analysis when switching chapters so users see
   // results from prior sessions without clicking Analyze again.
   useEffect(() => {
-    if (!chapterId || !plainContent.trim()) {
-      setIssues([]);
-      setAnalyzedAt(null);
-      return;
-    }
-    let cancelled = false;
+    const request = ++requestId.current;
+    setIssues([]);
+    setAnalyzedAt(null);
+    setIsAnalyzing(false);
+    setAnalysisError(null);
+    if (!chapterId || !plainContent.trim()) return;
     readCachedAnalysis(chapterId, plainContent).then(cached => {
-      if (cancelled) return;
+      if (request !== requestId.current) return;
       if (cached) {
         setIssues(cached.issues);
         setAnalyzedAt(cached.analyzedAt);
@@ -61,28 +63,30 @@ export default function ReaderPage() {
     }).catch(() => {
       // A cache-read failure shouldn't crash the reader — fall back to no cached
       // analysis (the user can re-run it manually).
-      if (!cancelled) { setIssues([]); setAnalyzedAt(null); }
+      if (request === requestId.current) { setIssues([]); setAnalyzedAt(null); }
     });
-    return () => { cancelled = true; };
   }, [chapterId, plainContent]);
 
   const handleAnalyze = async () => {
     if (!chapter || !plainContent.trim()) return;
+    const request = ++requestId.current;
     setIsAnalyzing(true);
     setAnalysisError(null);
     try {
       const result = await getOrAnalyze(chapter.id, plainContent);
+      if (request !== requestId.current) return;
       setIssues(result.issues);
       setAnalyzedAt(result.analyzedAt);
     } catch {
-      setAnalysisError(t('analysisError'));
+      if (request === requestId.current) setAnalysisError(t('analysisError'));
     } finally {
-      setIsAnalyzing(false);
+      if (request === requestId.current) setIsAnalyzing(false);
     }
   };
 
   const handleChapterChange = (index: number) => {
     setChapterIndex(index);
+    document.querySelector('[data-testid="reader-layout"]')?.scrollIntoView({ block: 'start' });
     setIssues([]);
     setAnalyzedAt(null);
     setAnalysisError(null);
@@ -91,6 +95,7 @@ export default function ReaderPage() {
   if (chapters.length === 0) {
     return (
       <div className="min-h-screen bg-parchment-100 flex items-center justify-center">
+        <h1 className="sr-only">{nav('reader')}</h1>
         <EmptyState
           variant="manuscript"
           title={t('emptyTitle')}
@@ -104,6 +109,7 @@ export default function ReaderPage() {
   return (
     <FeatureErrorBoundary title={t('errorTitle')}>
     {/* M22: the reading ribbon lengthens as you make your way down the page */}
+    <h1 className="sr-only">{nav('reader')}</h1>
     <ReadingRibbon />
     <ReaderLayout
       chapters={chapters.map(ch => ({ id: ch.id, title: ch.title }))}
@@ -112,17 +118,18 @@ export default function ReaderPage() {
       onBack={() => router.push('/manuscript')}
       onAnalyze={handleAnalyze}
       isAnalyzing={isAnalyzing}
+      canAnalyze={!!plainContent.trim()}
       issues={issues}
       analyzedAt={analyzedAt}
     >
       {/* Mode tabs */}
-      <div className="flex justify-center gap-1 py-3 border-b border-sepia-300/20">
+      <div className="flex flex-wrap justify-center gap-1 py-3 border-b border-sepia-300/20">
         {(['print', 'kindle', 'audiobook'] as ReaderMode[]).map(m => (
           <button
             key={m}
             onClick={() => setMode(m)}
             aria-pressed={mode === m}
-            className={`px-4 py-1.5 text-sm rounded-lg transition-colors ${
+            className={`px-2 sm:px-4 min-h-11 py-1.5 text-sm rounded-lg transition-colors ${
               mode === m ? 'bg-sepia-300/40 text-sepia-900 font-medium' : 'text-sepia-600 hover:text-sepia-700'
             }`}
           >

@@ -197,10 +197,12 @@ export function WorkspaceHeader() {
   const f = useTranslations('folio');
   const { profile } = useProfile();
   const page = navItems.find(n => n.href === pathname);
+  const breadcrumb = page && (page.key === 'manuscript' && !state.chapters.length
+    ? t('manuscript') : pageLabel(page.key, t, f));
   return (
     <header className="workspace-header print:hidden">
       <Link href="/projects" title={f('library')}><BookOpen size={18}/><span>{state.title || f('newBook')}</span></Link>
-      {page && <span className="breadcrumb"> /　{t(page.key === 'write' ? 'manuscript' : page.key)}</span>}
+      {breadcrumb && <span className="breadcrumb"> /　{breadcrumb}</span>}
       <button aria-label={f('search')} onClick={() => window.dispatchEvent(new Event('zagafy:open-catalog'))}>
         <Search size={18}/><span>{f('search')} <kbd>⌘ K</kbd></span>
       </button>

@@ -24,7 +24,8 @@ export function RouteTitle() {
     } else {
       key = navItems.find(n => n.href !== '/' && (pathname === n.href || pathname.startsWith(n.href + '/')))?.key;
     }
-    document.title = key ? `${pageLabel(key, t, f)} · Zagafy` : 'Zagafy';
+    const label = pathname === '/genesis' ? f('setup') : key && pageLabel(key, t, f);
+    document.title = label ? `${label} · Zagafy` : 'Zagafy';
 
     // G3: keep a small most-recently-visited ledger for the Card Catalog.
     if (key && key !== 'settings') {

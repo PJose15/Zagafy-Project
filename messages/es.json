@@ -2583,6 +2583,7 @@
     "prevPageAria": "Página anterior",
     "nextPageAria": "Página siguiente",
     "theme": {
+      "folio": "Folio",
       "light": "Claro",
       "sepia": "Sepia",
       "dark": "Oscuro"
@@ -2769,8 +2770,8 @@
     "portalError": "No se pudo abrir el portal de facturación. Inténtalo de nuevo."
   },
   "aiStatus": {
-    "title": "Las funciones de IA no están disponibles en este despliegue.",
-    "body": "<code>GEMINI_API_KEY</code> no está configurada. Configúrala en las variables de entorno de tu proveedor de hosting (y vuelve a desplegar) para habilitar el asistente, el coaching, la publicación y la importación.",
+    "title": "El análisis con IA no está disponible ahora.",
+    "body": "Puedes seguir escribiendo, editando y guardando tu trabajo.",
     "dismiss": "Descartar"
   },
   "projectSwitcher": {

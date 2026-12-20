@@ -65,6 +65,7 @@ export function SessionMenu({ project, chapter, focus, ritual, changeFocus, canL
     setVolume(prefs.volume);
     setFocused(focus || (!opened.current && prefs.focus));
     setAudioError(false);
+    document.getElementById('draft-text')?.dispatchEvent(new Event('zagafy:pause'));
     dialog.current?.showModal();
     opened.current = true;
   }, [focus, prefs]);
@@ -129,14 +130,9 @@ export function SessionMenu({ project, chapter, focus, ritual, changeFocus, canL
       onClose={e => {
         setOpen(false);
         if (e.currentTarget.returnValue === 'desk') return;
-        // Native dialog focus restoration can leave the selection inside the
-        // toolbar even though the contenteditable is already the active element.
-        const editor = document.getElementById('draft-text');
-        const active = document.activeElement;
-        if (active === document.body || active?.matches('.session-trigger') ||
-            (active === editor && !editor?.contains(window.getSelection()?.focusNode ?? null))) {
-          editor?.dispatchEvent(new Event('zagafy:resume'));
-        }
+        // Resume the saved caret even when WebKit has already focused the
+        // editor and placed a new, collapsed selection at its start.
+        document.getElementById('draft-text')?.dispatchEvent(new Event('zagafy:resume'));
       }}>
       <div className="desk-line">
         <div className="small-caps"><Feather size={16}/>{t('session')}</div>

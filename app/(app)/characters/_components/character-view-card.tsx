@@ -41,6 +41,7 @@ interface CharacterViewCardProps {
   isAnalyzing: boolean;
   analysisResult?: string;
   onToggleExpand: () => void;
+  editDisabled?: boolean;
   onEdit: () => void;
   onDelete: () => void;
   onAnalyze: () => void;
@@ -53,6 +54,7 @@ export function CharacterViewCard({
   isAnalyzing,
   analysisResult,
   onToggleExpand,
+  editDisabled,
   onEdit,
   onDelete,
   onAnalyze,
@@ -115,6 +117,7 @@ export function CharacterViewCard({
           </div>
           <div className="flex items-center gap-2">
             <button
+              disabled={editDisabled}
               onClick={onEdit}
               className="relative min-h-11 min-w-11 grid place-items-center p-2 text-sepia-600 hover:text-brass-500 hover:bg-parchment-200 rounded-lg transition-colors"
               aria-label={t('editAria', { name: char.name })}

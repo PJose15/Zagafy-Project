@@ -4,6 +4,7 @@ import { useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { motion, AnimatePresence } from 'motion/react';
+import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { useStory } from '@/lib/store';
 import { blankChapter, canSetUp } from '@/lib/folio/chapters';
 import { writeUrl } from '@/lib/folio/bookmark';
@@ -40,10 +41,15 @@ export default function GenesisPage() {
   const [turnDirection, setTurnDirection] = useState(1);
   const [showSummary, setShowSummary] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
-  const [data, setData] = useState(() => ({
+  const [initial] = useState(() => ({
     ...createEmptyGenesis(),
     projectName: state.title === 'Untitled Project' ? '' : state.title,
   }));
+
+  const [data, setData] = useState<GenesisData>(initial);
+  const unsaved = useTranslations('unsavedChanges');
+  const dirty = data !== initial && !isCreating && canSetUp(state);
+  useUnsavedChanges(dirty);
 
   const currentStep = GENESIS_STEPS[stepIndex];
 
@@ -118,14 +124,16 @@ export default function GenesisPage() {
     });
   }, []);
 
-  const exitGenesis = useCallback(() => router.replace('/'), [router]);
+  const exitGenesis = () => {
+    if (!dirty || window.confirm(unsaved('confirmLeave'))) router.replace('/');
+  };
 
   // Import an existing manuscript instead of building from scratch. The import
   // page merges into the active project; this is the escape for writers who
   // already have a novel and shouldn't be forced to start from zero.
-  const goImport = useCallback(() => {
-    router.push('/import');
-  }, [router]);
+  const goImport = () => {
+    if (!dirty || window.confirm(unsaved('confirmLeave'))) router.push('/import');
+  };
 
   // World rules management
   const addWorldRule = useCallback(() => {

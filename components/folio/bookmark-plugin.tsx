@@ -12,7 +12,9 @@ export function BookmarkPlugin({ project, chapter }: { project: string; chapter:
     let mark = bookmarks(project).find(b => b.id === chapter);
     // Restore once, including an empty paragraph. A deleted or restructured
     // passage falls back to the chapter end without touching the document.
+    let paused = false;
     const resume = () => editor.update(() => {
+      paused = false;
       let node: LexicalNode | null = $getRoot();
       for (const index of mark?.path ?? []) {
         node = $isElementNode(node) ? node.getChildAtIndex(index) : null;
@@ -50,6 +52,7 @@ export function BookmarkPlugin({ project, chapter }: { project: string; chapter:
     // editor so the next mode doesn't resume at the previous style boundary.
     const root = editor.getRootElement();
     function captureCaret() {
+      if (paused) return;
       const selection = window.getSelection();
       const text = selection?.focusNode;
       if (!selection || !text || !root?.contains(text)) return;
@@ -63,11 +66,20 @@ export function BookmarkPlugin({ project, chapter }: { project: string; chapter:
         if ($isRangeSelection(range)) capture(range.focus.getNode(), range.focus.offset);
       });
     }
+    // WebKit can reset a contenteditable selection to zero while returning
+    // focus from a native dialog. Preserve the writer's last real selection.
+    function pause() {
+      captureCaret();
+      flush();
+      paused = true;
+    }
+    root?.addEventListener('zagafy:pause', pause);
     root?.addEventListener('zagafy:resume', resume);
     root?.addEventListener('blur', captureCaret, true);
     document.addEventListener('selectionchange', captureCaret);
     window.addEventListener('pagehide', flush);
     return () => {
+      root?.removeEventListener('zagafy:pause', pause);
       root?.removeEventListener('zagafy:resume', resume);
       root?.removeEventListener('blur', captureCaret, true);
       document.removeEventListener('selectionchange', captureCaret);

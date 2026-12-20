@@ -2,22 +2,24 @@
 
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { hasUnsavedForm } from '@/hooks/use-unsaved-changes';
 import { useStory } from '@/lib/store';
 import { CarvedHeader, ParchmentCard, ParchmentSelect, FeatureErrorBoundary } from '@/components/antiquarian';
 import { CharacterChatPanel } from '@/components/character-chat/character-chat-panel';
 
 function CharacterChatContent() {
   const t = useTranslations('characterChat');
+  const unsaved = useTranslations('unsavedChanges');
   const { state } = useStory();
   const [selectedCharacterId, setSelectedCharacterId] = useState<string | null>(null);
 
   const selectedCharacter = state.characters.find(c => c.id === selectedCharacterId);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 p-4 md:p-8 mx-auto max-w-5xl">
       <CarvedHeader title={t('title')} />
 
-      <ParchmentCard className="p-4">
+      {state.characters.length > 0 && <ParchmentCard padding="sm">
         <label
           htmlFor="character-chat-select"
           className="block text-xs text-sepia-600 font-mono uppercase tracking-widest mb-2"
@@ -27,7 +29,11 @@ function CharacterChatContent() {
         <ParchmentSelect
           id="character-chat-select"
           value={selectedCharacterId || ''}
-          onChange={(e) => setSelectedCharacterId(e.target.value || null)}
+          onChange={e => {
+            if (!hasUnsavedForm() || window.confirm(unsaved('confirmLeave'))) {
+              setSelectedCharacterId(e.target.value || null);
+            }
+          }}
         >
           <option value="">{t('choosePlaceholder')}</option>
           {state.characters.map(c => (
@@ -36,7 +42,7 @@ function CharacterChatContent() {
             </option>
           ))}
         </ParchmentSelect>
-      </ParchmentCard>
+      </ParchmentCard>}
 
       {state.characters.length === 0 && (
         <ParchmentCard variant="aged" className="p-6 text-center">
@@ -48,6 +54,7 @@ function CharacterChatContent() {
 
       {selectedCharacter && (
         <CharacterChatPanel
+          key={selectedCharacter.id}
           characterId={selectedCharacter.id}
           characterName={selectedCharacter.name}
         />

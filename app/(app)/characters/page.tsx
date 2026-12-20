@@ -7,6 +7,7 @@ import { Plus, Users } from 'lucide-react';
 import { IndexLink } from '@/components/story/story-index';
 import { entryKey, pruneReferences, removeEntry } from '@/lib/folio/story-index';
 import { useStory, Character } from '@/lib/store';
+import { useRecordSave } from '@/hooks/use-record-save';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { fadeUp, stagger } from '@/lib/animations';
 import { useConfirm } from '@/components/confirm-dialog';
@@ -27,6 +28,7 @@ export default function CharactersPage() {
   const [isNewItem, setIsNewItem] = useState(false);
   const [analyzingId, setAnalyzingId] = useState<string | null>(null);
   const [analysisResult, setAnalysisResult] = useState<Record<string, string>>({});
+  const { saving, commit, saveError, clearError } = useRecordSave();
   useUnsavedChanges(editingId !== null);
 
   const handleAnalyzeState = async (char: Character) => {
@@ -107,7 +109,7 @@ export default function CharactersPage() {
     setIsNewItem(true);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!editingId) return;
     if (!editForm.name?.trim()) return;
     const cleanedForm = {
@@ -117,12 +119,13 @@ export default function CharactersPage() {
     const updated = displayed.map((c) =>
       c.id === editingId ? { ...c, ...cleanedForm } : c
     );
-    setState(prev => pruneReferences({ ...prev, characters: updated as Character[] }));
+    if (!await commit(pruneReferences({ ...state, characters: updated as Character[] }))) return;
     setEditingId(null);
     setIsNewItem(false);
   };
 
   const handleCancel = () => {
+    clearError();
     setEditingId(null);
     setIsNewItem(false);
   };
@@ -180,7 +183,7 @@ export default function CharactersPage() {
                 <AnimatePresence mode="wait" initial={false}>
                 {isEditing ? (
                   <motion.div
-                    key="edit"
+                    key="edit" inert={saving} aria-busy={saving}
                     initial={{ opacity: 0, y: 6 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -6 }}
@@ -188,6 +191,7 @@ export default function CharactersPage() {
                   >
                     <CharacterEditForm
                       editForm={editForm}
+                      saveError={saveError}
                       setEditForm={setEditForm}
                       activeTab={activeTab}
                       setActiveTab={setActiveTab}
@@ -212,6 +216,7 @@ export default function CharactersPage() {
                       isAnalyzing={analyzingId === char.id}
                       analysisResult={analysisResult[char.id]}
                       onToggleExpand={() => setExpandedId(isExpanded ? null : char.id)}
+                      editDisabled={!!editingId}
                       onEdit={() => handleEditClick(char)}
                       onDelete={() => handleDelete(char.id)}
                       onAnalyze={() => handleAnalyzeState(char)}

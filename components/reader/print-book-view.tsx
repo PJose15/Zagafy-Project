@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { paginateTextWithOffsets, estimateReadingTime } from '@/lib/reader-utils';
@@ -17,7 +17,13 @@ interface PrintBookViewProps {
 export function PrintBookView({ title, content, issues }: PrintBookViewProps) {
   const t = useTranslations('readerView');
   const pages = useMemo(() => paginateTextWithOffsets(content), [content]);
-  const [currentPage, setCurrentPage] = useState(0);
+  const [requestedPage, setPage] = useState(0);
+  const currentPage = Math.max(0, Math.min(requestedPage, pages.length - 1));
+  const paper = useRef<HTMLDivElement>(null);
+  function turnPage(delta: number) {
+    setPage(currentPage + delta);
+    paper.current?.scrollIntoView({ block: 'start' });
+  }
   const readingTime = useMemo(() => estimateReadingTime(content), [content]);
 
   const page = pages[currentPage];
@@ -50,23 +56,22 @@ export function PrintBookView({ title, content, issues }: PrintBookViewProps) {
   return (
     <div className="flex flex-col items-center py-8 px-4" data-testid="print-book-view">
       {/* Book page */}
-      <ParchmentCard className="w-full max-w-[6in] min-h-[9in] p-[1.5in] texture-parchment relative overflow-hidden print:shadow-none print:border-none">
+      <ParchmentCard ref={paper} padding="none" className="reader-paper w-full max-w-[6in] texture-parchment relative overflow-hidden print:shadow-none print:border-none">
         {/* Wax-red ribbon in the margin — tracks how deep into the chapter
             the reader is; the bound book earns a ribbon (Kindle keeps its
             brass line). Decorative: progress is already announced by the
             page-of-total label below. */}
         <div
           aria-hidden="true"
-          className="ribbon-bookmark absolute top-0 left-[0.5in] w-3 pointer-events-none print:hidden"
+          className="ribbon-bookmark absolute top-0 left-2 sm:left-6 w-1.5 sm:w-2 pointer-events-none print:hidden"
           style={{ height: `${Math.max(12, ((currentPage + 1) / pages.length) * 88)}%` }}
         />
-        <h2 className="text-2xl font-serif text-sepia-900 mb-8 text-center" style={{ fontFamily: "'Playfair Display', serif" }}>
+        <h2 className="text-2xl font-serif text-sepia-900 mb-8 text-center">
           {title}
         </h2>
         <div
           // The chapter's opening page gets an illuminated drop cap
-          className={`font-serif text-sm text-sepia-900 leading-[1.8] whitespace-pre-wrap book-prose ${currentPage === 0 ? 'drop-cap ink-soak' : ''}`}
-          style={{ fontFamily: "'Playfair Display', serif", fontSize: '14px' }}
+          className={`font-serif text-lg text-sepia-900 leading-[1.65] whitespace-pre-wrap book-prose ${currentPage === 0 ? 'drop-cap ink-soak' : ''}`}
         >
           {pageIssues.length > 0 ? (
             <ProseAnnotations text={pageText} issues={pageIssues} />
@@ -83,20 +88,20 @@ export function PrintBookView({ title, content, issues }: PrintBookViewProps) {
       {/* Controls */}
       <div className="flex items-center gap-4 mt-4">
         <button
-          onClick={() => setCurrentPage(p => Math.max(0, p - 1))}
+          onClick={() => turnPage(-1)}
           disabled={currentPage === 0}
-          className={`p-2 rounded ${currentPage === 0 ? 'text-sepia-500 opacity-60 cursor-not-allowed' : 'text-sepia-600 hover:text-sepia-800'}`}
+          className={`p-3 rounded ${currentPage === 0 ? 'text-sepia-500 opacity-60 cursor-not-allowed' : 'text-sepia-600 hover:text-sepia-800'}`}
           aria-label={t('prevPageAria')}
         >
           <ChevronLeft size={20} />
         </button>
-        <span className="text-sm text-sepia-600">
+        <span aria-live="polite" className="text-center text-sm text-sepia-600">
           {t('pageOf', { current: currentPage + 1, total: pages.length, readTime: readTimeLabel })}
         </span>
         <button
-          onClick={() => setCurrentPage(p => Math.min(pages.length - 1, p + 1))}
+          onClick={() => turnPage(1)}
           disabled={currentPage >= pages.length - 1}
-          className={`p-2 rounded ${currentPage >= pages.length - 1 ? 'text-sepia-500 opacity-60 cursor-not-allowed' : 'text-sepia-600 hover:text-sepia-800'}`}
+          className={`p-3 rounded ${currentPage >= pages.length - 1 ? 'text-sepia-500 opacity-60 cursor-not-allowed' : 'text-sepia-600 hover:text-sepia-800'}`}
           aria-label={t('nextPageAria')}
         >
           <ChevronRight size={20} />

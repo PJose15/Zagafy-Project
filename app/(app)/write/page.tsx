@@ -240,6 +240,7 @@ function Draft({ chapter }: { chapter: Chapter }) {
             <MoreHorizontal size={21}/>
           </button>
         </div>
+        <h1 className="sr-only">{chapter.title || t('chapter', { number })}</h1>
         <div className="draft-heading">
           <span className="ribbon" aria-hidden="true">✦</span>
           <label className="small-caps">{t('chapter', { number })}

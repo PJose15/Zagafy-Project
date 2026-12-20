@@ -3,6 +3,12 @@
 import { useEffect } from 'react';
 import { useTranslations } from 'next-intl';
 
+// Programmatic navigation (for example the card catalog) bypasses anchor clicks.
+let activeForms = 0;
+export function hasUnsavedForm() {
+  return activeForms > 0;
+}
+
 /**
  * Warns the user before navigating away when there are unsaved changes.
  * Uses the browser's beforeunload event for tab close/reload, plus a
@@ -45,9 +51,11 @@ export function useUnsavedChanges(hasUnsavedChanges: boolean, includeSearch = fa
       }
     };
 
+    activeForms++;
     window.addEventListener('beforeunload', handler);
     document.addEventListener('click', clickHandler, true);
     return () => {
+      activeForms--;
       window.removeEventListener('beforeunload', handler);
       document.removeEventListener('click', clickHandler, true);
     };

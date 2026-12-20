@@ -16,7 +16,13 @@ export function mergeCharacterSession(old: CharacterChatSession, next: Character
   const messages = new Map(old.messages.map(m => [m.id,m]));
   for (const message of next.messages) { if (!messages.has(message.id)) messages.set(message.id,message); }
   const newer=next.updatedAt>=old.updatedAt ? next : old;
-  return { ...old, ...newer, clearedAt, messages: [...messages.values()].filter(m => !clearedAt || m.timestamp > clearedAt).sort((a,b)=>a.timestamp.localeCompare(b.timestamp)||a.id.localeCompare(b.id)) };
+  // A quick reply can share a millisecond with its prompt. UUID order alone
+  // would then put the response first on some reloads or cross-device merges.
+  const ordered = [...messages.values()]
+    .filter(m => !clearedAt || m.timestamp > clearedAt)
+    .sort((a, b) => a.timestamp.localeCompare(b.timestamp) ||
+      (a.role === b.role ? a.id.localeCompare(b.id) : a.role === 'user' ? -1 : 1));
+  return { ...old, ...newer, clearedAt, messages: ordered };
 }
 export async function mutateCharacterRecord(id: string, kind: string, mutate: (old: unknown) => unknown, projectId = getActiveProjectId()): Promise<void> {
   const key=`zagafy_character_pending:${projectId}:${id}`;

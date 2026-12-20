@@ -525,3 +525,50 @@ body:has(.writing[data-focus=true]) :is(.folio-side,.folio-bottom,.workspace-hea
   .flow-actions{justify-content:center;gap:2px}
   .flow-actions>button{padding-inline:6px}
 }
+
+/* Brass fills stay light in Lamplight. Keep the engraved lettering dark. */
+body[data-folio=night] .brass-sweep { color: #281706 }
+body[data-folio] .reader-room { overflow-wrap: anywhere }
+.reader-room .reader-paper {
+  min-height: min(9in, 74svh);
+  padding: clamp(32px, 6vw, 64px) clamp(22px, 7vw, 68px) 64px;
+  scroll-margin-top: 12px;
+}
+.reader-room :is(button, select):focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: 2px;
+}
+.reader-room :is([data-testid="kindle-view"] button, [data-testid="kindle-view"] select) { min-height: 44px }
+.reader-room [data-testid="kindle-view"] :focus-visible { outline-color: currentColor }
+.reader-room [data-theme="dark"] { color-scheme: dark }
+.reader-room :is([data-theme="light"], [data-theme="sepia"]) { color-scheme: light }
+.reader-room .reader-controls select { max-width: 32rem }
+.record-error { padding:12px 14px; background:var(--wash); color:var(--ink); border-inline-start:3px solid var(--action); font-size:15px }
+.character-form { container-type: inline-size }
+.character-form :is(button, select) { min-height: 42px }
+.character-form :is(input,select,textarea) { max-width: 100% }
+@container (max-width: 480px) {
+  .character-form [role=tablist] { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); overflow:visible }
+  .character-form [role=tab] { white-space:normal; justify-content:center; padding:8px 3px; font-size:13px; overflow-wrap:anywhere }
+  .character-form [role=tab] svg { display:none }
+  .character-form .grid-cols-1 { grid-template-columns:minmax(0,1fr) }
+}
+@media (max-width: 639px) {
+  .reader-controls > div:first-child { flex-basis:100% }
+  .reader-controls > div:last-child, .reader-controls > div:last-child button { width:100% }
+  .reader-turn { display:grid; grid-template-columns:1fr 1fr }
+  .reader-turn span { grid-column:1/-1; grid-row:1 }
+  .reader-turn button:last-child { justify-self:end }
+  header > div:has(> .chapter-actions) { width:100% }
+  .chapter-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); width:100% }
+  .chapter-actions button:last-child { grid-column:1/-1 }
+  .chapter-tools { width:100%; justify-content:space-between }
+  :is(.chapter-actions,.chapter-tools,.record-actions,.chapter-form .format-strip) button:not(.touch-only) {
+    display:inline-flex; align-items:center; justify-content:center; min-width:44px; min-height:44px;
+  }
+  .chapter-form .format-strip { padding:4px; gap:2px }
+  .record-actions { gap:8px }
+  .record-actions > :is(div:first-child,label) { flex-basis:100%; min-width:0 }
+  .record-actions > .flex-1 { display:none }
+  .record-actions button { flex:1 1 auto; padding-inline:10px }
+}
