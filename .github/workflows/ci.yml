@@ -96,3 +96,17 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 14
+
+  recovery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install the same backup tools plus the isolated PostgreSQL server
+        run: bash scripts/backup/install-tools.sh rehearsal
+      - name: Restore a synthetic manuscript after simulated loss
+        run: bash scripts/rehearse-recovery.sh

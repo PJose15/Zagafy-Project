@@ -11,7 +11,7 @@
 | Billing | A signed Stripe test fixture passed through the webhook and database transaction. Replay left one event and one upgrade. The staging checks rejected live keys and events. | Stripe subscription lookup and mail delivery were simulated. No Checkout payment submitted. |
 | AI | Route tests exercised quota, helper grants and failure paths. Staging checks reject absent provider configuration. | No live Gemini or Anthropic response observed. |
 | Browser recovery | A synthetic offline edit was saved, exported, opened in a different phone-sized browser context and compared after reload in Chrome and WebKit. English and accented Spanish text were preserved. | This is recovery from an author-held JSON file. |
-| Backup safeguards | Local command fixtures exercised export failure, corrupted readback, verified upload and selective pruning. | An actual offsite object still needs to be restored. |
+| Backup safeguards | The encrypted staging export restored into a disposable cluster. Tests cover failed uploads, corrupt reads, missing monitor acknowledgements and protection of older objects. | An actual offsite object still needs to be restored. |
 
 The full local suite passed 3,144 tests in 236 files. ESLint, TypeScript and the optimized build passed. The dependency audit reported zero vulnerabilities in the tested installation. The local build used cached font files. Hosted APIs correctly refused an export with authentication unconfigured. With explicit local-only embed mode the browser run passed 55 Chrome checks and 20 selected WebKit checks, including real PDF, Word and EPUB downloads in Chrome. Automated desktop Bindery and phone Lamplight scans found zero issues in 68 views. Browser emulation and automated accessibility checks cover only part of the mobile and assistive experience.
 
@@ -31,6 +31,13 @@ On 20 December 2026 UTC, isolated Chrome and phone-sized WebKit profiles ran the
 - The pre-incident point was 00:37:12 UTC. The synthetic chapter was damaged at 00:37:30. A separate point-in-time branch matched the prior fingerprint across 13 records, including the eight migrations. A fresh WebKit profile read the restored text and named version. Chrome received its next revision by 00:41:05. The test branches were removed. There was no production cutover.
 - The [local PostgreSQL rehearsal](BACKUP.md#local-recovery-rehearsal) passed with a generated archive and an empty restore target. The local object store substitute does not verify a scheduled upload, retention or retrieval from R2.
 - Chrome and WebKit recovered an interrupted save and restored a JSON backup into a clean profile. WebKit's simulated offline switch blocked a service worker navigation. The full notebook test passed with the local origin disconnected instead, including reload and reimport. Physical devices and independent signed-in sessions on the hosted preview still need validation.
+
+## Phase 13C staging backup validation
+
+- On December 20, 2026 the dedicated staging reader had SELECT on all 15 tables and no table writes or administrator membership. PostgreSQL 18.7 connected over verified TLS. Source fingerprints before and after the export matched.
+- The encrypted staging archive restored into a fresh local cluster with TCP disabled. All 15 tables matched the source, the eight migration hashes matched the repository and the recovered database accepted a new revision. The test excluded service cutover and offsite retrieval.
+- A synthetic manuscript went through the AWS CLI and a local S3 emulator. Recovery rejected a wrong identity, altered digest and truncated ciphertext. The prior object survived. This is separate from the staging data drill.
+- The [staging backup workflow](BACKUP.md) stays in draft until launch. Verify actual R2 storage, retention, separate recovery key custody, a retrieved archive, two scheduled jobs and receipt of failure, missed-run and recovery notifications before relying on it.
 
 ## Required evidence before launch
 

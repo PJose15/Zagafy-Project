@@ -1,64 +1,32 @@
 #!/usr/bin/env bash
-# Phase 5.12 — Weekly logical Postgres backup to Cloudflare R2 (or S3).
-#
-# Usage:
-#   DATABASE_URL="postgresql://..." R2_BUCKET="zagafy-backups" \
-#   R2_ENDPOINT="https://<account>.r2.cloudflarestorage.com" \
-#   AWS_ACCESS_KEY_ID="..." AWS_SECRET_ACCESS_KEY="..." \
-#   ./scripts/backup-db.sh
-#
-# Requires: pg_dump, gzip, aws CLI (works with R2 via --endpoint-url).
-# Scheduled via .github/workflows/backup.yml (weekly cron).
-
+# Staging only. Never delete older objects or upload a plaintext dump.
 set -euo pipefail
-
-: "${DATABASE_URL:?DATABASE_URL is required}"
-: "${R2_BUCKET:?R2_BUCKET is required}"
-: "${R2_ENDPOINT:?R2_ENDPOINT is required (e.g. https://<account>.r2.cloudflarestorage.com)}"
-
-TIMESTAMP=$(date -u +"%Y-%m-%dT%H%M%SZ")
-FILENAME="zagafy-backup-${TIMESTAMP}.sql.gz"
 umask 077
-TMPFILE=$(mktemp "${TMPDIR:-/tmp}/zagafy-db.XXXXXXXX")
-trap 'rm -f -- "$TMPFILE"' EXIT
+fail() { echo "[backup] $1" >&2; exit 1; }
+: "${R2_BUCKET:?Missing private R2 bucket}" "${AWS_ACCESS_KEY_ID:?Missing R2 access key}" "${AWS_SECRET_ACCESS_KEY:?Missing R2 secret}"
+[[ "$R2_BUCKET" =~ ^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$ ]] || fail 'Invalid bucket.'
+[[ ${R2_ENDPOINT:-} =~ ^https://[0-9a-f]{32}\.r2\.cloudflarestorage\.com$ ]] || fail 'Use the R2 account endpoint.'
+work=$(mktemp -d "${TMPDIR:-/tmp}/zagafy-db.XXXXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+started=$(date -u +%Y%m%dT%H%M%SZ)
+tier=frequent
+if [[ "${started:9:2}" == 03 ]]; then tier=daily; fi
+archive="$work/database.dump.age"
+env -u AWS_ACCESS_KEY_ID -u AWS_SECRET_ACCESS_KEY bash "$(dirname "$0")/backup/export.sh" "$archive"
+unset PGPASSFILE PGPASSWORD PGHOST DATABASE_URL
+sha=$(shasum -a 256 < "$archive")
+digest=${sha%% *}
+object="staging/v1/$tier/$started-$digest.dump.age"
 
-echo "[backup] Starting logical export at ${TIMESTAMP}"
-
-# 1. pg_dump → gzip
-pg_dump "${DATABASE_URL}" --no-owner --no-privileges --clean --if-exists \
-  | gzip > "${TMPFILE}"
-
-gzip -t "$TMPFILE"
-SIZE=$(du -h "${TMPFILE}" | cut -f1)
-echo "[backup] Dump complete: ${FILENAME} (${SIZE})"
-
-# 2. Upload to R2/S3
-aws s3 cp "${TMPFILE}" "s3://${R2_BUCKET}/weekly/${FILENAME}" \
-  --endpoint-url "${R2_ENDPOINT}"
-
-# A successful upload alone does not demonstrate that the object can be read.
-# Verify before pruning. The readback is streamed and never written to disk.
-LOCAL_SHA=$(shasum -a 256 < "$TMPFILE")
-REMOTE_SHA=$(aws s3 cp "s3://${R2_BUCKET}/weekly/${FILENAME}" - \
-  --endpoint-url "${R2_ENDPOINT}" | shasum -a 256)
-if [[ "$LOCAL_SHA" != "$REMOTE_SHA" ]]; then
-  echo "[backup] Uploaded object failed verification. Older backups retained." >&2
-  exit 1
-fi
-echo "[backup] Verified ${FILENAME} SHA-256 ${LOCAL_SHA%% *}"
-
-# 3. Prune backups older than 90 days (keep ~13 weekly backups)
-CUTOFF=$(date -u -d "90 days ago" +"%Y-%m-%dT" 2>/dev/null || date -u -v-90d +"%Y-%m-%dT" 2>/dev/null || echo "")
-if [ -n "${CUTOFF}" ]; then
-  echo "[backup] Pruning backups older than ${CUTOFF}"
-  aws s3 ls "s3://${R2_BUCKET}/weekly/" --endpoint-url "${R2_ENDPOINT}" \
-    | awk '{print $4}' \
-    | while read -r key; do
-        if [[ "$key" =~ ^zagafy-backup-[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{6}Z\.sql\.gz$ && "$key" < "zagafy-backup-${CUTOFF}" ]]; then
-          aws s3 rm "s3://${R2_BUCKET}/weekly/${key}" --endpoint-url "${R2_ENDPOINT}"
-          echo "[backup] Deleted old backup: ${key}"
-        fi
-      done
-fi
-
-echo "[backup] Done."
+export AWS_REGION=auto AWS_DEFAULT_REGION=auto AWS_PAGER='' AWS_EC2_METADATA_DISABLED=true
+export AWS_REQUEST_CHECKSUM_CALCULATION=when_required AWS_RESPONSE_CHECKSUM_VALIDATION=when_required
+r2() { aws s3api "$@" --bucket "$R2_BUCKET" --endpoint-url "$R2_ENDPOINT" 2>"$work/aws.log"; }
+# Bound this dedicated bucket. R2's account-wide allowance must be checked separately.
+used=$(r2 list-objects-v2 --query 'sum(Contents[].Size || `[]`)' --output json) || fail 'Cannot check storage usage.'
+bytes=$(wc -c < "$archive")
+[[ "$used" =~ ^[0-9]+$ ]] && (( bytes > 0 && bytes <= 1000000000 && used + bytes <= 9000000000 )) || fail 'Storage budget exceeded or unavailable.'
+r2 put-object --key "$object" --body "$archive" --if-none-match '*' >/dev/null || fail 'Upload failed.'
+r2 get-object --key "$object" "$work/download" >/dev/null || fail 'Readback failed.'
+remote=$(shasum -a 256 < "$work/download")
+[[ "$remote" == "$sha" ]] || fail 'Readback checksum mismatch.'
+echo "[backup] Verified $object SHA-256 $digest"

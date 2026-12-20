@@ -22,3 +22,11 @@ loadtest/*.json
 
 # Per-developer Claude Code state.
 .claude/
+
+# Database archives, reader credentials and recovery keys are never source files.
+*.dump
+*.dump.age*
+*.agekey
+*.pgpass
+*.pgpass.age
+*.sql.gz
