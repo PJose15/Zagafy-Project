@@ -68,7 +68,14 @@ export async function preserveDeletionRecovery(projectId: string, records: unkno
   const state = JSON.parse(story.data);
   const rows = await db.chapters.where('projectId').equals(projectId).toArray();
   const refs = Array.isArray(state.chapters) ? state.chapters : [];
-  const chapters = rows.map(row => ({ ...refs.find((ref: { id: string }) => ref.id === row.id), ...row }));
+  // IndexedDB returns primary-key order. Recover the author's reading order,
+  // keeping any unreferenced rows at the end for manual salvage.
+  const order = new Map<string, number>();
+  refs.forEach((ref: { id: string }, index: number) => order.set(ref.id, index));
+  rows.sort((a, b) => (order.get(a.id) ?? refs.length) - (order.get(b.id) ?? refs.length));
+  const chapters = rows.map(({ id, title, summary, content, canonStatus, source }) => ({
+    ...refs[order.get(id) ?? -1], id, title, summary, content, canonStatus, source,
+  }));
   await db.storySnapshots.put({ recoveryProtected: true, id: crypto.randomUUID(), storyId: projectId, name: 'Cloud deletion recovery (local only)',
     description: 'Local manuscript and removed history preserved before applying a cloud deletion. Export recovery for the raw history records.',
     createdAt: Date.now(), chapterCount: chapters.length, wordCount: chapters.reduce((sum, row) => sum + wordCount(row.content), 0),

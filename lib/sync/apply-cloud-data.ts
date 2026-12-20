@@ -14,15 +14,24 @@ export const cloudTables = () => [dexieDb.stories, dexieDb.chapters, dexieDb.cha
 export async function applyCloudData(data: PullResponse, projectId: string): Promise<Record<string, number>> {
   const recovery = data.storyDeletedAt || data.tombstones?.length ? capturePendingRecovery(projectId) : [];
   const result = await dexieDb.transaction('rw', cloudTables(), async () => {
-    await preservePendingRecovery(projectId, recovery);
     const counts: Record<string, number> = {};
+    const meta = await dexieDb.syncMeta.get(projectId);
+    // A removed or rebound project must never be recreated by a late pull.
+    if (!meta?.serverStoryId || (data.storyId && meta.serverStoryId !== data.storyId)) {
+      throw new Error('Cloud project binding changed during download');
+    }
+    // Another tab can finish a newer pull while this response is in flight.
+    if (!data.storyDeletedAt && meta?.lastPulledAt && Date.parse(data.serverTimestamp) < Date.parse(meta.lastPulledAt)) {
+      return counts;
+    }
+    await preservePendingRecovery(projectId, recovery);
     if (data.storyDeletedAt) {
       await markCloudProjectDeleted(projectId, data.storyId, data.storyDeletedAt);
       return { cloudProjectDeleted: 1 };
     }
     if (data.tombstones?.length) counts.deleted = await applyDeletionReceipts(data.tombstones, projectId);
     // A malformed/stale payload cannot resurrect a receipt already accepted.
-    const deleted = (await dexieDb.syncMeta.get(projectId))?.serverDeletedEntities ?? {};
+    const deleted = (data.tombstones?.length ? await dexieDb.syncMeta.get(projectId) : meta)?.serverDeletedEntities ?? {};
     const typedRows = [ ['chapter', data.chapters], ['chapterVersion', data.chapterVersions],
       ['storySnapshot', data.storySnapshots], ['session', data.sessions], ['chatMessage', data.chatMessages],
       ['writerInsight', data.writerInsights], ['comment', data.comments ?? []] ] as const;
@@ -38,11 +47,14 @@ export async function applyCloudData(data: PullResponse, projectId: string): Pro
       [data.writerInsights, dexieDb.writerInsights],
       [data.comments ?? [], dexieDb.comments],
     ] as const;
+    const newerChapters = new Set<string>();
     for (const [rows, table] of scoped) {
       for (const row of rows) {
         if (typeof row.id !== 'string' || !row.id) throw new Error('Invalid cloud record');
         const existing = await table.get(row.id);
         if (existing && existing.projectId !== projectId) throw new Error('Cloud record belongs to another local project');
+        if (table === dexieDb.chapters && existing && 'version' in existing && typeof existing.version === 'number' &&
+            (typeof row.version !== 'number' || row.version < existing.version)) newerChapters.add(row.id);
       }
     }
     for (const row of data.storySnapshots) {
@@ -77,7 +89,9 @@ export async function applyCloudData(data: PullResponse, projectId: string): Pro
     const storyDirty = pending.some(e => e.entityType === 'story');
 
     // Apply story state (skip if a local story edit is pending — see dirty guard)
-    if (data.story?.state && !storyDirty) {
+    const storyVersion = meta?.serverStoryVersion ?? 0;
+    if (data.story?.state && !storyDirty && (!storyVersion ||
+        (typeof data.story.version === 'number' && data.story.version >= storyVersion))) {
       const state = data.story.state as Record<string, unknown>;
       // Merge server state into local Dexie story blob
       const existingStory = await dexieDb.stories.get(projectId);
@@ -110,7 +124,7 @@ export async function applyCloudData(data: PullResponse, projectId: string): Pro
     if (data.chapters.length > 0) {
       let appliedChapters = 0;
       for (const ch of data.chapters) {
-        if (pendingChapterIds.has(ch.id as string)) continue;
+        if (pendingChapterIds.has(ch.id as string) || newerChapters.has(ch.id as string)) continue;
         await dexieDb.chapters.put({
           id: ch.id as string,
           projectId,
@@ -267,6 +281,6 @@ export async function applyCloudData(data: PullResponse, projectId: string): Pro
     await updateSyncMeta({ lastPulledAt: data.serverTimestamp }, projectId);
     return counts;
   });
-  recovery.forEach(capture => capture.committed());
+  if (Object.keys(result).length) recovery.forEach(capture => capture.committed());
   return result;
 }

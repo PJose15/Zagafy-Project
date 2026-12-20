@@ -23,7 +23,7 @@ self.addEventListener('fetch', event => {
   if (url.origin !== self.location.origin) return;
   if (assets.includes(url.pathname)) {
     event.respondWith(caches.open(CACHE).then(async cache => (await cache.match(url.pathname)) || fetch(request)));
-  } else if (request.mode === 'navigate' && ['/', '/write', '/versions', '/flow'].includes(url.pathname)) {
+  } else if (request.mode === 'navigate' && ['/', '/write', '/manuscript', '/versions', '/flow'].includes(url.pathname)) {
     event.respondWith(fetch(request).catch(async () => {
       const cache = await caches.open(CACHE);
       const page = await cache.match('/offline.html');

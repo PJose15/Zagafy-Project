@@ -101,6 +101,20 @@
     "failed": "Couldn’t prepare the file. Check your save status and try again."
   },
   "protection": {
+    "cloud": {
+      "title": "Cloud sync",
+      "syncNow": "Sync now",
+      "checking": "Checking for changes…",
+      "removed": "This book was removed from the cloud. Download a backup to keep your local copy.",
+      "pending": "Changes are waiting to upload. Keep this tab open until sync finishes.",
+      "clear": "No changes waiting to upload on this device.",
+      "localOnly": "No cloud copy confirmed yet.",
+      "unknown": "Couldn’t check the upload queue. Download a backup before leaving.",
+      "saveFailed": "Save failed. Keep this tab open and download a backup.",
+      "offline": "Offline. Local changes will sync when you reconnect and open this book.",
+      "error": "Sync paused. Check your connection and access to this book, then try again.",
+      "conflict": "Another device changed this book. Review the recovery copy below before you continue."
+    },
     "title": "Version history",
     "offline": "Offline",
     "local": "Saved on this device",

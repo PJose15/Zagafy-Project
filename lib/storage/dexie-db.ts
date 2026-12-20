@@ -109,6 +109,7 @@ export interface DexieWriterInsight {
 // ─── Phase 5.4 — Sync engine tables ───
 
 export interface DexieSyncQueueEntry {
+  baseVersion?: number;
   id: string;
   projectId?: string;
   entityType: string;

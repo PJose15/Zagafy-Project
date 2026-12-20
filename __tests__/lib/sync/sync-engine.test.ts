@@ -26,7 +26,7 @@ vi.mock('@/lib/storage/dexie-db', () => ({
   db: {
     transaction: vi.fn(async (_mode, _tables, callback) => callback()),
     syncQueue: {},
-    syncMeta: { get: vi.fn(async () => undefined) },
+    syncMeta: { get: vi.fn(async () => ({ serverStoryId: 'server-story-1' })) },
     stories: {
       get: vi.fn(async () => ({
         id: 'current',

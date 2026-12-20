@@ -9,6 +9,14 @@ The service targets a recovery point within one hour and a return to service wit
 - The [export script](../scripts/backup-db.sh) uses a private temporary file, checks gzip integrity and compares SHA-256 of the downloaded stream against the local dump. It prunes only matching weekly filenames older than 90 days after successful readback. Keep the digest and job ID in the private operations log. Alert on failed jobs and stale or missing objects.
 - Limit dump access as strictly as the source database. Restrict retention and rehearse restoration quarterly and after database changes. Local unsynced edits need an author-held JSON backup. Stripe, authentication, analytics and deployment settings have separate recovery procedures.
 
+## Local recovery rehearsal
+
+Run `bash scripts/rehearse-recovery.sh` as an unprivileged user with the PostgreSQL server and client programs on PATH, plus gzip and shasum. The rehearsal was tested with PostgreSQL 18.7. For a hosted database, use [pg_dump](https://www.postgresql.org/docs/18/app-pgdump.html) from the same major version as the server or newer. Check the actual client in the scheduled job before relying on its backups.
+
+The script starts a new cluster with TCP disabled and a private Unix socket. It migrates an empty database, writes a synthetic two-chapter book, runs the export script with a local stand-in for object storage and rejects a substituted archive. It then removes the synthetic source book, loads the verified backup into a separate empty database and compares seven tables, including access grants, version history and deletion receipts. A final write confirms the recovered chapter can advance. The temporary cluster and files are removed on exit.
+
+Record the exact revision, PostgreSQL version and result. This checks the dump and restore path. Verify a real offsite object separately using the incident procedure below.
+
 ## Drill or incident
 
 1. Record the incident time, previous good deployment, migration ledger, last known good write and affected systems. For an incident, coordinate a write freeze before cutover. Preserve the current database.

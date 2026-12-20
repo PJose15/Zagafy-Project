@@ -84,7 +84,8 @@ export async function commitBook(project: string, defaults: StoryState, base: St
 
     const changes: DexieSyncQueueEntry[] = [];
     function queue(entityType: 'story' | 'chapter', entityId: string, op: 'upsert' | 'delete') {
-      changes.push({ id: crypto.randomUUID(), projectId: project, entityType, entityId, op, timestamp: now });
+      const baseVersion = op === 'delete' ? byId.get(entityId)?.version ?? 0 : undefined;
+      changes.push({ id: crypto.randomUUID(), projectId: project, entityType, entityId, op, timestamp: now, baseVersion });
     }
 
     const writes: DexieChapter[] = [];
@@ -121,6 +122,11 @@ export async function commitBook(project: string, defaults: StoryState, base: St
 // Only move ids that collide, preserving the scene-to-chapter links.
 export async function prepareImport(book: StoryState, project: string) {
   validateBook(book);
+  // Local forensic records belong in the downloaded recovery file only.
+  // Do not include removed history or private conversations in a story push.
+  book = { ...book };
+  Reflect.deleteProperty(book, 'deletionRecoveryRecords');
+  Reflect.deleteProperty(book, 'chatRecoveryRecords');
   const rows = await db.chapters.bulkGet(book.chapters.map(ch => ch.id));
   const replacements = new Map<string, string>();
   const deleted = (await db.syncMeta.get(project))?.serverDeletedEntities;

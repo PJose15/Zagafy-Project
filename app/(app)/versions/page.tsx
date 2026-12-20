@@ -12,7 +12,9 @@ import {
   type SnapshotMetadata,
 } from '@/lib/snapshot';
 import { downloadBook, rescues, removeRescue, RESCUE_CHANGED } from '@/lib/protection/rescue';
-import { validateBook } from '@/lib/protection/ledger';
+import { prepareImport, validateBook } from '@/lib/protection/ledger';
+import { useSync } from '@/lib/sync/sync-context';
+import { CloudStatus } from '@/components/protection/cloud-status';
 import { SaveMark } from '@/components/protection/save-mark';
 import { OfflineNotebook } from '@/components/protection/offline-notebook';
 import { FeatureErrorBoundary } from '@/components/antiquarian';
@@ -30,6 +32,8 @@ function HistoryPage() {
   const { projectId, state, saveNow, restoreBook, savedAt } = useStory();
   const t = useTranslations('protection');
   const v = useTranslations('versions');
+  const { status } = useSync();
+  const refreshing = status === 'pulling' || status === 'pushing';
   const locale = useLocale();
   const [entries, setEntries] = useState<Entry[]>([]);
   const [filter, setFilter] = useState('all');
@@ -63,10 +67,10 @@ function HistoryPage() {
   }, [projectId, t]);
 
   useEffect(() => {
-    void refresh();
+    if (!refreshing) void refresh();
     window.addEventListener(RESCUE_CHANGED, refresh);
     return () => window.removeEventListener(RESCUE_CHANGED, refresh);
-  }, [refresh, savedAt]);
+  }, [refresh, savedAt, refreshing]);
 
   const named = entries.filter(entry => !entry.rescue && !entry.kind);
   const list = filter === 'all' ? entries : filter === 'named' ? named : entries.filter(entry => entry.kind);
@@ -138,7 +142,9 @@ function HistoryPage() {
           else chapters.splice(book.chapters.indexOf(older), 0, older);
           target = { ...state, chapters };
         }
-        await restoreBook(target);
+        // A removed cloud chapter needs a new ID. Keep the original receipt
+        // so reconnecting devices cannot resurrect the old revision.
+        await restoreBook(await prepareImport(target, projectId));
         if (item.rescue && action === 'whole') removeRescue(item.id);
         setFilter('all'); setSelected(''); setNotice(t('restored'));
       }
@@ -169,6 +175,7 @@ function HistoryPage() {
     <section className="vault-note">
       <ShieldCheck size={25}/><div><p>{t('intro')}</p><Link className="practice-link" href="/settings#restore-file">{t('import')} →</Link></div>
     </section>
+    <CloudStatus/>
     <div className="vault-status" role="status">{notice}</div>
     {error && <p role="alert">{error}</p>}
     <div className="history-grid" id="recovery">

@@ -18,6 +18,8 @@ export type SyncEntityType =
 
 /** A recorded local mutation waiting to be pushed to the server. */
 export interface SyncQueueEntry {
+  /** Last cloud chapter revision seen before an offline removal. */
+  baseVersion?: number;
   /** Auto-generated queue ID (not the entity ID). */
   id: string;
   entityType: SyncEntityType;
@@ -30,6 +32,8 @@ export interface SyncQueueEntry {
 
 /** A delta sent to the server during push. */
 export interface SyncDelta {
+  /** A chapter delete must not remove a newer revision. */
+  baseVersion?: number;
   entityType: SyncEntityType;
   entityId: string;
   op: 'upsert' | 'delete';

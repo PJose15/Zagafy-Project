@@ -27,6 +27,8 @@ function validPush(value: unknown): value is PushRequest {
         typeof delta.entityId !== 'string' || !delta.entityId || delta.entityId.length > 200 ||
         !Number.isFinite(delta.timestamp) || delta.timestamp < 0 ||
         (delta.op !== 'upsert' && delta.op !== 'delete')) return false;
+    if (delta.baseVersion !== undefined && (delta.op !== 'delete' || delta.entityType !== 'chapter' ||
+        !Number.isSafeInteger(delta.baseVersion) || delta.baseVersion < 0)) return false;
     if (delta.op === 'delete') return delta.entityType !== 'story' && delta.payload === null;
     const payload = delta.payload;
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return false;
@@ -179,8 +181,23 @@ export async function POST(req: NextRequest) {
       const chatVersions: Record<string, number> = {};
       let storyVersion: number | undefined;
 
+      // Check removals under the same story lock as the writes, before a
+      // story delta can strip a newer chapter from the table of contents.
+      const removals = deltas.filter(d => d.entityType === 'chapter' && d.op === 'delete' && d.baseVersion !== undefined);
+      const existing = removals.length ? await database.query.chapters.findMany({
+        where: and(eq(schema.chapters.storyId, storyId), inArray(schema.chapters.id, removals.map(d => d.entityId))),
+      }) : [];
+      const stale = new Map(existing.filter(row => removals.some(d => d.entityId === row.id && d.baseVersion !== row.version))
+        .map(row => [row.id, row]));
+
       for (const delta of deltas) {
-        const result = await applyDelta(database, storyId, delta, log);
+        const chapter = delta.entityType === 'chapter' && delta.op === 'delete' && stale.get(delta.entityId);
+        if (chapter) {
+          conflicts.push({ entityType: 'chapter', entityId: chapter.id, localPayload: null,
+            serverPayload: chapter, serverUpdatedAt: chapter.updatedAt.toISOString(), detectedAt: new Date().toISOString() });
+          continue;
+        }
+        const result = await applyDelta(database, storyId, delta, log, stale.size > 0);
         if (result.conflict) {
           conflicts.push(result.conflict);
         } else {
@@ -227,6 +244,7 @@ async function applyDelta(
   storyId: string,
   delta: SyncDelta,
   log: ReturnType<typeof createRouteLogger>,
+  hasStaleRemoval: boolean,
 ): Promise<ApplyResult> {
   const { entityType, entityId, op, payload } = delta;
 
@@ -252,7 +270,7 @@ async function applyDelta(
 
   switch (entityType) {
     case 'story':
-      return applyStoryUpsert(database, storyId, payload);
+      return applyStoryUpsert(database, storyId, payload, hasStaleRemoval);
     case 'chapter':
       return applyChapterUpsert(database, storyId, entityId, payload);
     case 'chapterVersion':
@@ -349,6 +367,7 @@ async function applyStoryUpsert(
   database: SyncDatabase,
   storyId: string,
   payload: Record<string, unknown>,
+  hasStaleRemoval: boolean,
 ): Promise<ApplyResult> {
   // The client injects the base version it last saw from the server as
   // `payload.version`; the rest of the payload is the StoryState blob. Strip the
@@ -370,7 +389,7 @@ async function applyStoryUpsert(
   // client pushed from, reject rather than overwrite. Returning the server copy
   // lets the client preserve its losing edits (as a recovery snapshot) and adopt
   // the server state instead of silently destroying characters/canon/world-bible.
-  if (existing && (existing.version ?? 0) !== baseVersion) {
+  if (existing && (hasStaleRemoval || (existing.version ?? 0) !== baseVersion)) {
     return {
       conflict: {
         entityType: 'story',

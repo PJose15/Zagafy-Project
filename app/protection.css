@@ -75,3 +75,8 @@
   .vault header {margin-top:16px}
 }
 body:has(#recovery) .recovery-alert {display:none}
+
+.vault .cloud-status {align-items:center;flex-wrap:wrap;border-top:0}
+.cloud-status>div {flex:1 1 240px}
+.cloud-status strong {color:var(--ink)}
+.cloud-status button {min-height:44px}

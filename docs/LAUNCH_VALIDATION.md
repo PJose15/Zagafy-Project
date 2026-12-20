@@ -22,6 +22,16 @@ The full local suite passed 3,144 tests in 236 files. ESLint, TypeScript and the
 - On the recovery branch only, exercised a synthetic owner and reader, checkpointed a chapter, advanced the version, rejected a stale write and recovered the original content as version 3. Rechecked the parent and found the same fingerprints and counts. The branch was scheduled to expire at 05:28:48 UTC.
 - The observed staging history window was six hours. The drill did not establish production retention, offsite recovery, application rollback or end-to-end recovery time.
 
+## Phase 13B manuscript recovery follow-up
+
+On 20 December 2026 UTC, isolated Chrome and phone-sized WebKit profiles ran the client sync engine, IndexedDB and the real push and pull handlers against a temporary copy of Neon staging. The test supplied synthetic account identities and replaced rate limiting. The handlers retained their normal database authorization checks.
+
+- The phone saved an offline revision and closed the tab while the desktop changed the same chapter. Reconnection preserved both texts. Restoring the phone draft reached the desktop and retained the previous cloud text in the undo copy.
+- An older offline deletion preserved the newer chapter. A subsequent current deletion propagated. Restoring it under a fresh ID preserved chapter order. Empty profiles loaded the book and named version without the private recovery copies. A second account received no story data and its attempted write returned HTTP 403.
+- The pre-incident point was 00:37:12 UTC. The synthetic chapter was damaged at 00:37:30. A separate point-in-time branch matched the prior fingerprint across 13 records, including the eight migrations. A fresh WebKit profile read the restored text and named version. Chrome received its next revision by 00:41:05. The test branches were removed. There was no production cutover.
+- The [local PostgreSQL rehearsal](BACKUP.md#local-recovery-rehearsal) passed with a generated archive and an empty restore target. The local object store substitute does not verify a scheduled upload, retention or retrieval from R2.
+- Chrome and WebKit recovered an interrupted save and restored a JSON backup into a clean profile. WebKit's simulated offline switch blocked a service worker navigation. The full notebook test passed with the local origin disconnected instead, including reload and reimport. Physical devices and independent signed-in sessions on the hosted preview still need validation.
+
 ## Required evidence before launch
 
 Record each result with the exact commit, environment, time, tester and redacted evidence. Keep this decision on hold until the release owner reviews every row.

@@ -117,6 +117,8 @@ test('offline editing survives a reload and imports as a separate chapter', asyn
   await field.fill('My travelling draft.');
   await page.reload();
   await expect(field).toHaveValue('My travelling draft.');
+  await page.goto('/manuscript');
+  await expect(field).toHaveValue('My travelling draft.');
   await context.setOffline(false);
   await page.locator('#back').click();
   await page.getByRole('button', { name: 'Add as new chapter' }).click();
@@ -127,4 +129,39 @@ test('offline editing survives a reload and imports as a separate chapter', asyn
   await expect(draft).toHaveText('The tide turned. Fog.');
   await chapters.selectOption({ index: 1 });
   await expect(draft).toHaveText('My travelling draft.');
+});
+
+test('version history can restore a removed cloud chapter under a new ID', async ({ page }) => {
+  test.skip(!!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY, 'Synthetic deletion receipt in local storage only');
+  const draft = await begin(page);
+  await history(page);
+  await expect(page.locator('.history-list')).toContainText('Automatic backup');
+  const previous = await page.evaluate(() => new Promise<string>((resolve, reject) => {
+    const project = localStorage.getItem('zagafy_active_project')!;
+    const request = indexedDB.open('zagafy');
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const tx = db.transaction(['stories', 'chapters', 'syncMeta'], 'readwrite');
+      const story = tx.objectStore('stories').get(project);
+      let id: string;
+      story.onsuccess = () => {
+        const state = JSON.parse(story.result.data);
+        id = state.chapters[0].id;
+        tx.objectStore('chapters').delete(id);
+        tx.objectStore('stories').put({ ...story.result, data: JSON.stringify({ ...state, chapters: [] }), chapterCount: 0 });
+        tx.objectStore('syncMeta').put({ id: project, serverStoryId: 'test-book',
+          serverDeletedEntities: { ['chapter:' + id]: new Date().toISOString() } });
+      };
+      tx.oncomplete = () => { db.close(); resolve(id); };
+      tx.onabort = () => { db.close(); reject(tx.error); };
+    };
+  }));
+  await page.reload();
+  await expect(page.locator('.compare-pages p').first()).toContainText('The tide turned.');
+  await restore(page, 'Restore chapter');
+  await expect(page.locator('.history-list')).toContainText('Before restoration');
+  await page.goto('/write');
+  await expect(draft).toHaveText('The tide turned.');
+  await expect(page.getByLabel('Chapters', { exact: true })).not.toHaveValue(previous);
 });

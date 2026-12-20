@@ -101,6 +101,20 @@
     "failed": "No se pudo preparar el archivo. Comprueba el guardado e inténtalo de nuevo."
   },
   "protection": {
+    "cloud": {
+      "title": "Sincronización en la nube",
+      "syncNow": "Sincronizar",
+      "checking": "Buscando cambios…",
+      "removed": "Se eliminó este libro de la nube. Descarga una copia para conservarlo en este dispositivo.",
+      "pending": "Hay cambios pendientes de subir. Mantén esta pestaña abierta hasta que termine la sincronización.",
+      "clear": "No hay cambios pendientes de subir en este dispositivo.",
+      "localOnly": "Aún no se ha confirmado una copia en la nube.",
+      "unknown": "No se pudieron comprobar los cambios pendientes. Descarga una copia antes de salir.",
+      "saveFailed": "No se pudo guardar. Mantén esta pestaña abierta y descarga una copia.",
+      "offline": "Sin conexión. Los cambios se sincronizarán cuando vuelvas a conectarte y abras este libro.",
+      "error": "Sincronización en pausa. Comprueba tu conexión y el acceso al libro e inténtalo de nuevo.",
+      "conflict": "El libro cambió en otro dispositivo. Revisa la copia de recuperación antes de continuar."
+    },
     "title": "Historial de versiones",
     "offline": "Sin conexión",
     "local": "Guardado en este dispositivo",

@@ -249,6 +249,27 @@ describe('Transactional sync push against migrated Postgres', () => {
     expect(types.every(row => row.data_type === 'timestamp with time zone')).toBe(true);
   });
 
+  it('preserves the newer chapter and its place in the book on an offline delete', async () => {
+    const story = { entityType: 'story', entityId: 'local', op: 'upsert', timestamp: 1,
+      payload: { title: 'Book', chapters: [{ id: 'c' }], version: 0 } };
+    await POST(request([story, chapter('c', 'First draft')]));
+    // A chapter-only revision can advance independently from the book metadata.
+    await POST(request([chapter('c', 'New ending', 1)]));
+    const removal = { entityType: 'chapter', entityId: 'c', op: 'delete', payload: null, timestamp: 2, baseVersion: 1 };
+    const stale = await POST(request([{ ...story, payload: { chapters: [], version: 1 } }, removal]));
+    const { data } = await stale.json();
+    expect(data.applied).toBe(0);
+    expect(data.conflicts).toEqual(expect.arrayContaining([
+      expect.objectContaining({ entityType: 'story', serverPayload: expect.objectContaining({ chapters: [{ id: 'c' }] }) }),
+      expect.objectContaining({ entityType: 'chapter', serverPayload: expect.objectContaining({ content: 'New ending', version: 2 }) }),
+    ]));
+    expect((await pg.query('SELECT id FROM chapters')).rows).toEqual([{ id: 'c' }]);
+    expect((await pg.query('SELECT * FROM sync_tombstones')).rows).toHaveLength(0);
+    const current = await POST(request([{ ...removal, baseVersion: 2 }]));
+    expect((await current.json()).data.applied).toBe(1);
+    expect((await pg.query('SELECT id FROM chapters')).rows).toHaveLength(0);
+  });
+
   it('delivers chapter and dependent deletion receipts and blocks stale resurrection', async () => {
     await pg.exec(`UPDATE stories SET state='{"title":"Server title","chapters":[{"id":"gone","title":"Removed"}]}' WHERE id='story_1';
       INSERT INTO chapters (id,story_id,title,content) VALUES ('gone','story_1','Chapter','Current cloud writing');

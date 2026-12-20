@@ -17,8 +17,8 @@ import { wordCount } from '@/lib/editor/serialization';
 import { prepareInitialUpload } from './initial-upload';
 import { LOCAL_MUTATION_EVENT } from './local-mutation';
 import { flushCloudDeletes } from './cloud-delete-outbox';
-import { applyDeletionReceipts, deletionTables } from './cloud-deletions';
-import { applyCloudData } from './apply-cloud-data';
+import { applyDeletionReceipts } from './cloud-deletions';
+import { applyCloudData, cloudTables } from './apply-cloud-data';
 import type {
   SyncDelta,
   SyncStatus,
@@ -96,9 +96,8 @@ export class SyncEngine {
       }
     }, this.pullIntervalMs);
 
-    // Push on beforeunload (best-effort)
+    // Queued changes also survive closing the tab.
     if (typeof window !== 'undefined') {
-      window.addEventListener('beforeunload', this.handleBeforeUnload);
       window.addEventListener(LOCAL_MUTATION_EVENT, this.handleLocalMutation);
     }
   }
@@ -110,7 +109,6 @@ export class SyncEngine {
     if (this.pushTimer) clearTimeout(this.pushTimer);
     if (this.pullInterval) clearInterval(this.pullInterval);
     if (typeof window !== 'undefined') {
-      window.removeEventListener('beforeunload', this.handleBeforeUnload);
       window.removeEventListener(LOCAL_MUTATION_EVENT, this.handleLocalMutation);
     }
     this.listeners.clear();
@@ -138,15 +136,21 @@ export class SyncEngine {
     if (this.destroyed || this.status === 'disabled') return;
     if (this.pushTimer) clearTimeout(this.pushTimer);
     this.pushTimer = setTimeout(() => {
-      this.push().catch(() => { /* logged internally */ });
+      if (this.pushing || this.pulling) this.notifyWrite();
+      else this.push().catch(() => { /* logged internally */ });
     }, this.pushDebounceMs);
   }
 
   /** Force an immediate push + pull cycle. */
   async syncNow(): Promise<void> {
+    if (this.destroyed) return;
+    if (this.pushing || this.pulling) {
+      this.notifyWrite();
+      return;
+    }
     if (this.pushTimer) clearTimeout(this.pushTimer);
     await this.push();
-    if (this.status !== 'error') await this.pull();
+    if (this.status !== 'error' && this.status !== 'offline') await this.pull();
   }
 
   // ─── Push ───
@@ -214,6 +218,9 @@ export class SyncEngine {
           op: entry.op,
           payload,
           timestamp: entry.timestamp,
+          // Older queued removals have no base. Keep any existing cloud
+          // chapter until the author has seen its revision.
+          baseVersion: entry.op === 'delete' && entry.entityType === 'chapter' ? entry.baseVersion ?? 0 : undefined,
         });
       }
 
@@ -271,39 +278,45 @@ export class SyncEngine {
         throw new Error('Incomplete sync acknowledgement; local changes retained');
       }
 
-      // Clear ALL raw queue rows covered by the dedup — clearing only the
-      // deduped "latest" ids would leave superseded duplicates to resurface
-      // as latest on the next push and re-push stale content.
-      await updateSyncMeta({ lastPushedAt: result.serverTimestamp }, projectId);
-
-      // Adopt the server's post-push chapter versions so the next push
-      // round-trips them instead of re-sending a stale version forever.
-      await this.adoptPushedChapterVersions(deltas, result);
-      for (const delta of deltas) if (delta.entityType === 'chatMessage' && delta.op === 'upsert' && !result.conflicts.some(c=>c.entityType==='chatMessage'&&c.entityId===delta.entityId)) {
-        const version = result.chatVersions?.[delta.entityId];
-        if(typeof version === 'number') await dexieDb.chatMessages.update(delta.entityId,{version});
-      }
-
-      // Adopt the story blob's new server version so the next story push is
-      // based on it and doesn't false-conflict.
-      if (typeof result.storyVersion === 'number') {
-        await updateSyncMeta({ serverStoryVersion: result.storyVersion }, projectId);
-      }
-
-      if (result.conflicts.length > 0) {
-        this.setStatus('conflict');
-        this.emit({ type: 'push-complete', applied: result.applied, conflicts: result.conflicts });
-        // Apply server versions for conflicted chapters
-        await this.applyConflictResolutions(result.conflicts, projectId);
-        // The overwrite must reach this tab's in-memory store too.
-        if (getActiveProjectId() === projectId) this.broadcastStateUpdated();
-      } else {
+      // One local commit covers recovery, version adoption and the queue
+      // receipt. A quota error anywhere must leave the original draft intact.
+      const recovery = result.conflicts.length ? capturePendingRecovery(projectId) : [];
+      const committed = await dexieDb.transaction('rw', cloudTables(), async () => {
+        const live = await readQueue(projectId);
+        const remaining = new Set(live.coveredIds);
+        // Another tab may already have accepted this batch or removed the book.
+        if (coveredIds.some(id => !remaining.has(id))) return false;
+        if (result.conflicts.length) {
+          // Never apply a conflict against text typed after this upload began.
+          // Retry with the latest contents and preserve that version instead.
+          const sent = new Set(pending.coveredIds);
+          if (live.coveredIds.some(id => !sent.has(id))) return false;
+          await preservePendingRecovery(projectId, recovery);
+          await this.applyConflictResolutions(result.conflicts, projectId);
+        }
+        await this.adoptPushedChapterVersions(deltas, result);
+        for (const delta of deltas) {
+          if (delta.entityType !== 'chatMessage' || delta.op !== 'upsert' ||
+              result.conflicts.some(c => c.entityType === 'chatMessage' && c.entityId === delta.entityId)) continue;
+          const version = result.chatVersions?.[delta.entityId];
+          if (typeof version === 'number') await dexieDb.chatMessages.update(delta.entityId, { version });
+        }
+        if (typeof result.storyVersion === 'number') {
+          await updateSyncMeta({ serverStoryVersion: result.storyVersion }, projectId);
+        }
+        await updateSyncMeta({ lastPushedAt: result.serverTimestamp }, projectId);
+        await clearEntries(coveredIds);
+        return true;
+      });
+      if (!committed) {
         this.setStatus('idle');
-        this.emit({ type: 'push-complete', applied: result.applied, conflicts: [] });
+        this.notifyWrite();
+        return;
       }
-      // Recovery backups and local version adoption must finish before any
-      // acknowledgement removes the durable queue rows.
-      await clearEntries(coveredIds);
+      recovery.forEach(capture => capture.committed());
+      this.setStatus(result.conflicts.length ? 'conflict' : 'idle');
+      this.emit({ type: 'push-complete', applied: result.applied, conflicts: result.conflicts });
+      if (result.conflicts.length && getActiveProjectId() === projectId) this.broadcastStateUpdated();
       if (pending.entries.length > queue.length) this.notifyWrite();
     } catch (e) {
       if (this.isOffline()) {
@@ -366,6 +379,10 @@ export class SyncEngine {
 
       const data = await res.json() as { data: PullResponse };
       const result = data.data;
+      const expected = this.accountHeaders['x-zagafy-account'];
+      if (expected && (result.accountId !== expected || result.storyId !== serverStoryId)) {
+        throw new Error('Cloud response did not match the requested account and book');
+      }
 
       // Apply pulled data to Dexie (scoped to the active/bound project).
       if (this.destroyed) return;
@@ -385,7 +402,7 @@ export class SyncEngine {
       if (this.isOffline()) {
         this.setStatus('offline');
       } else {
-        this.setStatus(prevStatus);
+        this.setStatus('error');
         this.emit({ type: 'error', message: String(e) });
       }
     } finally {
@@ -409,18 +426,20 @@ export class SyncEngine {
     // Chapters are stored per project; without projectId the row is dropped from
     // getAllChapterContents(projectId) and its content silently vanishes from the
     // active project. Scope the overwrite to the active project like applyPulledData.
+    // Capture the complete book before replacing any of its rows, even
+    // when the server reports only a chapter conflict.
+    if (conflicts.some(c => (c.entityType === 'chapter' || c.entityType === 'story') && c.serverPayload)) {
+      await this.backupLocalBook(projectId);
+    }
     for (const c of conflicts) {
       if (c.entityType !== 'story' && c.serverPayload === null) {
-        const recovery = capturePendingRecovery(projectId);
-        await dexieDb.transaction('rw', deletionTables(), async () => {
-          await preservePendingRecovery(projectId, recovery);
-          await applyDeletionReceipts([{ entityType: c.entityType as Exclude<SyncEntityType, 'story'>, entityId: c.entityId, deletedAt: c.serverUpdatedAt }], projectId);
-        });
-        recovery.forEach(capture => capture.committed());
+        await applyDeletionReceipts([{ entityType: c.entityType as Exclude<SyncEntityType, 'story'>,
+          entityId: c.entityId, deletedAt: c.serverUpdatedAt }], projectId);
       } else if (c.entityType === 'chatMessage' && c.serverPayload) {
         await reconcileChatConflict(c,projectId);
       } else if (c.entityType === 'chapter' && c.serverPayload) {
         const sp = c.serverPayload;
+        if (sp.id !== c.entityId || typeof sp.content !== 'string') throw new Error('Invalid chapter conflict');
         // C3: preserve the losing local edit before adopting the server copy so a
         // reconnect conflict never silently discards offline work. The current
         // local content is snapshotted into chapterVersions, recoverable from the
@@ -484,16 +503,8 @@ export class SyncEngine {
     }
   }
 
-  /**
-   * C1 — resolve a story-blob conflict without destroying local data. The server
-   * rejected our push because its blob advanced past our base version. Preserve
-   * the losing local story and manuscript in the Versions page, then
-   * adopt the server state and track its version so the next push is based on it.
-   */
-  private async resolveStoryConflict(c: ConflictRecord, projectId: string): Promise<void> {
-    const sp = (c.serverPayload ?? {}) as Record<string, unknown>;
-    const { version: serverVersion, ...serverState } = sp;
-
+  /** Preserve the local book in Version history before adopting a conflicting revision. */
+  private async backupLocalBook(projectId: string): Promise<void> {
     // Persist a user-visible recovery snapshot before replacing the story.
     // If storage is full, stop and retain both the local manuscript and queue.
     const existingStory = await dexieDb.stories.get(projectId);
@@ -503,6 +514,7 @@ export class SyncEngine {
       const recoveredChapters = [];
       for (const chapter of chapters) {
         const row = await dexieDb.chapters.get(chapter.id as string);
+        if (row?.projectId && row.projectId !== projectId) throw new Error('Recovery chapter belongs to another project');
         recoveredChapters.push({ ...chapter, content: row?.content ?? chapter.content ?? '' });
       }
       const payload = { ...localState, chapters: recoveredChapters };
@@ -515,6 +527,11 @@ export class SyncEngine {
         data: JSON.stringify(payload),
       });
     }
+  }
+
+  private async resolveStoryConflict(c: ConflictRecord, projectId: string): Promise<void> {
+    const { version: serverVersion, ...serverState } = c.serverPayload ?? {};
+    const existingStory = await dexieDb.stories.get(projectId);
     const stateChapters = serverState.chapters as unknown[] | undefined;
     await dexieDb.stories.put({
       id: projectId, data: JSON.stringify(serverState),
@@ -550,11 +567,7 @@ export class SyncEngine {
       if (conflicted.has(delta.entityId)) continue;
       const pushed = typeof delta.payload?.version === 'number' ? delta.payload.version : null;
       const version = result.chapterVersions?.[delta.entityId] ?? (pushed !== null ? pushed + 1 : 1);
-      try {
-        await dexieDb.chapters.update(delta.entityId, { version });
-      } catch {
-        // Non-fatal — worst case the next push conflicts once and self-heals
-      }
+      await dexieDb.chapters.update(delta.entityId, { version });
     }
   }
 
@@ -594,11 +607,6 @@ export class SyncEngine {
       // BroadcastChannel post failures are non-fatal
     }
   }
-
-  private handleBeforeUnload = (): void => {
-    // Best-effort flush using sendBeacon isn't practical for large payloads.
-    // The sync queue persists in Dexie and will be flushed on next load.
-  };
 }
 
 // ─── Payload resolvers ───
@@ -615,16 +623,14 @@ async function resolvePayload(
   switch (entityType) {
     case 'story': {
       const row = await dexieDb.stories.get(projectId);
-      if (!row) return null;
-      try {
-        return JSON.parse(row.data) as Record<string, unknown>;
-      } catch {
-        return null;
-      }
+      if (!row) throw new Error('Missing queued manuscript');
+      const story = JSON.parse(row.data);
+      if (!story || typeof story !== 'object' || Array.isArray(story)) throw new Error('Unreadable queued manuscript');
+      return story;
     }
     case 'chapter': {
       const row = await dexieDb.chapters.get(entityId);
-      if (!row) return null;
+      if (!row || (row.projectId && row.projectId !== projectId)) throw new Error('Missing or misplaced queued chapter');
       return {
         id: row.id,
         title: row.title,
