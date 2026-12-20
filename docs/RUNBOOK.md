@@ -19,7 +19,7 @@ Record the incident start in UTC, affected accounts, last verified recovery poin
 
 Keep one authoritative writer during recovery. Require incident-owner approval for any traffic switch. Never overwrite a live database to test a restore. Preserve unsynced author devices and avoid clearing browser storage or switching accounts until recovery copies are safe.
 
-Before launch, verify independent second factors and recovery options for every critical administrator, including the primary mailbox. Store backup codes away from the devices they protect. Review access quarterly and after any role change. Test a secondary sign-in before relying on it. Keep account-specific findings and emergency contacts in the private operations record.
+Run the [administrator access drill](ADMIN_ACCESS.md) before launch for every critical administrator, including the primary mailbox. Store backup codes away from the devices they protect. Review access quarterly and after any role change. Test a secondary sign-in before relying on it. Keep account-specific findings and emergency contacts in the private operations record.
 
 ## Alert Inventory
 

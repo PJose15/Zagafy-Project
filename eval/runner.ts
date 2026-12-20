@@ -8,6 +8,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { evalOrigin } from './origin';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -54,7 +55,7 @@ function parseArgs(): { baseUrl: string } {
   const args = process.argv.slice(2);
   const idx = args.indexOf('--base-url');
   const baseUrl = idx !== -1 && args[idx + 1] ? args[idx + 1] : 'http://localhost:3000';
-  return { baseUrl: baseUrl.replace(/\/+$/, '') };
+  return { baseUrl: evalOrigin(baseUrl) };
 }
 
 function loadCases(casesDir: string): TestCase[] {
@@ -115,6 +116,7 @@ async function main() {
     try {
       const res = await fetch(url, {
         method: 'POST',
+        redirect: 'error',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(tc.input),
         signal: AbortSignal.timeout(30_000),
