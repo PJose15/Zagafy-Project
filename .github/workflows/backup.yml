@@ -2,19 +2,39 @@ name: Encrypted staging backup
 
 on:
   schedule:
-    - cron: '17,47 * * * *'
+    # The event identifies the retention tier even if a run starts late.
+    - cron: '17 3 * * *'
+    - cron: '17 0-2,4-23 * * *'
+    - cron: '47 * * * *'
   workflow_dispatch:
+    inputs:
+      tier:
+        description: Retention tier for this recovery point
+        type: choice
+        default: frequent
+        options: [frequent, daily]
 
 permissions:
   contents: read
 
-concurrency:
-  group: staging-database-backup
-  cancel-in-progress: false
-
 jobs:
+  reject:
+    if: github.ref != format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Refuse backup outside the default branch
+        run: |
+          echo "::error::Dispatch backups from the default branch only."
+          exit 1
+
   backup:
     if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    concurrency:
+      group: staging-database-backup
+      cancel-in-progress: false
+    env:
+      BACKUP_TIER: ${{ github.event.schedule == '17 3 * * *' && 'daily' || inputs.tier || 'frequent' }}
     environment: staging-backups
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -42,5 +62,7 @@ jobs:
         if: always()
         env:
           BACKUP_HEARTBEAT_URL: ${{ secrets.BACKUP_HEARTBEAT_URL }}
+          BACKUP_DAILY_HEARTBEAT_URL: ${{ secrets.BACKUP_DAILY_HEARTBEAT_URL }}
+          VERIFIED_TIER: ${{ steps.archive.outputs.verified_tier }}
           ARCHIVE_RESULT: ${{ steps.archive.outcome }}
         run: bash scripts/backup/heartbeat.sh "$ARCHIVE_RESULT"

@@ -15,16 +15,29 @@ An unsynced edit exists only on the author's device until uploaded. Keep author-
 1. Use the direct, unpooled endpoint for the isolated staging database. Run [create-reader.sql](../scripts/backup/create-reader.sql) once as its owner and set a fresh password privately with `\password zagafy_backup` in psql. Skip creation if the reader already exists. Verify SELECT on every required table and sequence, no role memberships and no writing privileges. This setup grants future reads on tables and sequences the same owner creates in the two schemas. Check again after migrations or ownership changes. [Neon roles created in SQL](https://neon.com/docs/manage/roles) avoid console administrator membership.
 2. Keep the private recovery identity on the designated recovery machine. Maintain a second verified copy in a separately controlled, offline recovery vault before relying on offsite recovery. Use `age-keygen -y recovery.agekey` to derive the **public** recipient. Test the replacement before rotating and retain old identities while any of their archives remain. Never send private keys, connection strings, manuscript rows or unencrypted dumps to Actions, public issues or chat.
 3. Provision a dedicated private R2 Standard bucket with public access disabled. Scope an [Object Read & Write token](https://developers.cloudflare.com/r2/api/s3/tokens/) to that bucket. Use a separate read-only credential for recovery. Verify the [account-wide allowance](https://developers.cloudflare.com/r2/pricing/) including other buckets before enabling. The script stops above 1 GB per archive or 9 GB in the dedicated bucket. Those guards cannot cap charges for an entire account.
-4. Configure [bucket locks](https://developers.cloudflare.com/r2/buckets/bucket-locks/) and [lifecycle rules](https://developers.cloudflare.com/r2/buckets/object-lifecycles/) only on approved new prefixes. Proposed retention is below. Review storage, deletion obligations and expiry with the owner first. The script never prunes objects. A storage administrator must verify these settings independently.
-5. Create the GitHub environment `staging-backups` restricted to the default branch. Provide the environment secrets below only at activation. Keep database, storage and monitor secrets separated from the application and pull requests.
-6. Set up an independent [Healthchecks monitor](https://healthchecks.io/docs/) with a 30-minute period, 15-minute grace and a verified release-owner notification route. Enable GitHub Actions failure notifications as a second channel. At launch, dispatch the workflow from the default branch and observe two scheduled uploads. Confirm an alert for a deliberate failure and a missing heartbeat on a dedicated test check. Confirm recovery delivery after a good upload. Record receipts privately.
+4. Check the enabled [bucket locks](https://developers.cloudflare.com/r2/buckets/bucket-locks/) and [lifecycle rules](https://developers.cloudflare.com/r2/buckets/object-lifecycles/) against the table below. Verify that the bucket is private and that only the approved prefixes have expiry rules. Keep rule administration separate from the uploader. An administrator can change a lock. The workflow has no pruning step.
+5. Create the GitHub environment `staging-backups` restricted to the default branch. Provide the environment secrets below only at activation. Keep database, storage and monitor secrets separated from the application and pull requests. A dispatch from another branch must fail before requesting the environment.
+6. Use two independent [Healthchecks checks](https://healthchecks.io/docs/) with email delivery to the release owner. Allow 30 minutes plus 15 minutes of grace between verified uploads, and 24 hours plus one hour of grace between verified daily copies. Enable GitHub Actions failure notifications as a second channel. Leave the checks dormant while the workflow is in draft.
 
-| Object prefix | Proposed protection | Proposed expiry |
+## Retention in staging
+
+| Object prefix | Deletion and overwrite lock | Lifecycle expiry |
 | --- | --- | --- |
-| `staging/v1/frequent/` | 48 hours | 3 days |
-| `staging/v1/daily/` | 90 days | 91 days |
+| `staging/v1/` | Indefinite | None |
+| `staging/v2/frequent/` | 2 days | 3 days |
+| `staging/v2/daily/` | 90 days | 91 days |
 
-Runs start at minutes 17 and 47 UTC. Exports begun in the 03 UTC hour go to the daily prefix. Monitor the latest object in both prefixes. GitHub can delay or drop scheduled jobs. A missed run needs independent detection even if the workflow is disabled.
+Age runs from object creation in R2. Lifecycle deletion is asynchronous. Verify that a new upload has deletion disabled and that the original v1 copy remains protected. Inspect the first expired keys after the expected lifecycle processing window. Investigate any early loss or continued growth. Never shorten a lock to make a test pass.
+
+The schedule has 48 slots per UTC day. The 03:17 UTC event selects the daily tier even if the runner starts late. The other runs at minutes 17 and 47 use the frequent tier. A manual dispatch defaults to frequent and can explicitly select daily. The workflow warns at 8 GB or if the current archive size projected across the retention window plus one extra day reaches the 9 GB limit. Check actual account usage separately.
+
+## Activate and prove monitoring
+
+1. Confirm the owner email route on both checks. Test a failure, a missed heartbeat and recovery on a dedicated drill check. Never share ping URLs or send manuscript content, job logs or credentials to the monitor.
+2. At launch, enable the two checks and dispatch a daily backup from the default branch. Verify its remote checksum and both timestamps in Healthchecks. Confirm the next frequent upload advances only the half-hourly check. Observe two consecutive scheduled runs and the next scheduled daily copy.
+3. Check offsite recovery from a scheduled download. Keep an independent receipt. Verify the daily check still detects a skipped daily run even when frequent uploads succeed.
+
+The notification step requires a successful archive step and its matching verified tier. A failed, skipped or cancelled archive signals failure if the runner can still execute the notification. An absent runner, dead network or disabled workflow must be caught by missed heartbeats. A missing or mismatched receipt also fails the workflow. The [ping response](https://healthchecks.io/docs/http_api/) must contain `OK` with HTTP 200. The check history and email receipt establish delivery.
 
 | Environment secret | Value |
 | --- | --- |
@@ -34,10 +47,12 @@ Runs start at minutes 17 and 47 UTC. Exports begun in the 03 UTC hour go to the 
 | `R2_ENDPOINT` | HTTPS account endpoint ending in `.r2.cloudflarestorage.com` |
 | `R2_BUCKET` | Dedicated private Standard bucket name |
 | `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` | Bucket-scoped S3 credentials |
-| `BACKUP_HEARTBEAT_URL` | Dedicated UUID ping URL on `hc-ping.com` |
+| `BACKUP_HEARTBEAT_URL` | UUID ping URL on `hc-ping.com` for every verified upload |
+| `BACKUP_DAILY_HEARTBEAT_URL` | Distinct UUID ping URL on `hc-ping.com` for daily copies |
 
 ## Respond to an alert
 
+- For a daily-only alert, check the 03:17 UTC event and the latest long-retention object. Dispatch a daily copy once the problem is corrected. A frequent run alone cannot resolve that alert.
 - Check the last independently recorded object key, start time and digest. A failed upload or failed readback is unverified even if an object exists. Preserve all older objects.
 - Check the failing stage, current Neon history window, role privileges, storage usage and monitoring channel. The reader requires certificate verification and channel binding. Correct the dependency, rerun from the default branch and confirm the remote copy. If the job fails before notification, the missing heartbeat should still alert.
 - At 45 minutes since a confirmed recovery point, escalate to the release owner and secure a new encrypted copy on approved storage. At one hour, record a missed recovery goal. Never suppress an alert by sending a manual success ping.

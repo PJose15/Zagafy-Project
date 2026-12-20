@@ -11,7 +11,7 @@
 | Billing | A signed Stripe test fixture passed through the webhook and database transaction. Replay left one event and one upgrade. The staging checks rejected live keys and events. | Stripe subscription lookup and mail delivery were simulated. No Checkout payment submitted. |
 | AI | Route tests exercised quota, helper grants and failure paths. Staging checks reject absent provider configuration. | No live Gemini or Anthropic response observed. |
 | Browser recovery | A synthetic offline edit was saved, exported, opened in a different phone-sized browser context and compared after reload in Chrome and WebKit. English and accented Spanish text were preserved. | This is recovery from an author-held JSON file. |
-| Backup safeguards | A private R2 download passed the independent checksum, database restore and sync checks. All 15 tables matched staging. | Scheduled runs, retention, key recovery and alert delivery still need live validation. |
+| Backup safeguards | A private R2 download passed the independent checksum, database restore and sync checks. All 15 tables matched staging. | Scheduled runs, actual lifecycle removal, independent key recovery and end-to-end alert delivery remain launch checks. |
 
 The full local suite passed 3,144 tests in 236 files. ESLint, TypeScript and the optimized build passed. The dependency audit reported zero vulnerabilities in the tested installation. The local build used cached font files. Hosted APIs correctly refused an export with authentication unconfigured. With explicit local-only embed mode the browser run passed 55 Chrome checks and 20 selected WebKit checks, including real PDF, Word and EPUB downloads in Chrome. Automated desktop Bindery and phone Lamplight scans found zero issues in 68 views. Browser emulation and automated accessibility checks cover only part of the mobile and assistive experience.
 
@@ -40,6 +40,13 @@ On 20 December 2026 UTC, isolated Chrome and phone-sized WebKit profiles ran the
 - The catalog and sync routes created, fetched and revised a synthetic manuscript on the restore. A stale edit returned a conflict, another account saw no manuscript and its write was denied. Deletion produced a sync receipt. Sign-in and rate limiting were simulated. The temporary cluster was removed.
 - A synthetic manuscript went through the AWS CLI and a local S3 emulator. Recovery rejected a wrong identity, altered digest and truncated ciphertext. The prior object survived. This is separate from the staging data drill.
 - The [staging backup workflow](BACKUP.md) stays in draft until launch. Verify retention, separate recovery key custody, two scheduled uploads with readback and receipt of failure, missed-run and recovery notifications. This drill did not time a hosted service cutover or establish production recovery targets.
+
+## Phase 13D retention and automation
+
+- On December 20, 2026, the staging bucket showed all three [locks and both expiry rules](BACKUP.md#retention-in-staging) enabled after reload. Public access remained disabled. The original v1 archive has no expiry. The console disabled deletion on that archive and both new v2 objects. No deletion was attempted.
+- Two fresh staging exports went through the private R2 dashboard. Both downloads matched their independently recorded SHA-256 digests. Each restored into its own disposable PostgreSQL cluster. All 15 table counts and content digests, all eight migration hashes and the catalog, revision, authorization, conflict and deletion receipt checks passed with test identities.
+- The draft workflow selects the retention tier from the event, checks the complete encrypted readback and separates the daily signal from the half-hourly signal. An isolated AWS CLI rehearsal and local HTTP receiver tested the transport paths. These tests do not demonstrate a scheduled GitHub run, a real S3 credential or delivery to an inbox.
+- At activation, verify the protected environment, both monitor routes, two consecutive scheduled uploads, the daily event and a restore from a scheduled object. Observe expiry on the approved prefixes when eligible. Retest recovery with the separately held offline key.
 
 ## Required evidence before launch
 

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 const endpoint = 'https://00000000000000000000000000000000.r2.cloudflarestorage.com';
 const monitor = 'https://hc-ping.com/00000000-0000-0000-0000-000000000000';
+const daily = monitor.slice(0, -1) + '1';
 let dir: string;
 
 function stub(name: string, body: string) {
@@ -21,7 +22,8 @@ function run(script: string, scenario: string, args: string[] = [], extra = {}) 
       PGHOST: 'ep-fixture.test.neon.tech', PGPASSWORD: 'reader-secret',
       R2_ENDPOINT: endpoint, R2_BUCKET: 'fixture', AWS_ACCESS_KEY_ID: 'fixture-key',
       AWS_SECRET_ACCESS_KEY: 'storage-secret', BACKUP_RECIPIENT: 'age1fixture',
-      BACKUP_HEARTBEAT_URL: monitor, ...extra,
+      BACKUP_HEARTBEAT_URL: monitor, BACKUP_DAILY_HEARTBEAT_URL: daily,
+      BACKUP_TIER: 'frequent', VERIFIED_TIER: 'frequent', GITHUB_OUTPUT: join(dir, 'outputs'), ...extra,
     },
   });
   expect(result.error).toBeUndefined();
@@ -63,6 +65,7 @@ echo "$2" >> "$TMPDIR/operations"
 case "$2" in
   list-objects-v2)
     if [[ "$SCENARIO" == full ]]; then echo 9000000000
+    elif [[ "$SCENARIO" == near-full ]]; then echo 8000000000
     elif [[ "$SCENARIO" == unavailable ]]; then exit 1
     else echo 0; fi ;;
   put-object)
@@ -77,11 +80,15 @@ case "$2" in
 esac`);
     stub('curl', `
 [[ "$*" != *hc-ping* && "$1" == -q && "$2" == --config && "$3" == - ]] || exit 1
-cat > "$TMPDIR/request"
+[[ -z "\${BACKUP_HEARTBEAT_URL:-}\${BACKUP_DAILY_HEARTBEAT_URL:-}" ]] || exit 1
+cat >> "$TMPDIR/request"
 case "$SCENARIO" in
   offline) exit 7 ;;
-  redirect) echo 301 ;;
-  *) echo 200 ;;
+  redirect) printf 'OK\\n301' ;;
+  ignored) printf 'OK (not found)\\n200' ;;
+  limited) printf 'OK (rate limited)\\n200' ;;
+  html) printf '<html></html>\\n200' ;;
+  *) printf 'OK\\n200' ;;
 esac`);
   });
 
@@ -95,15 +102,31 @@ esac`);
     const operations = files.includes('operations') ? readFileSync(join(dir, 'operations'), 'utf8') : '';
     expect(operations).not.toMatch(/delete|remove|^rm/m);
     if (scenario === 'success') {
-      expect(result.stdout).toMatch(/Verified staging\/v1\/(frequent|daily)\/\d{8}T\d{6}Z-([a-f0-9]{64})\.dump\.age SHA-256 \2/);
+      expect(result.stdout).toMatch(/Verified staging\/v2\/(frequent)\/\d{8}T\d{6}Z-([a-f0-9]{64})\.dump\.age SHA-256 \2/);
+      expect(readFileSync(join(dir, 'outputs'), 'utf8')).toBe('verified_tier=frequent\n');
       expect(operations).toBe('list-objects-v2\nput-object\nget-object\n');
     } else {
       expect(result.stdout).not.toContain('Verified');
+      expect(files).not.toContain('outputs');
       if (!['missing', 'mismatch'].includes(scenario)) expect(files).not.toContain('object');
     }
   });
 
-  it.each([{ PGHOST: 'ep-demo-pooler.us.neon.tech' }, { PGHOST: 'localhost' },
+  it('warns before the hard cap without losing the current recovery point', () => {
+    const result = run('scripts/backup-db.sh', 'near-full');
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('::warning::Check R2 capacity');
+    expect(result.stdout).toContain('Verified staging/v2/frequent/');
+  });
+
+  it('writes a daily archive even if the run was delayed', () => {
+    const result = run('scripts/backup-db.sh', 'success', [], { BACKUP_TIER: 'daily' });
+    expect(result.status).toBe(0);
+    expect(readFileSync(join(dir, 'key'), 'utf8')).toMatch(/^staging\/v2\/daily\//);
+    expect(readFileSync(join(dir, 'outputs'), 'utf8')).toBe('verified_tier=daily\n');
+  });
+
+  it.each([{ BACKUP_TIER: '' }, { BACKUP_TIER: '../v1' }, { PGHOST: 'ep-demo-pooler.us.neon.tech' }, { PGHOST: 'localhost' },
     { BACKUP_RECIPIENT: '' }, { R2_ENDPOINT: endpoint + '.invalid' }, { AWS_SECRET_ACCESS_KEY: '' },
   ])('rejects missing configuration or unexpected endpoints', invalid => {
     expect(run('scripts/backup-db.sh', 'invalid', [], invalid).status).not.toBe(0);
@@ -116,7 +139,29 @@ esac`);
       `url = "${monitor}${outcome === 'success' ? '' : '/fail'}"`);
   });
 
-  it.each(['offline', 'redirect'])('fails a non-acknowledged heartbeat (%s)', reason => {
+  it.each(['success', 'failure'])('reports daily %s to both monitors', outcome => {
+    const result = run('scripts/backup/heartbeat.sh', 'ok', [outcome],
+      { BACKUP_TIER: 'daily', VERIFIED_TIER: 'daily' });
+    expect(result.status).toBe(0);
+    const suffix = outcome === 'success' ? '' : '/fail';
+    expect(readFileSync(join(dir, 'request'), 'utf8'))
+      .toBe([monitor, daily].map(url => `url = "${url}${suffix}"\n`).join(''));
+  });
+
+  it.each([{ VERIFIED_TIER: '' }, { VERIFIED_TIER: 'daily' }, { BACKUP_TIER: 'bad' },
+    { BACKUP_DAILY_HEARTBEAT_URL: monitor }, { BACKUP_DAILY_HEARTBEAT_URL: '' },
+  ])('reports a failure when evidence or monitoring is incomplete', invalid => {
+    expect(run('scripts/backup/heartbeat.sh', 'ok', ['success'], invalid).status).toBe(1);
+    expect(readFileSync(join(dir, 'request'), 'utf8').trim()).toBe(`url = "${monitor}/fail"`);
+  });
+
+  it('attempts daily notification even when the primary monitor is unreachable', () => {
+    const result = run('scripts/backup/heartbeat.sh', 'offline', ['failure'], { BACKUP_TIER: 'daily' });
+    expect(result.status).toBe(1);
+    expect(readFileSync(join(dir, 'request'), 'utf8')).toContain(daily + '/fail');
+  });
+
+  it.each(['offline', 'redirect', 'ignored', 'limited', 'html'])('fails a non-acknowledged heartbeat (%s)', reason => {
     expect(run('scripts/backup/heartbeat.sh', reason, ['success']).status).not.toBe(0);
   });
 
