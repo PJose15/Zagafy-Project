@@ -123,6 +123,56 @@ export function getPlainText(content: string): string {
   return content?.trimStart().startsWith('{') ? lexicalJsonToPlaintext(content) : content;
 }
 
+// The desk must show the passage a revision will reopen, even if the
+// author stopped in the middle of a styled paragraph or an imported text.
+export function readingExcerpt(content: string, mark?: { path?: number[]; offset?: number }): string {
+  const clip = (text: string, cursor: number) => {
+    const before = text.slice(0, cursor).trimStart();
+    const after = text.slice(cursor).trimEnd();
+    if (before.length + after.length <= 122) return (before + after).trim();
+    // Keep the caret within the first two lines on small screens. Only
+    // split at word boundaries where possible. Allow unspaced scripts too.
+    const head = Array.from(before.slice(-150)).slice(after ? -43 : -78).join('');
+    const tail = Array.from(after.slice(0, 150)).slice(0, 77).join('');
+    const left = head === before ? head : '…' + head.replace(/^\S+\s+/, '');
+    const right = tail === after ? tail : tail.replace(/\s+\S+$/, '') + '…';
+    return (left + right).trim();
+  };
+  const fallback = () => {
+    const text = getPlainText(content).trim();
+    return clip(text, text.length);
+  };
+  if (!mark?.path?.length || mark.offset === undefined) return fallback();
+  try {
+    const [row, ...path] = mark.path;
+    const root = isLexicalJson(content) ? JSON.parse(content).root : buildLexicalStateFromText(content).root;
+    const block = root.children[row];
+    if (!block) return fallback();
+    let node = block;
+    let cursor = 0;
+    for (const index of path) {
+      if (!Array.isArray(node.children) || !node.children[index]) return fallback();
+      for (let i = 0; i < index; i++) cursor += extractTextFromNode(node.children[i]).length;
+      if (node.type === 'list') cursor += index;
+      node = node.children[index];
+    }
+    const offset = Math.max(0, mark.offset);
+    if (typeof node.text === 'string') cursor += Math.min(node.text.length, offset);
+    else if (Array.isArray(node.children)) {
+      cursor += extractTextFromNode({ ...node, children: node.children.slice(0, offset) }).length;
+    } else return fallback();
+    const paragraph = extractTextFromNode(block);
+    if (paragraph.trim()) return clip(paragraph, cursor);
+    // Writers often leave an empty line where the next scene will start.
+    for (let i = row - 1; i >= 0; i--) {
+      const previous = extractTextFromNode(root.children[i]).trim();
+      if (previous) return clip(previous, previous.length);
+    }
+    const start = getPlainText(content).trim();
+    return clip(start, 0);
+  } catch { return fallback(); }
+}
+
 /**
  * Word count from any content format.
  */

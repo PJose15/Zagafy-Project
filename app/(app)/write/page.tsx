@@ -111,6 +111,12 @@ function Draft({ chapter }: { chapter: Chapter }) {
     });
   }, []);
   useToolAction('focus', () => changeFocus(true));
+  useToolAction('notes', () => {
+    setLookup(prev => ({ key: null, number: prev.number + 1 }));
+    setShowAssistant(false);
+    setReferenceText('');
+    setShowReference(true);
+  });
   const number = state.chapters.findIndex(c => c.id === chapter.id) + 1;
   const previous = state.chapters[number - 2];
   const next = state.chapters[number];

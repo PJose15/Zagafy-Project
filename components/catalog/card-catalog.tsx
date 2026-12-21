@@ -12,7 +12,7 @@ import { keyOf, normalize, searchable, storyEntries, storyUrl, titleOf } from '@
 import { wordCount } from '@/lib/editor/serialization';
 import { hasUnsavedForm } from '@/hooks/use-unsaved-changes';
 import { useModalHygiene } from '@/hooks/use-modal-hygiene';
-import { searchText, useToolDirectory } from '@/components/folio/tool-directory';
+import { searchText, toolMatches, useToolDirectory } from '@/components/folio/tool-directory';
 import { pageLabel, searchablePages } from '@/components/antiquarian/parchment-sidebar';
 
 /** Anything (the sidebar hint chip, a future button) can open the catalog by
@@ -180,7 +180,7 @@ export function CardCatalog() {
             },
           }]
         : []),
-      ...tasks.filter(item => !q || (!!terms && item.terms.includes(terms))).map(item => ({
+      ...tasks.filter(item => !q || (!!terms && toolMatches(item.terms, terms))).map(item => ({
         id: 'action-' + item.key, href: item.href, label: item.label,
         icon: <item.icon size={15} aria-hidden="true" className="text-forest-700 shrink-0" />,
         section: 'actions' as const,

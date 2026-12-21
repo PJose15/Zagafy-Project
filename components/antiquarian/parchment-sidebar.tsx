@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { usePathname, useSearchParams } from 'next/navigation';
 import {
   Feather, Search, BookMarked, MenuIcon, Network, MapPin, Landmark,
@@ -190,6 +191,8 @@ function toggleReference() {
   window.dispatchEvent(new Event('zagafy:reference'));
 }
 
+const BetaFeedback = dynamic(() => import('@/components/folio/beta-feedback').then(m => m.BetaFeedback), { ssr: false });
+
 export function WorkspaceHeader() {
   const { state } = useStory();
   const pathname = usePathname();
@@ -206,6 +209,7 @@ export function WorkspaceHeader() {
       <button aria-label={f('search')} onClick={() => window.dispatchEvent(new Event('zagafy:open-catalog'))}>
         <Search size={18}/><span>{f('search')} <kbd>⌘ K</kbd></span>
       </button>
+      <BetaFeedback />
       <Link href="/tools" aria-label={t('tools')} title={t('tools')}><LayoutGrid size={18}/></Link>
       <Link href="/settings" aria-label={t('settings')} className="mobile-profile">{profile.displayName.slice(0,1)}</Link>
     </header>

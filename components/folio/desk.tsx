@@ -5,8 +5,8 @@ import { ArrowRight, BookMarked, ChevronRight, Feather, Coffee } from 'lucide-re
 import { useTranslations } from 'next-intl';
 import { useProfile } from '@/hooks/use-profile';
 import { useStory } from '@/lib/store';
-import { getPlainText, wordCount } from '@/lib/editor/serialization';
-import { recentChapters, writeUrl } from '@/lib/folio/bookmark';
+import { readingExcerpt, wordCount } from '@/lib/editor/serialization';
+import { bookmarks, recentChapters, writeUrl } from '@/lib/folio/bookmark';
 import { WordGoalBar } from '@/components/dashboard/word-goal-bar';
 import { usePractice } from '@/hooks/use-practice';
 import { DeskWeek } from './practice';
@@ -19,12 +19,12 @@ export function WritingDesk({ totalWords }: { totalWords: number }) {
   const { state, projectId } = useStory();
   const { prefs, change, failed } = usePractice(projectId);
   const practice = useTranslations('practice');
-  const recent = recentChapters(state.chapters);
+  const marks = bookmarks(projectId);
+  const recent = recentChapters(state.chapters, marks);
   const current = recent[0];
   if (!current) return <BeginBook />;
   const destination = recent.find(ch => ch.id === prefs.chapter) ?? current;
-  const prose = getPlainText(current.content).trim();
-  const excerpt = prose.length > 166 ? '…' + prose.slice(-166).replace(/^\S*\s/, '') : prose;
+  const excerpt = readingExcerpt(current.content, marks.find(mark => mark.id === current.id));
   const notes = recent.filter(c => c.summary?.trim()).slice(0, 3);
   const name = profile.displayName === 'Writer' ? t('author') : profile.displayName.trim().split(/\s+/)[0] || t('author');
   return (

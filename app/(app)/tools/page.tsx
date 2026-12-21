@@ -7,7 +7,7 @@ import { useTranslations } from 'next-intl';
 import { Search, X } from 'lucide-react';
 import Link from 'next/link';
 import { pageLabel, searchablePages } from '@/components/antiquarian/parchment-sidebar';
-import { searchText, useToolDirectory } from '@/components/folio/tool-directory';
+import { searchText, toolMatches, useToolDirectory } from '@/components/folio/tool-directory';
 
 const OnboardingTour = dynamic(
   () => import('@/components/onboarding/onboarding-tour').then(mod => mod.OnboardingTour),
@@ -34,7 +34,7 @@ export default function ToolsPage() {
   const d = useTranslations('directory');
   const { tasks, pageMatches, featured } = useToolDirectory();
   const q = searchText(query);
-  const actions = q ? tasks.filter(item => item.terms.includes(q)) :
+  const actions = q ? tasks.filter(item => toolMatches(item.terms, q)) :
     featured.flatMap(key => tasks.filter(item => item.key === key));
   const matches = Object.entries(groups).map(([name, keys]) => ({
     name,
