@@ -200,7 +200,7 @@ async function bookPdf(model: ManuscriptModel, e: Edition) {
           {!plain && (s.kind === 'chapter' || s.kind === 'title') ? <Ornament/> : null}
         </View>
         {s.kind === 'contents' && sections.filter(listed).map(item =>
-          <View key={item.id} style={{ flexDirection: 'row', paddingVertical: 4, alignItems: 'flex-start' }}>
+          <View key={item.id} wrap={false} style={{ flexDirection: 'row', paddingVertical: 4, alignItems: 'flex-start' }}>
             <Link src={'#' + item.id} style={{ flex: 1, color: '#171412', textDecoration: 'none' }}>{item.label.normalize('NFC')}</Link>
             {e.pageNumbers ? <Text style={{ width: 34, textAlign: 'right' }}>{starts.get(item.id) ?? ' '}</Text> : null}
           </View>)}

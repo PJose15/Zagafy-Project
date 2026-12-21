@@ -110,6 +110,17 @@ describe('generated editions', () => {
     expect(xml).toContain('<w:i/>');
   });
 
+  it('keeps each contents link with its row across page boundaries', async () => {
+    const pocket = { ...edition, trim: 'pocket' as const, language: 'en' as const, about: '', epigraph: '', copyright: '' };
+    const book = buildManuscriptModel({ ...input,
+      chapters: Array.from({ length: 20 }, (_, i) => ({ title: 'The Ledger — ' + (i + 1), content: 'At nine.' })),
+      options: { titlePage: true, edition: pocket },
+    });
+    const pdf = (await buildManuscriptPdf(book)).toString('latin1');
+    const links = Array.from(pdf.matchAll(/\/D \((ch\d+|acknowledgments)\)/g), hit => hit[1]);
+    expect(links).toEqual([...book.chapters.map((_, i) => 'ch' + (i + 1)), 'acknowledgments']);
+  });
+
   it('embeds the print font, page size and a destination per section in a PDF', async () => {
     const pdf = (await buildManuscriptPdf(model)).toString('latin1');
     expect(pdf).toContain('/MediaBox [0 0 432 648]');
