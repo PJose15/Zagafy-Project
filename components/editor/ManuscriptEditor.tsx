@@ -163,11 +163,11 @@ function WritingLinePlugin({ center }: { center: boolean }) {
   const [editor] = useLexicalComposerContext();
   useEffect(() => {
     let frame = 0;
-    const touch = window.matchMedia('(max-width: 1100px), (pointer: coarse)');
-    // A toolbar action or a virtual keyboard can update Lexical without
-    // emitting a DOM input event. Check after the new lines have wrapped.
+    // A toolbar action or virtual keyboard can update Lexical without
+    // emitting an input event. Keep the last line clear of the viewport
+    // edge on desktop as well, including at large text sizes.
     const unregister = editor.registerUpdateListener(({ dirtyElements, dirtyLeaves }) => {
-      if (!center && (!touch.matches || !(dirtyElements.size || dirtyLeaves.size))) return;
+      if (!center && !dirtyElements.size && !dirtyLeaves.size) return;
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         const root = editor.getRootElement();

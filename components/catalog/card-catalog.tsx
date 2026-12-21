@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { AnimatePresence, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import { BookOpen, History, Library, PenLine, Search, X } from 'lucide-react';
 import { springs } from '@/lib/animations';
 import { useStory } from '@/lib/store';
@@ -103,17 +103,22 @@ export function CardCatalog() {
 
   useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing || e.altKey || e.shiftKey) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        if (!open && document.querySelector('dialog[open],[aria-modal="true"]')) return;
+        // Claim this command before the editor can interpret Ctrl+K as a
+        // line-editing key and move the insertion point.
         e.preventDefault();
+        e.stopPropagation();
         if (open) close();
         else openCatalog();
       }
     };
     const onOpenEvent = () => openCatalog();
-    window.addEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
     window.addEventListener(OPEN_CATALOG_EVENT, onOpenEvent);
     return () => {
-      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keydown', onKey, true);
       window.removeEventListener(OPEN_CATALOG_EVENT, onOpenEvent);
     };
   }, [open, openCatalog, close]);
@@ -240,12 +245,11 @@ export function CardCatalog() {
   let lastSection: CatalogEntry['section'] | null = null;
 
   return (
-    <AnimatePresence>
+    <>
       {open && (
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
           className="workspace-search fixed inset-0 z-[120] flex items-start justify-center px-4 pt-[14vh]"
           role="dialog"
           aria-modal="true"
@@ -256,7 +260,6 @@ export function CardCatalog() {
             ref={panelRef}
             initial={{ opacity: 0, scale: 0.97, y: 10, rotateX: -6 }}
             animate={{ opacity: 1, scale: 1, y: 0, rotateX: 0 }}
-            exit={{ opacity: 0, scale: 0.97, y: 8 }}
             transition={springs.gentle}
             style={{ transformPerspective: 800, transformOrigin: 'top center' }}
             className="relative w-full max-w-lg rounded-xl border border-sepia-300/50 bg-parchment-100 shadow-card-hover texture-parchment overflow-hidden"
@@ -330,7 +333,7 @@ export function CardCatalog() {
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </>
   );
 }
 

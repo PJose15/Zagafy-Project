@@ -230,6 +230,11 @@ function useGamificationInternal(): GamificationAPI {
       const activeId = getActiveProjectId();
       const prevMilestones = current.finishingByProject?.[activeId]?.milestones;
       const finishing = analyzeStory(storyState, prevMilestones);
+      // Most keystrokes leave all milestones unchanged. Scheduling another
+      // provider update after each editor commit can starve rapid text input.
+      const snapshot = JSON.stringify(finishing);
+      if (snapshot === JSON.stringify(current.finishingByProject?.[activeId]) &&
+          snapshot === JSON.stringify(current.finishing)) return current;
       return {
         ...current,
         finishing,

@@ -97,3 +97,37 @@ test('Spanish task search accepts missing accents and remembers a request on an 
   await command(page, 'modo oscuro', 'appearance');
   await expect(page.locator('#workspace')).toBeInViewport();
 });
+
+test('rapid paragraph entry and a font change leave every line intact', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.setViewportSize({ width: 820, height: 1024 });
+  await gotoApp(page, '/?welcome=1');
+  await page.getByLabel('Book title').press('Enter');
+  const draft = page.locator('#draft-text');
+  await expect(draft).toBeFocused();
+  // Exercise consecutive editor commits beyond React's nested update limit.
+  const lines = Array.from({ length: 60 }, (_, i) => 'Letter ' + (i + 1) + ' reached her at the library.');
+  for (const line of lines) {
+    await page.keyboard.insertText(line);
+    await page.keyboard.press('Enter');
+  }
+  await page.keyboard.insertText('The door.');
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.locator('.paper .save-mark')).toContainText('Saved');
+  // Test Control explicitly even on a Mac, where the editor also handles it.
+  await page.keyboard.press('Control+k');
+  const search = page.locator('.workspace-search [role="combobox"]');
+  await search.fill('font');
+  await search.press('Enter');
+  const panel = page.locator('dialog.type-panel[open]');
+  await panel.locator('input[type=range]').first().press('End');
+  await panel.getByRole('button', { name: 'Close preferences' }).click();
+  await expect(draft).toBeFocused();
+  await page.keyboard.type(' opened');
+  await expect(draft.locator('p')).toHaveText([...lines, 'The door opened.']);
+  await expect(page.locator('.paper .save-mark')).toContainText('Saved');
+  await page.reload();
+  await expect(draft.locator('p')).toHaveText([...lines, 'The door opened.']);
+  expect(errors).toEqual([]);
+});
