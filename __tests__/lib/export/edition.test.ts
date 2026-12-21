@@ -34,6 +34,19 @@ describe('book design and final review', () => {
     expect(measures(edition)).toMatchObject({ width: 432, height: 648, margin: 48 });
   });
 
+  it('numbers a selection in edition order and keeps intentional titles in title-only mode', () => {
+    const selection = buildManuscriptModel({ ...input, chapters: [
+      { title: 'Chapter 3', content }, { title: 'Capítulo 1', content }, { title: 'Chapter 9 lives', content },
+    ] });
+    const chapters = (layout: typeof edition.layout) =>
+      sectionsFor(selection, { ...edition, layout }).filter(s => s.kind === 'chapter');
+    expect(chapters('roman').map(s => [s.label, s.heading, s.kicker])).toEqual([
+      ['Capítulo 1', 'I', ''], ['Capítulo 2', 'II', ''], ['Chapter 9 lives', 'Chapter 9 lives', 'III'],
+    ]);
+    expect(chapters('classic').map(s => s.heading)).toEqual(['Capítulo 1', 'Capítulo 2', 'Chapter 9 lives']);
+    expect(chapters('plain').map(s => s.heading)).toEqual(['Chapter 3', 'Capítulo 1', 'Chapter 9 lives']);
+  });
+
   it('orders matter, skips blanks and starts chapters and new scenes flush left', () => {
     const e = { ...edition, epigraph: '   ', scene: 'dots' as const, layout: 'roman' as const };
     const pages = sectionsFor(model, e);

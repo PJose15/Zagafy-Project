@@ -17,7 +17,7 @@ import { FindReplaceDialog } from '@/components/manuscript/FindReplaceDialog';
 import { ManuscriptEditor } from '@/components/editor/ManuscriptEditor';
 import { getPlainText, wordCount, isLexicalJson } from '@/lib/editor/serialization';
 import Link from 'next/link';
-import { remember, writeUrl } from '@/lib/folio/bookmark';
+import { bookmarkedChapter, remember, writeUrl } from '@/lib/folio/bookmark';
 import { addVersion } from '@/lib/types/chapter-version';
 import { CommentsPanel } from '@/components/comments/CommentsPanel';
 import type { CommentSelection, ManuscriptComment } from '@/lib/types/comment';
@@ -82,7 +82,7 @@ export default function ManuscriptPage() {
   const tCommon = useTranslations('common');
   const tVersionLabels = useTranslations('versionLabels');
   const readingTime = useReadingTimeLabel();
-  const { state, updateField, saveNow, restoreBook } = useStory();
+  const { projectId, state, updateField, saveNow, restoreBook } = useStory();
   const { confirm } = useConfirm();
   const { toast } = useToast();
   // Latest chapters for deferred callbacks (undo restore fires seconds later).
@@ -561,7 +561,7 @@ export default function ManuscriptPage() {
         open={findOpen}
         onClose={() => setFindOpen(false)}
         chapters={state.chapters}
-        currentChapterId={editingId}
+        currentChapterId={editingId ?? bookmarkedChapter(state.chapters, projectId)?.id}
         excludedChapterId={editingId}
         onApplyEdits={handleFindReplaceApply}
       />

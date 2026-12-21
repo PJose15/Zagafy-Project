@@ -102,8 +102,12 @@ export function sectionsFor(model: ManuscriptModel, e: Edition): Section[] {
     const number = chapterName(e.language, i + 1);
     const numbered = /^(?:chapter|capítulo)\s+\d+$/i.test(ch.title);
     const kicker = e.layout === 'plain' || numbered ? '' : e.layout === 'roman' ? roman(i + 1) : number.toUpperCase();
-    const heading = ch.title.toLowerCase() === number.toLowerCase() && e.layout === 'roman' ? roman(i + 1) : ch.title;
-    sections.push({ id: 'ch' + (i + 1), kind: 'chapter', label: ch.title, heading, kicker,
+    // Apply numbering after the author has ordered and selected the edition.
+    // Title-only editions preserve even a deliberately out-of-sequence title.
+    const renumber = numbered && e.layout !== 'plain';
+    const label = renumber ? number : ch.title;
+    const heading = renumber && e.layout === 'roman' ? roman(i + 1) : label;
+    sections.push({ id: 'ch' + (i + 1), kind: 'chapter', label, heading, kicker,
       centered: false, paragraphs: ch.paragraphs });
   });
   insert('acknowledgments');

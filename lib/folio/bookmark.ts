@@ -35,6 +35,15 @@ export function forgetBook(project: string) {
   try { localStorage.removeItem(key(project)); localStorage.removeItem(practiceKey(project)); } catch { /* optional */ }
 }
 
+/** A real bookmark only. Books without a reading position have no current chapter. */
+export function bookmarkedChapter<T extends { id: string }>(chapters: T[], project: string) {
+  const byId = new Map(chapters.map(ch => [ch.id, ch]));
+  for (const mark of bookmarks(project)) {
+    const chapter = byId.get(mark.id);
+    if (chapter) return chapter;
+  }
+}
+
 export function recentChapters<T extends { id: string }>(chapters: T[], marks = bookmarks()) {
   const byId = new Map(chapters.map(ch => [ch.id, ch]));
   const recent: T[] = [];

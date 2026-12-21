@@ -6,7 +6,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { Archive, ArrowLeft, BookMarked, Download, History, ShieldCheck, Trash2 } from 'lucide-react';
 import { defaultState, useStory, type Chapter, type StoryState } from '@/lib/store';
 import { getPlainText, wordCount } from '@/lib/editor/serialization';
-import { recentChapters, writeUrl } from '@/lib/folio/bookmark';
+import { bookmarkedChapter, writeUrl } from '@/lib/folio/bookmark';
 import {
   AUTOMATIC_CAP, DEFAULT_SNAPSHOT_CAP, createSnapshot, deleteSnapshot, getSnapshot, listSnapshots,
   type SnapshotMetadata,
@@ -47,7 +47,7 @@ function HistoryPage() {
   const dialog = useRef<HTMLDialogElement>(null);
   const create = useRef<HTMLDialogElement>(null);
   const serial = useRef(0);
-  const recent = recentChapters(state.chapters)[0];
+  const recent = bookmarkedChapter(state.chapters, projectId);
   const label = (item: Entry) => item.rescue ? t('interrupted') : item.kind ? t(item.kind) : item.name;
   const date = (time: number) => new Date(time).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'medium' });
 
@@ -76,8 +76,12 @@ function HistoryPage() {
   const list = filter === 'all' ? entries : filter === 'named' ? named : entries.filter(entry => entry.kind);
   const item = list.find(entry => entry.id === selected) ?? list[0];
   const book = item && item.id === preview?.id ? preview.book : undefined;
-  const older = book?.chapters.find(ch => ch.id === chapter) ?? book?.chapters[0];
-  const current = state.chapters.find(ch => ch.id === older?.id);
+  // Follow the writer across versions, including versions from before the
+  // chapter existed. Never silently switch a restore to a different chapter.
+  const preferred = chapter || recent?.id;
+  const older = preferred ? book?.chapters.find(ch => ch.id === preferred) : book?.chapters[0];
+  const current = state.chapters.find(ch => ch.id === (preferred ?? older?.id));
+  const back = current ?? recent ?? state.chapters[0];
 
   useEffect(() => {
     let cancelled = false;
@@ -144,7 +148,10 @@ function HistoryPage() {
         }
         // A removed cloud chapter needs a new ID. Keep the original receipt
         // so reconnecting devices cannot resurrect the old revision.
-        await restoreBook(await prepareImport(target, projectId));
+        const prepared = await prepareImport(target, projectId);
+        await restoreBook(prepared);
+        const index = target.chapters.findIndex(ch => ch.id === older?.id);
+        setChapter(prepared.chapters[index]?.id ?? '');
         if (item.rescue && action === 'whole') removeRescue(item.id);
         setFilter('all'); setSelected(''); setNotice(t('restored'));
       }
@@ -162,7 +169,7 @@ function HistoryPage() {
 
   return <div className="folio desk-page vault">
     <div className="desk-line">
-      <Link className="practice-link" href={recent ? writeUrl(recent.id) : '/'}><ArrowLeft size={15}/>{t('back')}</Link>
+      <Link className="practice-link" href={back ? writeUrl(back.id) : '/'}><ArrowLeft size={15}/>{t('back')}</Link>
       <SaveMark/>
     </div>
     <header className="desk-line">
@@ -214,12 +221,13 @@ function HistoryPage() {
                 {delta !== 0 && <em> ({delta > 0 ? '+' : ''}{delta.toLocaleString(locale)})</em>}</dd></div>;
             })}
           </dl>
-          {older ? <>
-            <select aria-label={t('select')} value={older.id} onChange={e => setChapter(e.target.value)}>
+          {book.chapters.length > 0 ? <>
+            <select aria-label={t('select')} value={older?.id ?? ''} onChange={e => setChapter(e.target.value)}>
+              {!older && <option value="" disabled>{current?.title} · {t('missingThen')}</option>}
               {book.chapters.map((ch, index) => <option key={ch.id} value={ch.id}>{index + 1}. {ch.title}</option>)}
             </select>
             <div className="compare-pages">
-              <div><h3>{t('then')}</h3><p tabIndex={0}>{prose(older)}</p></div>
+              <div><h3>{t('then')}</h3><p tabIndex={0}>{older ? prose(older) : t('missingThen')}</p></div>
               <div><h3>{t('now')}</h3><p tabIndex={0}>{prose(current)}</p></div>
             </div>
           </> : <p>{t('noChapters')}</p>}

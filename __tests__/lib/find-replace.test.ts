@@ -179,3 +179,60 @@ describe('replaceAllInChapter', () => {
     expect(lit.replaced).toBe(0);
   });
 });
+
+describe('revision in a styled manuscript', () => {
+  const rich = (...pieces: (string | { type: string })[]) => JSON.stringify({
+    root: { type: 'root', children: [{
+      type: 'paragraph', children: pieces.map((part, i) =>
+        typeof part === 'string' ? { type: 'text', text: part, format: i % 2 ? 2 : 0 } : part),
+    }] },
+  });
+
+  it('keeps the unchanged prefix, suffix and later edits in their original styles', () => {
+    const input = rich('On ', 'Wren', ' Street, and on ', 'Wren', ' Street.');
+    expect(replaceAllInChapter(input, 'on Wren Street', 'on Lark Street', { caseSensitive: true }))
+      .toEqual({ newContent: rich('On ', 'Wren', ' Street, and on ', 'Lark', ' Street.'), replaced: 1 });
+    expect(replaceAllInChapter(input, 'Wren Street', 'Swallow Street'))
+      .toEqual({ newContent: rich('On ', 'Swallow', ' Street, and on ', 'Swallow', ' Street.'), replaced: 2 });
+  });
+
+  it('does not invent extra words or anchors at style changes', () => {
+    const input = rich('cat', 'hedral ', 'cat');
+    expect(replaceAllInChapter(input, 'cat', 'kitten', { wholeWord: true }))
+      .toEqual({ newContent: rich('cat', 'hedral ', 'kitten'), replaced: 1 });
+    expect(replaceAllInChapter(input, '^cat', 'hat', { regex: true }))
+      .toEqual({ newContent: rich('hat', 'hedral ', 'cat'), replaced: 1 });
+    expect(replaceAllInChapter(input, '(?=cat)', '$&', { regex: true }))
+      .toEqual({ newContent: rich('$&cat', 'hedral ', '$&cat'), replaced: 2 });
+  });
+
+  it('preserves neighboring prose and literal replacement characters over several runs', () => {
+    expect(replaceAllInChapter(rich('A Wr', 'en S', 'treet address.'), 'Wren Street', '$1'))
+      .toEqual({ newContent: rich('A $1', '', ' address.'), replaced: 1 });
+    expect(replaceAllInChapter(rich('A Wr', 'en S', 'treet address.'), 'Wren Street ', ''))
+      .toEqual({ newContent: rich('A ', '', 'address.'), replaced: 1 });
+  });
+
+  it('leaves structural separators intact without joining the words on either side', () => {
+    for (const type of ['linebreak', 'tab']) {
+      const input = rich('A', { type }, 'B');
+      expect(findInChapter(ch('a', 'A', input), 'AB')).toHaveLength(0);
+      expect(findInChapter(ch('a', 'A', input), 'A\\sB', { regex: true })).toHaveLength(1);
+      expect(replaceAllInChapter(input, 'A\\sB', 'C', { regex: true })).toEqual({ newContent: input, replaced: 0 });
+    }
+  });
+
+  it('recognizes accented letters and combining marks at both ends of a word', () => {
+    for (const name of ['Mamá', 'Álex', 'cafe\u0301', '李明']) {
+      const input = name + 's ' + name + ' é' + name;
+      expect(replaceAllInChapter(input, name, 'Nico', { wholeWord: true }))
+        .toEqual({ newContent: name + 's Nico é' + name, replaced: 1 });
+    }
+    expect(findInChapter(ch('a', 'A', 'cafe\u0301'), 'cafe', { wholeWord: true })).toHaveLength(0);
+  });
+
+  it('limits the batch to the matches counted in the preview', () => {
+    const input = 'a'.repeat(5001);
+    expect(replaceAllInChapter(input, 'a', 'b')).toEqual({ newContent: 'b'.repeat(5000) + 'a', replaced: 5000 });
+  });
+});

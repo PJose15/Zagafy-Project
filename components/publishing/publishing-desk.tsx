@@ -149,6 +149,7 @@ export function PublishingDesk({ onExtras }: DeskProps) {
           <button className="practice-link" onClick={() => change({ excluded: [] })}>{t('all')}</button>
           <Link href="/manuscript" className="practice-link">{t('order')} →</Link>
         </div>
+        {book.layout !== 'plain' && <p className="press-hint">{t('renumber')}</p>}
         <div className="press-chapters">
           {chapters.map((ch, i) => <div key={ch.id}>
             <label className="press-check">

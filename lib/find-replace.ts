@@ -11,7 +11,7 @@
  * the original fast path unchanged.
  */
 
-import { getPlainText, isLexicalJson, mapLexicalText } from '@/lib/editor/serialization';
+import { editableText, getPlainText } from '@/lib/editor/serialization';
 
 export type FindScope = 'current-chapter' | 'all-chapters';
 
@@ -35,9 +35,9 @@ export interface Match {
 }
 
 const CONTEXT_RADIUS = 50;
-const MAX_MATCHES_PER_CHAPTER = 5_000;
+export const MAX_MATCHES_PER_CHAPTER = 5_000;
 /** Defensive upper bound — manuscripts on free tier won't approach this. */
-const MAX_MATCHES_TOTAL = 50_000;
+export const MAX_MATCHES_TOTAL = 50_000;
 
 function escapeRegex(raw: string): string {
   return raw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -49,7 +49,7 @@ function escapeRegex(raw: string): string {
  * catch and surface an error to the UI.
  */
 export function buildPattern(query: string, opts: FindOptions = {}): RegExp {
-  const flags = opts.caseSensitive ? 'g' : 'gi';
+  const flags = (opts.caseSensitive ? 'g' : 'gi') + (opts.wholeWord ? 'u' : '');
   let body: string;
   if (opts.regex) {
     body = query;
@@ -57,7 +57,9 @@ export function buildPattern(query: string, opts: FindOptions = {}): RegExp {
     body = escapeRegex(query);
   }
   if (opts.wholeWord) {
-    body = `\\b(?:${body})\\b`;
+    // JS word boundaries split names like Mamá and words with combining marks.
+    const word = '[\\p{L}\\p{M}\\p{N}_]';
+    body = `(?<!${word})(?:${body})(?!${word})`;
   }
   // Dynamic by design: plain queries are escaped above; regex mode is an
   // explicit user opt-in (invalid patterns throw and are surfaced to the UI).
@@ -76,8 +78,7 @@ function takeContext(text: string, start: number, end: number): { before: string
 
 /**
  * Find every match of `query` inside one chapter. Returns at most
- * MAX_MATCHES_PER_CHAPTER hits; further matches are dropped silently
- * (UI surfaces a "more than N matches" hint).
+ * MAX_MATCHES_PER_CHAPTER hits. The dialog flags a full batch.
  */
 export function findInChapter(
   chapter: { id: string; title: string; content: string },
@@ -88,9 +89,7 @@ export function findInChapter(
   const text = getPlainText(chapter.content);
   const pattern = buildPattern(query, opts);
   const matches: Match[] = [];
-  let exec: RegExpExecArray | null;
-  let safety = 0;
-  while ((exec = pattern.exec(text)) !== null) {
+  for (const exec of text.matchAll(pattern)) {
     const start = exec.index;
     const end = start + exec[0].length;
     const { before, after } = takeContext(text, start, end);
@@ -104,11 +103,6 @@ export function findInChapter(
       contextAfter: after,
     });
     if (matches.length >= MAX_MATCHES_PER_CHAPTER) break;
-    // Empty matches (e.g. zero-width regex) — advance one character to
-    // avoid an infinite loop.
-    if (exec[0].length === 0) pattern.lastIndex += 1;
-    safety += 1;
-    if (safety > MAX_MATCHES_PER_CHAPTER * 2) break;
   }
   return matches;
 }
@@ -138,31 +132,74 @@ export function findAll(
   return results;
 }
 
+// Leave common affixes in their existing styles, comparing Unicode code
+// points so an edit cannot strand half an emoji in a different styled run.
+function changedRange({ index, length, matchText }: Match, replacement: string) {
+  const before = Array.from(matchText);
+  const after = Array.from(replacement);
+  let prefix = 0;
+  let suffix = 0;
+  const limit = Math.min(before.length, after.length);
+  while (prefix < limit && before[prefix] === after[prefix]) prefix++;
+  while (prefix + suffix < limit && before.at(-1 - suffix) === after.at(-1 - suffix)) suffix++;
+  return {
+    start: index + before.slice(0, prefix).join('').length,
+    stop: index + length - before.slice(before.length - suffix).join('').length,
+    insert: after.slice(prefix, after.length - suffix).join(''),
+  };
+}
+
 /**
- * Apply a replacement to one chapter's content. Returns the new content
- * and the number of replacements made. The pattern always carries the
- * 'g' flag so every occurrence is replaced.
+ * Apply only the ranges the writer approved. Searching separately in each
+ * styled run would invent word boundaries, reapply anchors and defeat caps.
  */
+export function replaceMatchesInChapter(
+  content: string,
+  matches: readonly Match[],
+  replacement: string,
+): { newContent: string; replaced: number } {
+  if (!matches.length) return { newContent: content, replaced: 0 };
+  const { text, runs, serialize } = editableText(content);
+  let replaced = 0;
+  // Append unchanged spans once, even for thousands of hits in one paragraph.
+  // Each cursor points into the original text, never into an edited run.
+  const cursors = new Map<typeof runs[number], number>();
+  let first = 0;
+  for (const match of matches) {
+    const { index, length, matchText } = match;
+    const end = index + length;
+    if (text.slice(index, end) !== matchText) throw new Error('The manuscript changed before replacement.');
+    while (first < runs.length && runs[first].end < index) first++;
+    if (!runs[first] || runs[first].start > index) continue;
+    // At a style boundary a zero-width insertion belongs to the following word.
+    while (runs[first].end === index && runs[first + 1]?.start === index) first++;
+    let last = first;
+    while (runs[last].end < end && runs[last + 1]?.start === runs[last].end) last++;
+    // Never consume a paragraph break, soft return or tab node.
+    if (runs[last].end < end) continue;
+    const change = first === last ? { start: index, stop: end, insert: replacement }
+      : changedRange(match, replacement);
+    while (first < last && runs[first].end <= change.start) first++;
+    for (let j = first; j <= last; j++) {
+      const run = runs[j];
+      const cursor = cursors.get(run);
+      if (cursor === undefined) run.node.text = '';
+      if (j === first) run.node.text += text.slice(cursor ?? run.start, change.start) + change.insert;
+      cursors.set(run, Math.min(run.end, change.stop));
+      if (run.end >= change.stop) break;
+    }
+    replaced++;
+  }
+  for (const [run, cursor] of cursors) run.node.text += text.slice(cursor, run.end);
+  return { newContent: replaced ? serialize() : content, replaced };
+}
+
 export function replaceAllInChapter(
   content: string,
   query: string,
   replacement: string,
   opts: FindOptions = {},
 ): { newContent: string; replaced: number } {
-  if (!query) return { newContent: content, replaced: 0 };
-  const pattern = buildPattern(query, opts);
-  let replaced = 0;
-  const apply = (text: string) =>
-    text.replace(pattern, () => {
-      replaced += 1;
-      return replacement;
-    });
-
-  // Lexical JSON: replace inside each text node so formatting is preserved.
-  // Plain text: replace directly.
-  const newContent = isLexicalJson(content)
-    ? mapLexicalText(content, apply)
-    : apply(content);
-
-  return { newContent, replaced };
+  const matches = findInChapter({ id: '', title: '', content }, query, opts);
+  return replaceMatchesInChapter(content, matches, replacement);
 }

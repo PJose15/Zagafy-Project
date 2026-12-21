@@ -61,20 +61,43 @@ export function lexicalJsonToPlaintext(json: string): string {
   }
 }
 
-function extractTextFromNode(node: Record<string, unknown>): string {
-  if (node.type === 'text') {
-    return (node.text as string) || '';
+type TextRun = { start: number; end: number; node: { text: string } };
+
+// Keep search offsets and editable runs on the same traversal. Structural
+// whitespace has a position in the preview but no editable text node.
+function extractTextFromNode(root: Record<string, unknown>, runs?: TextRun[]): string {
+  let text = '';
+  function visit(node: Record<string, unknown>) {
+    if (node.type === 'text' && typeof node.text === 'string') {
+      const start = text.length;
+      text += node.text;
+      runs?.push({ start, end: text.length, node: node as { text: string } });
+    } else if (node.type === 'linebreak') {
+      text += '\n';
+    } else if (node.type === 'tab') {
+      text += '\t';
+    } else if (Array.isArray(node.children)) {
+      const block = node.type === 'root' || node.type === 'list';
+      node.children.forEach((child, index) => {
+        if (block && index > 0) text += '\n';
+        visit(child);
+      });
+    }
   }
+  visit(root);
+  return text;
+}
 
-  const children = node.children as Record<string, unknown>[] | undefined;
-  if (!children || !Array.isArray(children)) return '';
-
-  if (node.type === 'root') {
-    return children.map(extractTextFromNode).join('\n');
+/** Work on a private copy only. Plain text uses a single editable run. */
+export function editableText(content: string) {
+  if (isLexicalJson(content)) {
+    const state: SerializedEditorState = JSON.parse(content);
+    const runs: TextRun[] = [];
+    const text = extractTextFromNode(state.root, runs);
+    return { text, runs, serialize: () => JSON.stringify(state) };
   }
-
-  // Paragraph, heading, listitem, etc — children joined without separator
-  return children.map(extractTextFromNode).join('');
+  const node = { text: content };
+  return { text: content, runs: [{ start: 0, end: content.length, node }], serialize: () => node.text };
 }
 
 /**
@@ -156,9 +179,7 @@ function nodeHasFormatting(node: Record<string, unknown>): boolean {
  * `transform`, preserving each node's formatting. Returns the re-serialized
  * JSON. Non-Lexical input is returned unchanged.
  *
- * Limitation: `transform` runs per text node, so a match spanning a formatting
- * boundary (e.g. half-bold) won't be caught. This is an accepted trade-off for
- * keeping per-run formatting intact.
+ * For chapter-wide operations across formatting boundaries use editableText instead.
  */
 export function mapLexicalText(content: string, transform: (text: string) => string): string {
   if (!isLexicalJson(content)) return content;
