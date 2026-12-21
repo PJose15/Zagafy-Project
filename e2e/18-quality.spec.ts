@@ -128,9 +128,13 @@ test('phone chapter controls, forms and all three reader modes fit a long Spanis
   await expect(ebook).toHaveAttribute('data-theme', 'folio');
   await ebook.getByRole('button', { name: 'Tema Sepia' }).click();
   await expect(ebook).toHaveAttribute('data-theme', 'sepia');
+  await ebook.getByRole('slider').fill('23');
+  await ebook.getByRole('combobox').selectOption('loose');
   await page.reload();
   await page.getByRole('button', { name: 'Kindle', exact: true }).click();
   await expect(ebook).toHaveAttribute('data-theme', 'sepia');
+  await expect(ebook.getByRole('slider')).toHaveValue('23');
+  await expect(ebook.getByRole('combobox')).toHaveValue('loose');
   await ebook.getByRole('button', { name: 'Tema Folio' }).click();
   await expect(ebook).toHaveAttribute('data-theme', 'folio');
   await fits(page);
