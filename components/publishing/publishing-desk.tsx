@@ -99,11 +99,14 @@ export function PublishingDesk({ onExtras }: DeskProps) {
   function show(next: Panel) {
     setPanel(next);
     setFailure(''); setNotice('');
+    // Move focus with the panel switch. Deferring it would steal keystrokes
+    // from a field the author already reached before the next paint.
+    const target = controls.current;
+    target?.focus({ preventScroll: true });
     requestAnimationFrame(() => {
-      const target = controls.current;
-      target?.focus({ preventScroll: true });
-      if (target && (target.getBoundingClientRect().top < 0 || target.getBoundingClientRect().top > window.innerHeight / 2))
-        target.scrollIntoView({ block: 'start' });
+      if (!target || document.activeElement !== target) return;
+      const top = target.getBoundingClientRect().top;
+      if (top < 0 || top > window.innerHeight / 2) target.scrollIntoView({ block: 'start' });
     });
   }
 

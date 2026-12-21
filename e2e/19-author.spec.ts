@@ -99,7 +99,20 @@ test('cut the opening chapter from an edition and renumber only the proof', asyn
   await expect(page.locator('.paper .save-mark')).toContainText('Saved on this device');
   await page.goto('/publishing');
   await page.getByRole('button', { name: 'Roman', exact: true }).click();
-  await page.getByRole('button', { name: 'Pages', exact: true }).click();
+  // Move into the new input before the next paint, as a fast keyboard user can.
+  const pages = page.getByRole('button', { name: 'Pages', exact: true });
+  await pages.evaluate(async button => {
+    if (!(button instanceof HTMLButtonElement)) throw new Error('Missing Pages button');
+    button.click();
+    await Promise.resolve();
+    const title = document.querySelector<HTMLInputElement>('.press-controls input');
+    title?.focus();
+    await new Promise(requestAnimationFrame);
+  });
+  await expect(page.getByLabel('Book title')).toBeFocused();
+  await page.keyboard.type('A Later Beginning');
+  await expect(page.getByLabel('Book title')).toHaveValue('A Later Beginning');
+  await page.getByLabel('Preview section').selectOption('ch1');
   await page.locator('.press-details').first().locator('summary').click();
   await page.getByRole('checkbox', { name: 'Chapter 1', exact: true }).uncheck();
   const proof = page.locator('.proof article');
