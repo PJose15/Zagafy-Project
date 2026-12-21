@@ -1,5 +1,6 @@
 'use client';
 
+import { workspaceLocal } from '@/lib/storage/workspace-storage';
 import { useEffect, useMemo, useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import { useStory } from '@/lib/store';
@@ -14,7 +15,7 @@ type SeenMap = Record<string, number[]>;
 
 function readSeen(): SeenMap {
   try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    return JSON.parse(workspaceLocal.getItem(STORAGE_KEY) || '{}');
   } catch {
     return {};
   }
@@ -54,7 +55,7 @@ export function useWordMilestones(enabled = true) {
     crossed.forEach(m => reached.add(m));
     seen[projectKey] = [...reached];
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(seen));
+      workspaceLocal.setItem(STORAGE_KEY, JSON.stringify(seen));
     } catch {
       /* full/blocked storage never breaks the moment */
     }

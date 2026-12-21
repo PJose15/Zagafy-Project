@@ -1,5 +1,6 @@
 'use client';
 
+import { workspaceLocal } from '@/lib/storage/workspace-storage';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
@@ -16,7 +17,7 @@ interface Page {
 
 function read(key: string): Page | null {
   try {
-    const value = JSON.parse(localStorage.getItem(key) || 'null');
+    const value = JSON.parse(workspaceLocal.getItem(key) || 'null');
     return value && typeof value.text === 'string' && typeof value.title === 'string' ? value : null;
   } catch { return null; }
 }
@@ -67,9 +68,9 @@ export function OfflineNotebook() {
         });
       });
       if (!await caches.match('/offline.html')) throw new Error();
-      if (localStorage.getItem(key)) throw new Error();
+      if (workspaceLocal.getItem(key)) throw new Error();
       const copy = { id: chapter.id, title: chapter.title, text: getPlainText(chapter.content), language: locale, at: Date.now() };
-      localStorage.setItem(key, JSON.stringify(copy));
+      workspaceLocal.setItem(key, JSON.stringify(copy));
       setPage(copy);
     } catch { setMessage(t('notReady')); }
     finally { setBusy(false); }
@@ -98,7 +99,7 @@ export function OfflineNotebook() {
         <button className="f-button" disabled={busy || !page.text.trim()} onClick={bring}>{t('bring')}</button>
         <button className="practice-link" disabled={busy} onClick={() => {
           if (!window.confirm(t('removeHint'))) return;
-          try { localStorage.removeItem(key); setPage(null); setMessage(''); }
+          try { workspaceLocal.removeItem(key); setPage(null); setMessage(''); }
           catch { setMessage(t('notReady')); }
         }}>{t('removeNotebook')}</button>
       </div>

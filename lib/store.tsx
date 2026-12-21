@@ -1,5 +1,6 @@
 'use client';
 
+import { workspaceKey } from '@/lib/storage/workspace-storage';
 import { registerPendingRecovery } from '@/lib/storage/pending-recovery';
 import React, { createContext, useContext, useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
@@ -430,7 +431,7 @@ function BoundBook({ writer, load, children }: {
       }, 250);
     };
     try {
-      channel.current = new BroadcastChannel(SYNC_CHANNEL);
+      channel.current = new BroadcastChannel(workspaceKey(SYNC_CHANNEL));
       channel.current.addEventListener('message', receive);
     } catch { /* the transaction still checks for concurrent edits */ }
     window.addEventListener(PROJECT_CHANGED_EVENT, switchBook);

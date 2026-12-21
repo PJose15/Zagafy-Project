@@ -1,3 +1,4 @@
+// Refresh the account-aware notebook script on upgrade.
 // Only cache the public notebook shell. Never cache user pages, Next data,
 // API traffic, authentication responses or manuscript content.
 const CACHE = 'zagafy-notebook-v1';

@@ -1,3 +1,4 @@
+import { workspaceLocal } from '@/lib/storage/workspace-storage';
 import { db, type DexieChatMessage } from './dexie-db';
 import { queueLocalMutation, notifyLocalMutation } from '@/lib/sync/local-mutation';
 import type { ChatMessage } from '@/lib/store';
@@ -23,15 +24,15 @@ export async function appendChatRecord(row: DexieChatMessage, projectId: string)
 export async function appendAssistantMessage(message: ChatMessage, projectId: string): Promise<void> {
   if (!message.id || !['user','assistant'].includes(message.role) || typeof message.content !== 'string') throw new Error('Invalid chat message');
   const key=`zagafy_chat_pending:${projectId}:${message.id}`;
-  try { localStorage.setItem(key,JSON.stringify({projectId,message})); } catch { /* visible memory stays available */ }
+  try { workspaceLocal.setItem(key,JSON.stringify({projectId,message})); } catch { /* visible memory stays available */ }
   await appendChatRecord({ id: message.id, role: message.role, content: message.content, timestamp: Date.now(), metadata: { kind: 'assistant', message } }, projectId);
-  try {localStorage.removeItem(key);} catch { /* replay is idempotent */ }
+  try {workspaceLocal.removeItem(key);} catch { /* replay is idempotent */ }
 }
 export async function importAssistantHistory(messages: ChatMessage[], projectId: string): Promise<void> {
   const journals: {key:string;message:ChatMessage}[]=[];
-  for(let i=0;i<localStorage.length;i++) {
-    const key=localStorage.key(i); if(!key?.startsWith(`zagafy_chat_pending:${projectId}:`)) continue;
-    const value=JSON.parse(localStorage.getItem(key)!);
+  for (const key of workspaceLocal.keys()) {
+    if (!key.startsWith(`zagafy_chat_pending:${projectId}:`)) continue;
+    const value=JSON.parse(workspaceLocal.getItem(key)!);
     if(value.projectId!==projectId || !value.message?.id || key!==`zagafy_chat_pending:${projectId}:${value.message.id}`) throw new Error('Damaged chat recovery journal');
     journals.push({key,message:value.message});
   }

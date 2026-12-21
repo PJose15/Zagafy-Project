@@ -1,5 +1,6 @@
 'use client';
 
+import { workspaceLocal } from '@/lib/storage/workspace-storage';
 import { isWorldBibleSection } from '@/lib/types/world-bible';
 import { isAssistantBook } from '@/lib/ai/reading';
 import { pruneReferences } from '@/lib/folio/story-index';
@@ -241,9 +242,9 @@ export default function SettingsPage() {
       }
       // Also remove any straggler localStorage keys from older builds
       try {
-        localStorage.removeItem('zagafy_state');
-        localStorage.removeItem('zagafy_chapter_versions');
-        localStorage.removeItem('zagafy_sessions');
+        workspaceLocal.removeItem('zagafy_state');
+        workspaceLocal.removeItem('zagafy_chapter_versions');
+        workspaceLocal.removeItem('zagafy_sessions');
       } catch {
         // best effort
       }

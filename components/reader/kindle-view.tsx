@@ -1,5 +1,6 @@
 'use client';
 
+import { workspaceLocal } from '@/lib/storage/workspace-storage';
 import { useState, useMemo, useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import { motion, useScroll } from 'motion/react';
@@ -33,7 +34,7 @@ type ReaderPreferences = {
 function readPreferences(): ReaderPreferences {
   const prefs: ReaderPreferences = { theme: 'folio', fontSize: 18, lineSpacing: 'relaxed' };
   try {
-    const saved = JSON.parse(localStorage.getItem(PREFS_KEY) ?? 'null');
+    const saved = JSON.parse(workspaceLocal.getItem(PREFS_KEY) ?? 'null');
     if (!saved) return prefs;
     if (typeof saved.theme === 'string' && Object.hasOwn(themes, saved.theme)) prefs.theme = saved.theme;
     if (typeof saved.fontSize === 'number' && saved.fontSize >= 14 && saved.fontSize <= 28) {
@@ -55,7 +56,7 @@ export function KindleView({ title, content, issues }: KindleViewProps) {
   function change(patch: Partial<ReaderPreferences>) {
     const next = { ...preferences, ...patch };
     setPreferences(next);
-    try { localStorage.setItem(PREFS_KEY, JSON.stringify(next)); }
+    try { workspaceLocal.setItem(PREFS_KEY, JSON.stringify(next)); }
     catch { /* keep the current reading session usable */ }
   }
   const readingTime = useMemo(() => estimateReadingTime(content), [content]);

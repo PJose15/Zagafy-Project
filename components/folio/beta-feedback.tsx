@@ -1,5 +1,6 @@
 'use client';
 
+import { workspaceTab } from '@/lib/storage/workspace-storage';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { usePathname, useSearchParams } from 'next/navigation';
@@ -14,7 +15,7 @@ import './beta-feedback.css';
 const key = 'zagafy_author_beta_v1';
 
 function loadSession() {
-  try { return readReport(JSON.parse(sessionStorage.getItem(key) ?? 'null')); }
+  try { return readReport(JSON.parse(workspaceTab.getItem(key) ?? 'null')); }
   catch { return null; }
 }
 
@@ -37,7 +38,7 @@ export function BetaFeedback() {
     setDownloaded(false);
     setReport(next);
     try {
-      sessionStorage.setItem(key, JSON.stringify(next));
+      workspaceTab.setItem(key, JSON.stringify(next));
       setTemporary(false);
     } catch { setTemporary(true); }
   }
@@ -48,7 +49,7 @@ export function BetaFeedback() {
     url.searchParams.delete('beta');
     window.history.replaceState(null, '', url.pathname + url.search + url.hash);
     try {
-      if (!sessionStorage.getItem(key)) sessionStorage.setItem(key, JSON.stringify(emptyReport));
+      if (!workspaceTab.getItem(key)) workspaceTab.setItem(key, JSON.stringify(emptyReport));
     } catch { /* Saving the first response will indicate temporary storage. */ }
   }, [requested]);
 
@@ -74,7 +75,7 @@ export function BetaFeedback() {
 
   function leave() {
     if (total && !window.confirm(t('confirm'))) return;
-    try { sessionStorage.removeItem(key); }
+    try { workspaceTab.removeItem(key); }
     catch { if (loadSession()) { setTemporary(true); return; } }
     close();
     setReport(null);

@@ -4,16 +4,22 @@
   const empty = 'No offline copy on this device. Reconnect and prepare a chapter in Version history.';
   el('hint').textContent = empty;
   try {
+    // The account gate chooses a workspace in this tab. Never guess the
+    // browser's first author on a shared device or accept a scope from a URL.
+    const scope = sessionStorage.getItem('zagafy_notebook_scope');
+    if (scope === null && localStorage.getItem('zagafy_workspace_sync_owner')) return;
+    const prefix = scope || '';
+    if (scope !== null && !localStorage.getItem(prefix + 'zagafy_workspace_sync_owner')) return;
     const project = location.pathname === '/offline.html' && new URLSearchParams(location.search).get('book') ||
-      localStorage.getItem('zagafy_active_project');
-    const key = 'zagafy_notebook:' + project;
+      localStorage.getItem(prefix + 'zagafy_active_project');
+    const key = prefix + 'zagafy_notebook:' + project;
     let previous = localStorage.getItem(key);
     if (!previous) return;
     const page = JSON.parse(previous);
     if (typeof page.text !== 'string') return;
     const es = page.language === 'es';
     document.documentElement.lang = es ? 'es' : 'en';
-    const light = JSON.parse(localStorage.getItem('zagafy_workspace') || '{}');
+    const light = JSON.parse(localStorage.getItem(prefix + 'zagafy_workspace') || '{}');
     const now = new Date().toTimeString().slice(0, 5);
     const from = light.sunrise || '07:00', to = light.sunset || '19:00';
     const day = from < to ? now >= from && now < to : now >= from || now < to;

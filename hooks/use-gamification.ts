@@ -1,5 +1,6 @@
 'use client';
 
+import { workspaceKey } from '@/lib/storage/workspace-storage';
 import React, { useState, useCallback, useEffect, useRef, createContext, useContext } from 'react';
 import { useStory } from '@/lib/store';
 import {
@@ -134,7 +135,7 @@ function useGamificationInternal(): GamificationAPI {
   // Sync state from cross-tab localStorage writes
   useEffect(() => {
     const handleStorage = (e: StorageEvent) => {
-      if (e.key === 'zagafy_gamification' && e.newValue) {
+      if (e.key === workspaceKey('zagafy_gamification') && e.newValue) {
         try {
           const parsed = JSON.parse(e.newValue);
           if (isGamificationState(parsed)) setGamification(parsed);

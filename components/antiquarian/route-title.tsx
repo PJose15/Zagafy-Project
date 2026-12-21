@@ -1,5 +1,6 @@
 'use client';
 
+import { workspaceLocal } from '@/lib/storage/workspace-storage';
 import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -50,11 +51,11 @@ export function RouteTitle() {
     // G3: keep a small most-recently-visited ledger for the Card Catalog.
     if (key && key !== 'settings') {
       try {
-        const raw = localStorage.getItem('zagafy_recent_rooms');
+        const raw = workspaceLocal.getItem('zagafy_recent_rooms');
         const saved: unknown = raw ? JSON.parse(raw) : [];
         const list = Array.isArray(saved) ? saved.filter(item => typeof item === 'string') : [];
         const next = [key, ...list.filter(k => k !== key)].slice(0, 5);
-        localStorage.setItem('zagafy_recent_rooms', JSON.stringify(next));
+        workspaceLocal.setItem('zagafy_recent_rooms', JSON.stringify(next));
       } catch {
         /* the catalog simply shows no recents */
       }

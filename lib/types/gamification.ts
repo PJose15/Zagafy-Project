@@ -1,3 +1,4 @@
+import { workspaceLocal } from '@/lib/storage/workspace-storage';
 // L6: Export for test usage
 export const STORAGE_KEY = 'zagafy_gamification';
 const STATE_VERSION = 1;
@@ -341,7 +342,7 @@ export function migrateGamification(parsed: GamificationState): GamificationStat
 
 export function readGamification(): GamificationState {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = workspaceLocal.getItem(STORAGE_KEY);
     if (!raw) return defaultGamificationState();
     const parsed = JSON.parse(raw);
     if (!isGamificationState(parsed)) return defaultGamificationState();
@@ -354,7 +355,7 @@ export function readGamification(): GamificationState {
 
 export function writeGamification(state: GamificationState): boolean {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    workspaceLocal.setItem(STORAGE_KEY, JSON.stringify(state));
     return true;
   } catch {
     return false;

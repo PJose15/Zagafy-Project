@@ -1,3 +1,4 @@
+import { workspaceKey, workspaceLocal, workspaceTab } from '@/lib/storage/workspace-storage';
 import type { HeteronymVoice } from '@/lib/heteronym-voice';
 import { getActiveProjectId } from '@/lib/projects/active-project';
 
@@ -26,15 +27,15 @@ function guestKey(pid: string = getActiveProjectId()): string { return `${GUEST_
  */
 function migrateLegacy(pid: string): void {
   try {
-    if (localStorage.getItem(hetKey(pid)) !== null) return; // already scoped
-    const legacy = localStorage.getItem(LEGACY_HETERONYMS_KEY);
+    if (workspaceLocal.getItem(hetKey(pid)) !== null) return; // already scoped
+    const legacy = workspaceLocal.getItem(LEGACY_HETERONYMS_KEY);
     if (legacy === null) return;
-    localStorage.setItem(hetKey(pid), legacy);
-    const legacyActive = localStorage.getItem(LEGACY_ACTIVE_KEY);
-    if (legacyActive) localStorage.setItem(activeKey(pid), legacyActive);
-    localStorage.removeItem(LEGACY_HETERONYMS_KEY);
-    localStorage.removeItem(LEGACY_ACTIVE_KEY);
-    localStorage.removeItem(LEGACY_INITIALIZED_KEY);
+    workspaceLocal.setItem(hetKey(pid), legacy);
+    const legacyActive = workspaceLocal.getItem(LEGACY_ACTIVE_KEY);
+    if (legacyActive) workspaceLocal.setItem(activeKey(pid), legacyActive);
+    workspaceLocal.removeItem(LEGACY_HETERONYMS_KEY);
+    workspaceLocal.removeItem(LEGACY_ACTIVE_KEY);
+    workspaceLocal.removeItem(LEGACY_INITIALIZED_KEY);
   } catch {
     // best effort
   }
@@ -74,7 +75,7 @@ export function readHeteronyms(): Heteronym[] {
   try {
     const pid = getActiveProjectId();
     migrateLegacy(pid);
-    const raw = localStorage.getItem(hetKey(pid));
+    const raw = workspaceLocal.getItem(hetKey(pid));
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -86,7 +87,7 @@ export function readHeteronyms(): Heteronym[] {
 
 export function writeHeteronyms(heteronyms: Heteronym[]): void {
   try {
-    localStorage.setItem(hetKey(), JSON.stringify(heteronyms));
+    workspaceLocal.setItem(hetKey(), JSON.stringify(heteronyms));
   } catch {
     // Storage quota exceeded
   }
@@ -146,7 +147,7 @@ export function initializeDefaultHeteronym(displayName?: string): Heteronym[] {
 
 export function getActiveHeteronymId(): string | null {
   try {
-    return localStorage.getItem(activeKey());
+    return workspaceLocal.getItem(activeKey());
   } catch {
     return null;
   }
@@ -154,7 +155,7 @@ export function getActiveHeteronymId(): string | null {
 
 export function setActiveHeteronymId(id: string): void {
   try {
-    localStorage.setItem(activeKey(), id);
+    workspaceLocal.setItem(activeKey(), id);
   } catch {
     // best effort
   }
@@ -162,7 +163,7 @@ export function setActiveHeteronymId(id: string): void {
 
 export function getGuestHeteronymId(): string | null {
   try {
-    return sessionStorage.getItem(guestKey());
+    return workspaceTab.getItem(guestKey());
   } catch {
     return null;
   }
@@ -171,9 +172,9 @@ export function getGuestHeteronymId(): string | null {
 export function setGuestHeteronymId(id: string | null): void {
   try {
     if (id === null) {
-      sessionStorage.removeItem(guestKey());
+      workspaceTab.removeItem(guestKey());
     } else {
-      sessionStorage.setItem(guestKey(), id);
+      workspaceTab.setItem(guestKey(), id);
     }
   } catch {
     // best effort
@@ -186,7 +187,7 @@ export function setGuestHeteronymId(id: string | null): void {
  */
 export function onHeteronymChange(callback: (heteronyms: Heteronym[]) => void): () => void {
   const handler = (e: StorageEvent) => {
-    if (e.key === hetKey()) {
+    if (e.key === workspaceKey(hetKey())) {
       callback(readHeteronyms());
     }
   };

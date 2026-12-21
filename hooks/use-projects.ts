@@ -1,5 +1,6 @@
 'use client';
 
+import { workspaceKey } from '@/lib/storage/workspace-storage';
 import { useCallback, useEffect, useState } from 'react';
 import { listProjects, type ProjectSummary } from '@/lib/projects/projects';
 import { getActiveProjectId, PROJECT_CHANGED, PROJECT_CHANGED_EVENT } from '@/lib/projects/active-project';
@@ -40,7 +41,7 @@ export function useProjects() {
     let channel: BroadcastChannel | null = null;
     if (typeof BroadcastChannel !== 'undefined') {
       try {
-        channel = new BroadcastChannel(SYNC_CHANNEL);
+        channel = new BroadcastChannel(workspaceKey(SYNC_CHANNEL));
         channel.addEventListener('message', (e: MessageEvent) => {
           if (e.data?.type === PROJECT_CHANGED || e.data?.type === 'state-updated') refresh();
         });

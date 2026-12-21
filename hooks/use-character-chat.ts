@@ -1,4 +1,5 @@
 'use client';
+import { workspaceKey } from '@/lib/storage/workspace-storage';
 import { getActiveProjectId } from '@/lib/projects/active-project';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -205,7 +206,7 @@ export function useCharacterChat(characterId: string | null) {
     void load().catch(() => { if(active) setError({code:'historyError',notConfigured:false,lastInput:''}); });
     const refresh = () => { if(!abortRef.current || abortRef.current.signal.aborted) void load().catch(()=>{}); };
     let channel: BroadcastChannel | null = null;
-    if(typeof BroadcastChannel !== 'undefined') { channel = new BroadcastChannel('zagafy_sync'); channel.addEventListener('message',refresh); }
+    if(typeof BroadcastChannel !== 'undefined') { channel = new BroadcastChannel(workspaceKey('zagafy_sync')); channel.addEventListener('message',refresh); }
     window.addEventListener('zagafy:local-mutation',refresh);
     return () => { active=false; channel?.close(); window.removeEventListener('zagafy:local-mutation',refresh); };
   }, [characterId, projectId, state.characters, setLiveState]);

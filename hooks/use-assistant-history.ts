@@ -1,4 +1,5 @@
 'use client';
+import { workspaceKey } from '@/lib/storage/workspace-storage';
 import { useEffect,useLayoutEffect,useRef,useState,useCallback } from 'react';
 import { appendAssistantMessage,readAssistantHistory,importAssistantHistory,clearAssistantHistory } from '@/lib/storage/chat-history';
 import { LOCAL_MUTATION_EVENT } from '@/lib/sync/local-mutation';
@@ -26,7 +27,7 @@ export function useAssistantHistory(projectId:string,legacy:ChatMessage[]) {
     let channel:BroadcastChannel|null=null;
     const onMutation=()=>void refresh();
     window.addEventListener(LOCAL_MUTATION_EVENT,onMutation);
-    if(typeof BroadcastChannel!=='undefined') {try {channel=new BroadcastChannel('zagafy_sync');channel.addEventListener('message',onMutation);} catch { /* same-tab and explicit retry still work */ }}
+    if(typeof BroadcastChannel!=='undefined') {try {channel=new BroadcastChannel(workspaceKey('zagafy_sync'));channel.addEventListener('message',onMutation);} catch { /* same-tab and explicit retry still work */ }}
     return()=>{active=false;invalidate();window.removeEventListener(LOCAL_MUTATION_EVENT,onMutation);channel?.close();};
   },[refresh,invalidate]);
   const append=useCallback(async(message:ChatMessage)=>{

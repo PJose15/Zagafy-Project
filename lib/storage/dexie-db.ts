@@ -1,3 +1,4 @@
+import { workspaceKey, workspaceLocal } from '@/lib/storage/workspace-storage';
 import { queueLocalMutation, notifyLocalMutation } from '@/lib/sync/local-mutation';
 import Dexie, { type Table } from 'dexie';
 import { getActiveProjectId } from '@/lib/projects/active-project';
@@ -145,7 +146,7 @@ class ZagafyDB extends Dexie {
   comments!: Table<ManuscriptComment, string>;
 
   constructor() {
-    super('zagafy');
+    super(workspaceKey('zagafy'));
     this.version(1).stores({
       chapters: 'id, title, updatedAt',
       sessions: 'id, startedAt',
@@ -298,16 +299,24 @@ class ZagafyDB extends Dexie {
   }
 }
 
-export const db = new ZagafyDB();
+export let db = new ZagafyDB();
+
+/** Called once, before the authenticated story provider or sync engine mounts.
+ * Existing imports use the live module binding, including queued transactions. */
+export function selectWorkspaceDatabase() {
+  if (db.name === workspaceKey('zagafy')) return;
+  if (db.isOpen()) throw new Error('Cannot switch an open manuscript database');
+  db = new ZagafyDB();
+}
 
 // ─── Migration from localStorage ───
 
 export async function migrateFromLocalStorage(): Promise<void> {
   if (await db.meta.get('migration')) return;
   const activeId = getActiveProjectId();
-  const stateKey = localStorage.getItem('zagafy_state') === null ? 'story_memory_state' : 'zagafy_state';
+  const stateKey = workspaceLocal.getItem('zagafy_state') === null ? 'story_memory_state' : 'zagafy_state';
   const keys = [stateKey, 'zagafy_chapter_versions', 'zagafy_sessions'] as const;
-  const originals = keys.map(key => ({ key, raw: localStorage.getItem(key) }));
+  const originals = keys.map(key => ({ key, raw: workspaceLocal.getItem(key) }));
   const parsed = originals.map(({ raw }) => raw === null ? null : JSON.parse(raw));
   const [legacyState, legacyVersions, legacySessions] = parsed;
   if (legacyState !== null && (!legacyState || typeof legacyState !== 'object' || Array.isArray(legacyState))) throw new Error('Legacy manuscript is damaged');
@@ -361,7 +370,7 @@ export async function migrateFromLocalStorage(): Promise<void> {
   });
   // Never remove recovery bytes before the entire IndexedDB transaction commits.
   for (const { key, raw } of originals) {
-    try { if (raw !== null && localStorage.getItem(key) === raw) localStorage.removeItem(key); } catch { /* safely retry cleanup later */ }
+    try { if (raw !== null && workspaceLocal.getItem(key) === raw) workspaceLocal.removeItem(key); } catch { /* safely retry cleanup later */ }
   }
   notifyLocalMutation();
 }

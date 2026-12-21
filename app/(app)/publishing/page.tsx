@@ -1,5 +1,6 @@
 'use client';
 
+import { workspaceLocal } from '@/lib/storage/workspace-storage';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import { AnimatePresence, motion } from 'motion/react';
@@ -53,14 +54,14 @@ function CopyResultButton({ text }: { text: string }) {
 function loadSubmissions(): Submission[] {
   if (typeof window === 'undefined') return [];
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = workspaceLocal.getItem(STORAGE_KEY);
     return raw ? JSON.parse(raw) : [];
   } catch { return []; }
 }
 
 function saveSubmissions(subs: Submission[]) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(subs));
+    workspaceLocal.setItem(STORAGE_KEY, JSON.stringify(subs));
   } catch {
     // Storage full or unavailable (private mode) — tracker stays in-memory.
   }

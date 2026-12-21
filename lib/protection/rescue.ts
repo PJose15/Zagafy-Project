@@ -1,3 +1,4 @@
+import { workspaceLocal } from '@/lib/storage/workspace-storage';
 import type { StoryState } from '@/lib/store';
 
 export const RESCUE = 'zagafy_rescue:';
@@ -8,10 +9,10 @@ export interface Rescue { key: string; at: number; state: StoryState }
 export function rescues(project: string): Rescue[] {
   const entries: Rescue[] = [];
   try {
-    for (const key of Object.keys(localStorage)) {
+    for (const key of workspaceLocal.keys()) {
       if (!key.startsWith(RESCUE + project + ':')) continue;
       try {
-        const data = JSON.parse(localStorage.getItem(key) || '');
+        const data = JSON.parse(workspaceLocal.getItem(key) || '');
         if (data && data.state && Number.isFinite(data.at)) entries.push({ key, at: data.at, state: data.state });
       } catch { /* A damaged entry must not hide the remaining copies. */ }
     }
@@ -21,7 +22,7 @@ export function rescues(project: string): Rescue[] {
 
 export function putRescue(key: string, state: StoryState) {
   try {
-    localStorage.setItem(key, JSON.stringify({ at: Date.now(), state }));
+    workspaceLocal.setItem(key, JSON.stringify({ at: Date.now(), state }));
     window.dispatchEvent(new Event(RESCUE_CHANGED));
     return true;
   } catch { return false; }
@@ -29,16 +30,16 @@ export function putRescue(key: string, state: StoryState) {
 
 export function removeRescue(key: string) {
   try {
-    localStorage.removeItem(key);
+    workspaceLocal.removeItem(key);
     window.dispatchEvent(new Event(RESCUE_CHANGED));
   } catch { /* Keeping a duplicate is safer than losing a draft. */ }
 }
 
 export function clearRecovery(project?: string) {
   try {
-    for (const key of Object.keys(localStorage)) {
+    for (const key of workspaceLocal.keys()) {
       if (key.startsWith(project ? RESCUE + project + ':' : RESCUE) ||
-          (project ? key === NOTEBOOK + project : key.startsWith(NOTEBOOK))) localStorage.removeItem(key);
+          (project ? key === NOTEBOOK + project : key.startsWith(NOTEBOOK))) workspaceLocal.removeItem(key);
     }
   } catch { /* optional browser storage */ }
 }

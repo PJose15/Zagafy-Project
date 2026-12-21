@@ -1,5 +1,6 @@
 'use client';
 
+import { workspaceLocal } from '@/lib/storage/workspace-storage';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { RECORDED, parsePractice, practiceKey, type Practice } from '@/lib/folio/practice';
 import { readSessions, type WritingSession } from '@/lib/types/writing-session';
@@ -17,14 +18,14 @@ function subscribe(refresh: () => void) {
 export function usePractice(project: string) {
   const key = practiceKey(project);
   const read = () => {
-    try { return localStorage.getItem(key); } catch { return null; }
+    try { return workspaceLocal.getItem(key); } catch { return null; }
   };
   const raw = useSyncExternalStore(subscribe, read, () => null);
   const prefs = useMemo(() => parsePractice(raw), [raw]);
   const [failed, setFailed] = useState(false);
   function change(patch: Partial<Practice>) {
     try {
-      localStorage.setItem(key, JSON.stringify({ ...parsePractice(read()), ...patch }));
+      workspaceLocal.setItem(key, JSON.stringify({ ...parsePractice(read()), ...patch }));
       window.dispatchEvent(new Event(CHANGED));
       setFailed(false);
       return true;

@@ -1,3 +1,4 @@
+import { workspaceKey } from '@/lib/storage/workspace-storage';
 import { reconcileChatConflict } from './chat-conflict';
 import { isRecoverySnapshot } from '@/lib/storage/recovery-snapshot';
 /**
@@ -631,7 +632,7 @@ export class SyncEngine {
   private broadcastStateUpdated(): void {
     if (typeof BroadcastChannel === 'undefined') return;
     try {
-      const channel = new BroadcastChannel('zagafy_sync');
+      const channel = new BroadcastChannel(workspaceKey('zagafy_sync'));
       channel.postMessage({ type: 'state-updated', at: Date.now() });
       channel.close();
     } catch {

@@ -1,3 +1,4 @@
+import { workspaceLocal } from '@/lib/storage/workspace-storage';
 import type { InconsistencyResolution, ResolutionAction } from './types';
 
 const STORAGE_KEY = 'zagafy_brain_resolutions';
@@ -8,7 +9,7 @@ let _cachedResolutions: InconsistencyResolution[] | null = null;
 
 function readResolutions(): InconsistencyResolution[] {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = workspaceLocal.getItem(STORAGE_KEY);
     if (raw === _cachedRaw && _cachedResolutions !== null) return _cachedResolutions;
     _cachedRaw = raw;
     if (!raw) { _cachedResolutions = []; return []; }
@@ -24,7 +25,7 @@ function readResolutions(): InconsistencyResolution[] {
 function writeResolutions(resolutions: InconsistencyResolution[]): void {
   _cachedRaw = null; _cachedResolutions = null; // M13: Invalidate cache on write
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(resolutions));
+    workspaceLocal.setItem(STORAGE_KEY, JSON.stringify(resolutions));
   } catch {
     // Storage quota exceeded — best effort
   }
@@ -83,7 +84,7 @@ export function getResolution(inconsistencyId: string): InconsistencyResolution 
 export function clearAllResolutions(): void {
   _cachedRaw = null; _cachedResolutions = null; // M13: Invalidate cache on clear
   try {
-    localStorage.removeItem(STORAGE_KEY);
+    workspaceLocal.removeItem(STORAGE_KEY);
   } catch {
     // best effort
   }

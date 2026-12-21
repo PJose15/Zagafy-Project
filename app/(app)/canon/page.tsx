@@ -1,5 +1,6 @@
 'use client';
 
+import { workspaceTab } from '@/lib/storage/workspace-storage';
 import { useStory, CanonStatus, StoryState } from '@/lib/store';
 import { useEffect, useState, useMemo, useCallback } from 'react';
 import { useTranslations } from 'next-intl';
@@ -37,8 +38,8 @@ export default function CanonLockPage() {
   // hydration-safe restore — the house pattern for storage-backed state).
   useEffect(() => {
     try {
-      const s = sessionStorage.getItem('zagafy_canon_filter_status');
-      const ty = sessionStorage.getItem('zagafy_canon_filter_type');
+      const s = workspaceTab.getItem('zagafy_canon_filter_status');
+      const ty = workspaceTab.getItem('zagafy_canon_filter_type');
       // eslint-disable-next-line react-hooks/set-state-in-effect -- two-pass hydration-safe storage restore
       if (s) setFilterStatus(s as CanonStatus | 'all');
       if (ty) setFilterType(ty as ItemType | 'all');
@@ -49,8 +50,8 @@ export default function CanonLockPage() {
 
   useEffect(() => {
     try {
-      sessionStorage.setItem('zagafy_canon_filter_status', filterStatus);
-      sessionStorage.setItem('zagafy_canon_filter_type', filterType);
+      workspaceTab.setItem('zagafy_canon_filter_status', filterStatus);
+      workspaceTab.setItem('zagafy_canon_filter_type', filterType);
     } catch {
       /* best effort */
     }

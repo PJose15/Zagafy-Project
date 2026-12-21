@@ -1,5 +1,6 @@
 'use client';
 
+import { workspaceLocal } from '@/lib/storage/workspace-storage';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -92,7 +93,7 @@ export function CardCatalog() {
     setActive(0);
     // G3: pull the recent-rooms ledger fresh each time the drawer opens.
     try {
-      const raw = localStorage.getItem(RECENT_ROOMS_KEY);
+      const raw = workspaceLocal.getItem(RECENT_ROOMS_KEY);
       const recent: unknown = raw ? JSON.parse(raw) : [];
       setRecentKeys(Array.isArray(recent) ? recent.filter(key => typeof key === 'string') : []);
     } catch {

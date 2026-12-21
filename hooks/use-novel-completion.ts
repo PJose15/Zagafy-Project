@@ -1,5 +1,6 @@
 'use client';
 
+import { workspaceLocal } from '@/lib/storage/workspace-storage';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import type { FinishingEngineState } from '@/lib/types/gamification';
 import type { NovelCompletionStats } from '@/lib/gamification/finishing-engine';
@@ -30,7 +31,7 @@ export function useNovelCompletion(
 
     // Already dismissed permanently
     try {
-      if (localStorage.getItem(COMPLETED_KEY) === 'true') return;
+      if (workspaceLocal.getItem(COMPLETED_KEY) === 'true') return;
     } catch { /* ignore */ }
 
     const previous = prevFinishingRef.current;
@@ -42,7 +43,7 @@ export function useNovelCompletion(
 
         // Persist stats
         try {
-          localStorage.setItem(STATS_KEY, JSON.stringify(stats));
+          workspaceLocal.setItem(STATS_KEY, JSON.stringify(stats));
         } catch { /* ignore */ }
 
         setCompletionStats(stats);
@@ -53,7 +54,7 @@ export function useNovelCompletion(
 
   const dismissCompletion = useCallback(() => {
     try {
-      localStorage.setItem(COMPLETED_KEY, 'true');
+      workspaceLocal.setItem(COMPLETED_KEY, 'true');
     } catch { /* ignore */ }
     setNovelJustCompleted(false);
   }, []);

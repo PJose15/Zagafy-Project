@@ -1,5 +1,6 @@
 'use client';
 
+import { workspaceKey } from '@/lib/storage/workspace-storage';
 import { IndexLink } from '@/components/story/story-index';
 import { entryKey, removeEntry } from '@/lib/folio/story-index';
 import { useStory } from '@/lib/store';
@@ -74,7 +75,7 @@ export default function BiblePage() {
     let channel: BroadcastChannel | null = null;
     if (typeof BroadcastChannel !== 'undefined') {
       try {
-        channel = new BroadcastChannel('zagafy_sync');
+        channel = new BroadcastChannel(workspaceKey('zagafy_sync'));
         channel.addEventListener('message', (e: MessageEvent) => {
           if (e.data?.type === PROJECT_CHANGED) sync();
         });

@@ -1,5 +1,6 @@
 'use client';
 
+import { workspaceKey, workspaceLocal } from '@/lib/storage/workspace-storage';
 import { useCallback, useSyncExternalStore } from 'react';
 
 /**
@@ -17,14 +18,14 @@ const STORAGE_KEY = 'zagafy_spellcheck_enabled';
 
 export function readSpellcheckPreference(): boolean {
   if (typeof window === 'undefined') return true;
-  const raw = window.localStorage.getItem(STORAGE_KEY);
+  const raw = workspaceLocal.getItem(STORAGE_KEY);
   if (raw === null) return true;
   return raw === '1';
 }
 
 function writeSpellcheckPreference(value: boolean): void {
   if (typeof window === 'undefined') return;
-  window.localStorage.setItem(STORAGE_KEY, value ? '1' : '0');
+  workspaceLocal.setItem(STORAGE_KEY, value ? '1' : '0');
 }
 
 // Same-tab subscribers — storage events only fire across tabs, so we keep
@@ -38,7 +39,7 @@ function notifySameTab(): void {
 function subscribe(callback: () => void): () => void {
   if (typeof window === 'undefined') return () => {};
   const handler = (e: StorageEvent) => {
-    if (e.key === STORAGE_KEY) callback();
+    if (e.key === workspaceKey(STORAGE_KEY)) callback();
   };
   window.addEventListener('storage', handler);
   sameTabListeners.add(callback);

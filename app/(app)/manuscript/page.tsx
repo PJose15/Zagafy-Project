@@ -1,5 +1,6 @@
 'use client';
 
+import { workspaceLocal } from '@/lib/storage/workspace-storage';
 import { useStory, Chapter, CanonStatus } from '@/lib/store';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useToolAction } from '@/hooks/use-tool-action';
@@ -275,12 +276,12 @@ export default function ManuscriptPage() {
   // G15: compact shelf mode — previews and summaries fold away, persisted.
   const [compact, setCompact] = useState(() => {
     // The book provider mounts this page after it loads the local workspace.
-    try { return localStorage.getItem('zagafy_manuscript_compact') === '1'; }
+    try { return workspaceLocal.getItem('zagafy_manuscript_compact') === '1'; }
     catch { return false; }
   });
   useEffect(() => {
     try {
-      localStorage.setItem('zagafy_manuscript_compact', compact ? '1' : '0');
+      workspaceLocal.setItem('zagafy_manuscript_compact', compact ? '1' : '0');
     } catch { /* best effort */ }
   }, [compact]);
 

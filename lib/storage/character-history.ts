@@ -1,3 +1,4 @@
+import { workspaceLocal } from '@/lib/storage/workspace-storage';
 import { db } from './dexie-db';
 import { queueLocalMutation, notifyLocalMutation } from '@/lib/sync/local-mutation';
 import { isChatSession, isCharacterInsight, type CharacterChatSession, type CharacterInsight } from '@/lib/types/character-chat';
@@ -39,11 +40,11 @@ export async function mutateCharacterRecord(id: string, kind: string, mutate: (o
       await db.storySnapshots.put({id:crypto.randomUUID(),storyId:projectId,recoveryProtected:true,name:'Character chat clear recovery (local only)',description:'Conversation retained before clearing.',createdAt:Date.now(),chapterCount:chapters.length,wordCount:0,data:JSON.stringify({...JSON.parse(story!.data),chapters,chatRecoveryRecords:[row]})});
     }
     journal=JSON.stringify({id,kind,payload,projectId});
-    try {localStorage.setItem(key,journal);} catch { /* storage errors remain visible */ }
+    try {workspaceLocal.setItem(key,journal);} catch { /* storage errors remain visible */ }
     await db.chatMessages.put({ id, projectId, role: 'assistant', content: '', timestamp: Date.now(), version: row?.version ?? 0, metadata: {kind,payload} });
     await queueLocalMutation(projectId,'chatMessage',id);
   });
-  try {if(localStorage.getItem(key)===journal) localStorage.removeItem(key);} catch { /* idempotent replay */ }
+  try {if(workspaceLocal.getItem(key)===journal) workspaceLocal.removeItem(key);} catch { /* idempotent replay */ }
   notifyLocalMutation();
 }
 /** Infer legacy ownership only when exactly one stored project has the character.
@@ -51,8 +52,8 @@ export async function mutateCharacterRecord(id: string, kind: string, mutate: (o
 export async function importLegacyCharacterHistory(projectId: string): Promise<void> {
   const key = `character-history-import:${projectId}`;
   if (await db.meta.get(key)) return;
-  const chatsRaw = localStorage.getItem('zagafy_character_chats');
-  const insightsRaw = localStorage.getItem('zagafy_character_insights');
+  const chatsRaw = workspaceLocal.getItem('zagafy_character_chats');
+  const insightsRaw = workspaceLocal.getItem('zagafy_character_insights');
   if (!chatsRaw && !insightsRaw) return;
   const chats: unknown = JSON.parse(chatsRaw ?? '[]'); const insights: unknown = JSON.parse(insightsRaw ?? '[]');
   if (!Array.isArray(chats) || !chats.every(isChatSession) || !Array.isArray(insights) || !insights.every(isCharacterInsight)) throw new Error('Damaged legacy character history; export recovery before repair');
@@ -71,9 +72,9 @@ export async function importLegacyCharacterHistory(projectId: string): Promise<v
 
 async function recoverCharacterRecords(projectId:string):Promise<void> {
   const rows: {id:string;kind:string;payload:unknown;projectId:string}[]=[];
-  for(let i=0;i<localStorage.length;i++) {
-    const key=localStorage.key(i);if(!key?.startsWith(`zagafy_character_pending:${projectId}:`)) continue;
-    const row=JSON.parse(localStorage.getItem(key)!);
+  for (const key of workspaceLocal.keys()) {
+    if (!key.startsWith(`zagafy_character_pending:${projectId}:`)) continue;
+    const row=JSON.parse(workspaceLocal.getItem(key)!);
     if(row.projectId!==projectId || row.id==null || !['character-session','character-insight'].includes(row.kind) || key!==`zagafy_character_pending:${projectId}:${row.id}`) throw new Error('Damaged character recovery journal');
     rows.push(row);
   }

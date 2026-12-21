@@ -1,5 +1,6 @@
 'use client';
 
+import { workspaceLocal } from '@/lib/storage/workspace-storage';
 import { useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { useTranslations } from 'next-intl';
 import { RotateCcw, X } from 'lucide-react';
@@ -17,7 +18,7 @@ function subscribe(listener: () => void) {
 }
 
 function read() {
-  try { return localStorage.getItem(KEY); } catch { return null; }
+  try { return workspaceLocal.getItem(KEY); } catch { return null; }
 }
 
 export function useTypography() {
@@ -27,7 +28,7 @@ export function useTypography() {
   function change(patch: Partial<Typography>) {
     const next = { ...prefs, ...patch };
     try {
-      localStorage.setItem(KEY, JSON.stringify(next));
+      workspaceLocal.setItem(KEY, JSON.stringify(next));
       window.dispatchEvent(new Event(KEY));
       setFallback(undefined);
     } catch { setFallback(next); }

@@ -64,6 +64,9 @@ it('withholds the store during sign-in, an account switch and sign-out', async (
   auth.id = 'other';
   view.rerender(workspace());
   expect(screen.queryByText('Private novel')).toBeNull();
+  await screen.findByRole('button', { name: 'Open my workspace' });
+  expect(screen.queryByText('Private novel')).toBeNull();
+  expect(fetch).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
   expect(auth.signOut).toHaveBeenCalled();
   auth.id = '';

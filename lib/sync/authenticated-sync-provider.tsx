@@ -1,11 +1,11 @@
 'use client';
 import Link from 'next/link';
+import { WorkspaceLighting } from '@/components/folio/preferences';
 import { useClerk, useUser } from '@clerk/nextjs';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useTranslations } from 'next-intl';
-import { db } from '@/lib/storage/dexie-db';
 import { SyncProvider, useSync } from './sync-context';
-import { workspaceAllowsSync, getWorkspaceOwner, subscribeWorkspaceOwner } from './workspace-owner';
+import { prepareWorkspace, getWorkspaceOwner, subscribeWorkspaceOwner, forgetNotebookScope, type WorkspaceStatus } from './workspace-owner';
 
 function SignOutAction() {
   const t = useTranslations('sync');
@@ -16,6 +16,7 @@ function SignOutAction() {
     setPending(true);
     setFailed(false);
     try {
+      forgetNotebookScope();
       await signOut({ redirectUrl: '/welcome' });
     } catch {
       setFailed(true);
@@ -81,45 +82,57 @@ function SignedInSync({ children }: { children: React.ReactNode }) {
   const { isLoaded, user } = useUser();
   const userId = user?.id;
   const t = useTranslations('sync');
-  const owner = useSyncExternalStore(subscribeWorkspaceOwner, getWorkspaceOwner, () => null);
-  const [prompt, setPrompt] = useState<'confirm' | 'error'>();
   useEffect(() => {
-    if (!isLoaded || !userId || owner) return;
-    let current = true;
-    async function checkBooks(id: string) {
-      try {
-        const count = await db.stories.count();
-        if (!current) return;
-        if (count || localStorage.getItem('zagafy_state') || localStorage.getItem('story_memory_state')) {
-          setPrompt('confirm');
-        } else if (!workspaceAllowsSync(id)) setPrompt('error');
-      } catch {
-        if (current) setPrompt('error');
-      }
-    }
-    void checkBooks(userId);
-    return () => { current = false; };
-  }, [isLoaded, userId, owner]);
-
-  // The story store must never hydrate under a different or unresolved identity.
-  if (!isLoaded || (userId && !owner && !prompt)) return <p role="status">{t('checkingAccount')}</p>;
+    if (isLoaded && !userId) forgetNotebookScope();
+  }, [isLoaded, userId]);
+  if (!isLoaded) return <p role="status">{t('checkingAccount')}</p>;
   if (!userId) return <main className="p-6"><Link href="/sign-in">{t('signInAgain')}</Link></main>;
-  if (owner === userId) return (
+  return <AuthorWorkspace key={userId} userId={userId}>{children}</AuthorWorkspace>;
+}
+
+function AuthorWorkspace({ userId, children }: { userId: string; children: React.ReactNode }) {
+  const t = useTranslations('sync');
+  const owner = useSyncExternalStore(subscribeWorkspaceOwner, getWorkspaceOwner, () => null);
+  const [status, setStatus] = useState<WorkspaceStatus>();
+  const [link, setLink] = useState(false);
+  useEffect(() => {
+    let current = true;
+    forgetNotebookScope();
+    void prepareWorkspace(userId, () => current, link).then(result => {
+      if (current) setStatus(result);
+    });
+    return () => { current = false; };
+  }, [userId, link]);
+
+  // No story store, account request or sync engine until both checks pass.
+  if (!status) return <p role="status">{t('checkingAccount')}</p>;
+  if (status === 'ready' && owner === userId) return (
     <SyncProvider key={userId} accountId={userId} enabled>
       <AccountSetup accountId={userId} />
       {children}
     </SyncProvider>
   );
+  const confirm = status === 'confirm' && !owner;
+  const reopen = status !== 'error' && !confirm;
   return (
-    <main className="mx-auto max-w-lg space-y-5 p-8">
-      <h1 className="text-2xl">{t('privateWorkspace')}</h1>
-      <p role="status">{t(owner ? 'workspaceAccountNotice' : prompt === 'confirm' ? 'confirmWorkspace' : 'storageRequired')}</p>
-      {!owner && prompt === 'confirm' && (
-        <button className="block rounded border p-3" onClick={() => {
-          if (!workspaceAllowsSync(userId)) setPrompt('error');
-        }}>{t('linkWorkspace')}</button>
-      )}
-      <SignOutAction />
+    <main id="main-content" className="folio-main folio flex-1 grid place-items-center p-6">
+      <WorkspaceLighting />
+      <section className="max-w-lg space-y-5 rounded border border-[var(--line)] bg-[var(--page)] p-8">
+        <h1 className="font-serif text-3xl">{t('privateWorkspace')}</h1>
+        <p role="status">{t(confirm ? 'confirmWorkspace' : reopen ? 'workspaceAccountNotice' : 'storageRequired')}</p>
+        {confirm && (
+          <button className="f-button primary" onClick={() => {
+            setStatus(undefined);
+            setLink(true);
+          }}>{t('linkWorkspace')}</button>
+        )}
+        {reopen && (
+          <button type="button" className="f-button primary" onClick={() => window.location.reload()}>
+            {t('openWorkspace')}
+          </button>
+        )}
+        <SignOutAction />
+      </section>
     </main>
   );
 }

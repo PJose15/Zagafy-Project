@@ -165,3 +165,26 @@ test('version history can restore a removed cloud chapter under a new ID', async
   await expect(draft).toHaveText('The tide turned.');
   await expect(page.getByLabel('Chapters', { exact: true })).not.toHaveValue(previous);
 });
+
+test('the offline notebook uses the current desk and hides the first account on an unbound tab', async ({ page }) => {
+  test.skip(Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY), 'Synthetic bindings require a local test profile');
+  await page.goto('/offline.html');
+  await page.evaluate(() => {
+    const key = 'zagafy_workspace_sync_owner';
+    const prefix = 'zagafy.account:second:';
+    localStorage.setItem(key, 'first');
+    localStorage.setItem(prefix + key, 'second');
+    localStorage.setItem('zagafy_active_project', 'book');
+    localStorage.setItem('zagafy_notebook:book', JSON.stringify({ title: 'First', text: 'First page' }));
+    localStorage.setItem(prefix + 'zagafy_notebook:book', JSON.stringify({ title: 'Second', text: 'Second page' }));
+  });
+  await page.goto('/offline.html?book=book');
+  await expect(page.locator('#draft')).toBeHidden();
+  await page.evaluate(() => sessionStorage.setItem('zagafy_notebook_scope', 'zagafy.account:second:'));
+  await page.reload();
+  await expect(page.locator('#draft')).toHaveValue('Second page');
+  await page.locator('#draft').fill('Second revision');
+  await page.evaluate(() => sessionStorage.setItem('zagafy_notebook_scope', ''));
+  await page.reload();
+  await expect(page.locator('#draft')).toHaveValue('First page');
+});

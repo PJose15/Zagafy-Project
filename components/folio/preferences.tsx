@@ -1,5 +1,6 @@
 'use client';
 
+import { workspaceLocal } from '@/lib/storage/workspace-storage';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -16,7 +17,7 @@ function subscribe(fn: () => void) {
 }
 
 function snapshot() {
-  try { return localStorage.getItem(KEY); } catch { return null; }
+  try { return workspaceLocal.getItem(KEY); } catch { return null; }
 }
 
 export function useWorkspace() {
@@ -67,7 +68,7 @@ export function useWorkspaceSettings() {
       return;
     }
     try {
-      localStorage.setItem(KEY, JSON.stringify(next));
+      workspaceLocal.setItem(KEY, JSON.stringify(next));
       window.dispatchEvent(new Event(KEY));
       setError('');
     } catch { setError(t('failed')); }

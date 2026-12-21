@@ -1,5 +1,6 @@
 'use client';
 
+import { workspaceLocal } from '@/lib/storage/workspace-storage';
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -77,7 +78,7 @@ export function useTourState() {
   const [hasCompletedTour, setHasCompletedTour] = useState(() => {
     if (typeof window === 'undefined') return true;
     try {
-      return localStorage.getItem(TOUR_STORAGE_KEY) === 'true';
+      return workspaceLocal.getItem(TOUR_STORAGE_KEY) === 'true';
     } catch {
       return true;
     }
@@ -85,7 +86,7 @@ export function useTourState() {
 
   const completeTour = useCallback(() => {
     try {
-      localStorage.setItem(TOUR_STORAGE_KEY, 'true');
+      workspaceLocal.setItem(TOUR_STORAGE_KEY, 'true');
     } catch {
       // best effort
     }
@@ -94,7 +95,7 @@ export function useTourState() {
 
   const startTour = useCallback(() => {
     try {
-      localStorage.removeItem(TOUR_STORAGE_KEY);
+      workspaceLocal.removeItem(TOUR_STORAGE_KEY);
     } catch {
       // best effort
     }
