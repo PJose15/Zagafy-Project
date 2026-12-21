@@ -7,6 +7,7 @@ import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import { ChapterPicker } from '@/components/folio/chapter-picker';
 import { followDraft } from '@/components/folio/visible-page';
+import { useToolAction } from '@/hooks/use-tool-action';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useModalHygiene } from '@/hooks/use-modal-hygiene';
 import { KeyboardOff, MoreHorizontal, MessageCircle, BookMarked, History, ListTree, Save, Maximize2, Minimize2, Zap, ChevronLeft, ChevronRight, ArrowUp, ArrowDown } from 'lucide-react';
@@ -109,6 +110,7 @@ function Draft({ chapter }: { chapter: Chapter }) {
       }
     });
   }, []);
+  useToolAction('focus', () => changeFocus(true));
   const number = state.chapters.findIndex(c => c.id === chapter.id) + 1;
   const previous = state.chapters[number - 2];
   const next = state.chapters[number];
@@ -159,11 +161,11 @@ function Draft({ chapter }: { chapter: Chapter }) {
         return;
       }
       if (event.key === 'Escape' && focus) changeFocus(false);
-      if (event.altKey && !event.ctrlKey && !event.metaKey && event.code === 'KeyA') {
+      if (event.altKey && !event.ctrlKey && !event.metaKey && event.key.toLowerCase() === 'a') {
         event.preventDefault();
         toggleAssistant();
       }
-      if (event.altKey && !event.ctrlKey && !event.metaKey && event.code === 'KeyR') {
+      if (event.altKey && !event.ctrlKey && !event.metaKey && event.key.toLowerCase() === 'r') {
         event.preventDefault();
         toggleReference();
       }
@@ -244,7 +246,13 @@ function Draft({ chapter }: { chapter: Chapter }) {
         <div className="draft-heading">
           <span className="ribbon" aria-hidden="true">✦</span>
           <label className="small-caps">{t('chapter', { number })}
-            <input aria-label={t('title')} value={chapter.title} onChange={e => update({ title: e.target.value })}
+            <input aria-label={t('title')} enterKeyHint="next" value={chapter.title}
+              onKeyDown={e => {
+                if (e.key !== 'Enter' || e.nativeEvent.isComposing || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+                e.preventDefault();
+                document.getElementById('draft-text')?.dispatchEvent(new Event('zagafy:resume'));
+              }}
+              onChange={e => update({ title: e.target.value })}
               onBlur={() => { if (!chapter.title.trim()) update({ title: t('chapter', { number }) }); }} />
           </label>
         </div>

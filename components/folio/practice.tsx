@@ -102,7 +102,7 @@ function GoalEditor({ project, sessions }: JournalProps) {
   const [goal, setGoal] = useState<Goal>(prefs.goal);
   const [saved, setSaved] = useState(false);
   const resting = prefs.rest === today;
-  return <div className="week-sheet pace-editor">
+  return <div className="week-sheet pace-editor" id="goals">
     <h2>{t('pace')}</h2>
     <p className="practice-caption">{t('choice')}</p>
     <form onChange={() => setSaved(false)} onSubmit={e => {

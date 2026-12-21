@@ -182,6 +182,7 @@ function HistoryPage() {
     <section className="vault-note">
       <ShieldCheck size={25}/><div><p>{t('intro')}</p><Link className="practice-link" href="/settings#restore-file">{t('import')} →</Link></div>
     </section>
+    <OfflineNotebook/>
     <CloudStatus/>
     <div className="vault-status" role="status">{notice}</div>
     {error && <p role="alert">{error}</p>}
@@ -241,7 +242,6 @@ function HistoryPage() {
       </section>
     </div>
     {entries.length > 0 && <p className="practice-caption">{t('retention', { manual: DEFAULT_SNAPSHOT_CAP, auto: AUTOMATIC_CAP })}</p>}
-    <OfflineNotebook/>
     <dialog className="folio session-panel" ref={create} aria-label={t('create')} onCancel={e => { if (busy) e.preventDefault(); }}>
       <form onSubmit={e => { e.preventDefault(); void save(e.currentTarget); }}>
         <h2>{t('create')}</h2>

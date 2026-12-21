@@ -15,6 +15,7 @@ import {
 import { buildManuscriptModel } from '@/lib/export/manuscript-model';
 import { requestManuscriptExport } from '@/lib/export/client';
 import { SaveMark } from '@/components/protection/save-mark';
+import { useToolAction } from '@/hooks/use-tool-action';
 import { BookProof } from './book-proof';
 
 const panels = { design: Settings2, pages: ScrollText, review: ClipboardCheck };
@@ -109,6 +110,8 @@ export function PublishingDesk({ onExtras }: DeskProps) {
       if (top < 0 || top > window.innerHeight / 2) target.scrollIntoView({ block: 'start' });
     });
   }
+
+  useToolAction('review', () => show('review'));
 
   async function download() {
     if (busy || !checks || blocked) return;

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { AnimatePresence, motion } from 'motion/react';
-import { BookOpen, Download, Feather, History, Library, PenLine, Replace, Search, Timer, X } from 'lucide-react';
+import { BookOpen, History, Library, PenLine, Search, X } from 'lucide-react';
 import { springs } from '@/lib/animations';
 import { useStory } from '@/lib/store';
 import { recentChapters, writeUrl } from '@/lib/folio/bookmark';
@@ -12,6 +12,7 @@ import { keyOf, normalize, searchable, storyEntries, storyUrl, titleOf } from '@
 import { wordCount } from '@/lib/editor/serialization';
 import { hasUnsavedForm } from '@/hooks/use-unsaved-changes';
 import { useModalHygiene } from '@/hooks/use-modal-hygiene';
+import { searchText, useToolDirectory } from '@/components/folio/tool-directory';
 import { pageLabel, searchablePages } from '@/components/antiquarian/parchment-sidebar';
 
 /** Anything (the sidebar hint chip, a future button) can open the catalog by
@@ -39,6 +40,7 @@ interface CatalogEntry {
  */
 export function CardCatalog() {
   const t = useTranslations('catalog');
+  const { tasks, pageMatches } = useToolDirectory();
   const touch = useTranslations('touch');
   const folio = useTranslations('folio');
   const story = useTranslations('storyIndex');
@@ -119,8 +121,9 @@ export function CardCatalog() {
   const results = useMemo<CatalogEntry[]>(() => {
     if (!open) return [];
     const q = normalize(query);
+    const terms = searchText(q);
     const pages = searchablePages
-      .filter(n => !q || [pageLabel(n.key, tNav, folio), tNav(n.key), n.href].some(label => normalize(label).includes(q)))
+      .filter(n => !q || (!!terms && pageMatches(n.key, terms, pageLabel(n.key, tNav, folio), tNav(n.key), n.href)))
       .map(n => ({
         id: `page-${n.key}`,
         href: n.href,
@@ -129,15 +132,17 @@ export function CardCatalog() {
         section: 'pages' as const,
       }));
     const chapters = state.chapters
-      .map((c, i) => ({
+      .map((c, i) => ({ c, label: `${i + 1}. ${c.title}` }))
+      .filter(item => !q || normalize(item.label).includes(q))
+      .slice(0, 8)
+      .map(({ c, label }) => ({
         id: `chapter-${c.id}`,
         href: writeUrl(c.id),
-        label: `${i + 1}. ${c.title}`,
+        label,
         icon: <BookOpen size={15} aria-hidden="true" className="text-sepia-500 shrink-0" />,
         section: 'chapters' as const,
         meta: t('wordsShort', { count: wordCount(c.content) }),
-      }))
-      .filter(c => !q || normalize(c.label).includes(q));
+      }));
 
     // Look up a reference in-place when a manuscript is already open.
     const references = q ? storyEntries(state)
@@ -170,46 +175,15 @@ export function CardCatalog() {
             },
           }]
         : []),
-      {
-        id: 'action-new-chapter',
-        href: '/manuscript?action=new-chapter',
-        label: t('actionNewChapter'),
-        icon: <Feather size={15} aria-hidden="true" className="text-forest-700 shrink-0" />,
-        section: 'actions',
-      },
-      {
-        id: 'action-find-replace',
-        href: '/manuscript?action=find-replace',
-        label: t('actionFindReplace'),
-        icon: <Replace size={15} aria-hidden="true" className="text-forest-700 shrink-0" />,
-        section: 'actions',
-      },
-      {
-        id: 'action-sprint',
-        href: '/sprints',
-        label: t('actionSprint'),
-        icon: <Timer size={15} aria-hidden="true" className="text-forest-700 shrink-0" />,
-        section: 'actions',
-      },
-      {
-        id: 'action-export',
-        href: '/publishing',
-        label: t('actionExport'),
-        icon: <Download size={15} aria-hidden="true" className="text-forest-700 shrink-0" />,
-        section: 'actions',
-      },
-      {
-        // G23: back up the library — settings hosts export/import.
-        id: 'action-backup',
-        href: '/settings',
-        label: t('actionBackup'),
-        icon: <Library size={15} aria-hidden="true" className="text-forest-700 shrink-0" />,
-        section: 'actions',
-      },
+      ...tasks.filter(item => !q || (!!terms && item.terms.includes(terms))).map(item => ({
+        id: 'action-' + item.key, href: item.href, label: item.label,
+        icon: <item.icon size={15} aria-hidden="true" className="text-forest-700 shrink-0" />,
+        section: 'actions' as const,
+      })),
     ];
     const actions = allActions.filter(a =>
       !(a.id === 'action-new-chapter' && pathname === '/manuscript' && hasUnsavedForm()) &&
-      (!q || normalize(a.label).includes(q)));
+      (a.id !== 'action-continue' || !q || normalize(a.label).includes(q)));
 
     // G3: recently visited rooms lead the drawer when it opens un-queried.
     const recent: CatalogEntry[] = q
@@ -226,8 +200,8 @@ export function CardCatalog() {
             section: 'recent' as const,
           }));
 
-    return [...recent, ...actions.slice(0, q ? 8 : 5), ...pages.slice(0, q ? 12 : 7), ...chapters.slice(0, 8), ...references];
-  }, [query, state, recentKeys, tNav, folio, t, story, router, pathname, open]);
+    return [...recent, ...actions.slice(0, q ? 8 : 5), ...pages.slice(0, q ? 12 : 7), ...chapters, ...references];
+  }, [query, state, recentKeys, tasks, pageMatches, tNav, folio, t, story, router, pathname, open]);
 
   const clamped = Math.max(0, Math.min(active, results.length - 1));
   const activeId = results[clamped]?.id;
@@ -240,7 +214,12 @@ export function CardCatalog() {
     if (!staysInManager && hasUnsavedForm() && !window.confirm(unsaved('confirmLeave'))) return;
     setOpen(false);
     if (entry.run) entry.run();
-    else router.push(entry.href);
+    else if (pathname === '/write' && entry.href.startsWith('/write?action=')) {
+      // Keep the author's exact chapter and scroll position for in-place tools.
+      const url = new URL(window.location.href);
+      url.searchParams.set('action', entry.id.slice('action-'.length));
+      window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+    } else router.push(entry.href);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {

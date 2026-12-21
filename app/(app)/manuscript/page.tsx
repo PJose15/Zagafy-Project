@@ -2,7 +2,7 @@
 
 import { useStory, Chapter, CanonStatus } from '@/lib/store';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useToolAction } from '@/hooks/use-tool-action';
 import { useTranslations } from 'next-intl';
 import { useRecordSave } from '@/hooks/use-record-save';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
@@ -284,22 +284,8 @@ export default function ManuscriptPage() {
     } catch { /* best effort */ }
   }, [compact]);
 
-  // A catalog command can also arrive when the chapter manager is already open.
-  // Consume it once, without leaving an intent that fires on an unrelated visit.
-  const params = useSearchParams();
-  useEffect(() => {
-    const action = params.get('action');
-    if (action !== 'new-chapter' && action !== 'find-replace') return;
-    const timer = setTimeout(() => {
-      const url = new URL(window.location.href);
-      if (url.pathname !== '/manuscript' || url.searchParams.get('action') !== action) return;
-      url.searchParams.delete('action');
-      window.history.replaceState(null, '', url.pathname + url.search + url.hash);
-      if (action === 'find-replace') setFindOpen(true);
-      else addChapterRef.current();
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [params]);
+  useToolAction('find-replace', () => setFindOpen(true));
+  useToolAction('new-chapter', () => addChapterRef.current());
 
   useEffect(() => {
     const handle = (e: KeyboardEvent) => {

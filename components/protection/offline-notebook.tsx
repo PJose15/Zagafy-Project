@@ -1,11 +1,13 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { NotebookPen } from 'lucide-react';
 import { useStory } from '@/lib/store';
 import { getPlainText } from '@/lib/editor/serialization';
 import { recentChapters } from '@/lib/folio/bookmark';
+import { useToolAction } from '@/hooks/use-tool-action';
 import { NOTEBOOK } from '@/lib/protection/rescue';
 
 interface Page {
@@ -24,6 +26,7 @@ export function OfflineNotebook() {
   const key = NOTEBOOK + projectId;
   const t = useTranslations('protection');
   const locale = useLocale();
+  const d = useTranslations('directory');
   const [page, setPage] = useState(() => read(key));
   const [chosen, setChosen] = useState('');
   const [message, setMessage] = useState('');
@@ -39,6 +42,15 @@ export function OfflineNotebook() {
       window.removeEventListener('pageshow', refresh);
     };
   }, [key]);
+
+  useToolAction('offline', () => {
+    const sheet = document.getElementById('notebook');
+    if (sheet instanceof HTMLDetailsElement) {
+      sheet.open = true;
+      sheet.querySelector('summary')?.focus({ preventScroll: true });
+      sheet.scrollIntoView({ block: 'start' });
+    }
+  });
 
   async function prepare() {
     if (!chapter || busy) return;
@@ -90,12 +102,12 @@ export function OfflineNotebook() {
           catch { setMessage(t('notReady')); }
         }}>{t('removeNotebook')}</button>
       </div>
-    </> : chapter && <div className="vault-actions">
+    </> : chapter ? <div className="vault-actions">
       <select aria-label={t('notebookChapter')} value={chapter.id} onChange={e => setChosen(e.target.value)}>
         {state.chapters.map((ch, i) => <option key={ch.id} value={ch.id}>{i + 1}. {ch.title}</option>)}
       </select>
       <button className="f-button" onClick={prepare} disabled={busy}>{t('prepare')}</button>
-    </div>}
+    </div> : <Link className="practice-link" href="/write">{d('beforeOffline')} →</Link>}
     <div role="status">{message}</div>
   </details>;
 }

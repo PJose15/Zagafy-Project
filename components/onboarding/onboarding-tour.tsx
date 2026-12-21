@@ -10,7 +10,7 @@ const TOUR_STORAGE_KEY = 'zagafy_tour_completed';
 // Selector + translation key per step. Content is resolved from the `tour`
 // message namespace so the tour is localized (previously hardcoded English).
 const TOUR_STEP_DEFS = [
-  { selector: '.tool-grid [href="/manuscript"]', key: 'manuscript' },
+  { selector: '.tool-grid [href="/write"]', key: 'manuscript' },
   { selector: '.tool-grid [href="/flow"]', key: 'flow' },
   { selector: '.tool-grid [href="/assistant"]', key: 'assistant' },
   { selector: '.tool-grid [href="/story-brain"]', key: 'storyBrain' },

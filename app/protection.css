@@ -64,6 +64,7 @@
   .history-grid {grid-template-columns:1fr}
   .history-list {display:flex;gap:8px;overflow-x:auto}
   .history-list button {width:224px;flex:none}
+  .history-list button:only-child {width:100%}
 }
 @media(max-width:660px) {
   .change-list {grid-template-columns:1fr 1fr}

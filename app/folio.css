@@ -430,7 +430,8 @@ body[data-folio=night] .arrival-intro::after{
 .type-panel select{flex:1;max-width:none;min-height:38px;background:var(--page);padding-inline:6px;border:1px solid var(--line);border-radius:3px}
 .type-panel input{accent-color:var(--action)}
 .type-panel input[type=range]{width:100%;cursor:pointer}
-.type-panel input[type=checkbox]{width:17px;height:17px}
+.type-panel label:has(input[type=checkbox]){flex-wrap:nowrap}
+.type-panel input[type=checkbox]{width:17px;height:17px;flex:none}
 .type-panel label span{margin-left:auto;font-weight:450}
 .type-panel .type-specimen{font:420 var(--draft-size)/var(--draft-leading) var(--draft-face);text-align:center;background:var(--wash);padding:5px}
 .type-panel p[role=status]{font-size:13px;color:var(--muted);margin-top:12px}
@@ -571,4 +572,44 @@ body[data-folio] .reader-room { overflow-wrap: anywhere }
   .record-actions > :is(div:first-child,label) { flex-basis:100%; min-width:0 }
   .record-actions > .flex-1 { display:none }
   .record-actions button { flex:1 1 auto; padding-inline:10px }
+}
+
+/* The first visit offers a choice without placing a tour over the page. */
+.start-paths {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.start-paths a,.quick-tools a{
+  display:flex;gap:13px;align-items:center;border:1px solid var(--line);
+  border-radius:4px;background:var(--shine);color:var(--ink);padding:14px 18px;
+  font:540 21px/1.2 var(--font-serif);overflow-wrap:anywhere
+}
+.start-paths svg,.quick-tools svg{color:var(--action);flex:none}
+.start-paths small,.writing-shortcuts,.empty-tools p{
+  display:block;font:450 14px/1.45 var(--font-sans);color:var(--muted);margin-top:5px
+}
+.start-paths a:hover,.quick-tools a:hover{border-color:var(--gold);background:var(--wash)}
+.desk-page[data-welcome] .folio-hero p{-webkit-line-clamp:unset}
+.tools-page .tool-search{padding:4px 13px;min-height:54px}
+.tools-page input[type=search]{height:42px}
+.tools-page input[type=search]::-webkit-search-cancel-button{display:none}
+.quick-tools{margin-top:22px}
+.quick-tools .small-caps{font:650 12px/1.4 var(--font-sans);color:var(--action);letter-spacing:.12em;margin:0 0 10px}
+.quick-tools>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:9px}
+.quick-tools a{padding:10px 14px;min-height:48px;font-size:18px}
+.empty-tools{margin:38px auto;text-align:center}
+.empty-tools .f-button{margin-top:16px}
+.writing-shortcuts{border-top:1px solid var(--line);margin-top:16px;padding-top:10px}
+.writing-shortcuts summary{cursor:pointer;font-weight:600;color:var(--action);padding-block:6px}
+.writing-shortcuts dl>div{display:flex;justify-content:space-between;gap:10px;padding:5px 0}
+.writing-shortcuts kbd{font-size:13px;white-space:nowrap}
+#backup-file,#workspace,#notebook,#goals{scroll-margin-top:85px}
+@media(max-width:1100px),(pointer:coarse){
+  .enter-hint{display:none}
+  .folio-main .desk-page[data-welcome] .folio-hero .new-title{font-size:clamp(27px,7vw,39px)}
+  .tools-page .tool-search .f-icon{width:44px;height:44px}
+}
+@media(max-width:720px){
+  .start-paths{grid-template-columns:1fr;gap:10px}
+  .start-paths a{padding:12px 14px;font-size:20px}
+  .start-paths small{font-size:13px}
+  .tools-page .tool-search{margin-top:16px;gap:7px;padding-inline:10px}
+  .tools-page .desk-line{flex-wrap:wrap}
 }

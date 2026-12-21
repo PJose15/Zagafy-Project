@@ -370,7 +370,7 @@ export default function SettingsPage() {
         </ParchmentCard>
 
         <ParchmentCard className="space-y-4">
-          <h2 className="text-xl font-serif font-semibold text-sepia-900 flex items-center gap-2">
+          <h2 id="backup-file" className="text-xl font-serif font-semibold text-sepia-900 flex items-center gap-2">
             <Download size={20} className="text-brass-500" />
             {t('exportProject.heading')}
           </h2>
