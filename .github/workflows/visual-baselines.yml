@@ -12,19 +12,18 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   update-baselines:
+    if: github.ref_type == 'branch'
     runs-on: ubuntu-latest
     steps:
-      # Check out (and later push to) the branch the workflow was dispatched on,
-      # so baselines can be regenerated on a feature branch — not only master.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ github.ref_name }}
+          persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
           cache: npm
@@ -45,16 +44,46 @@ jobs:
 
       - name: Upload snapshots artifact
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: visual-regression-baselines
           path: e2e/visual-regression.spec.ts-snapshots/
-          if-no-files-found: warn
+          if-no-files-found: error
 
-      - name: Commit and push baselines
+  publish:
+    needs: update-baselines
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # Fresh runner at the original commit. Never run repository or npm code here.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: visual-regression-baselines
+          path: ${{ runner.temp }}/baselines
+
+      - name: Commit only Linux reference images
+        shell: bash
         run: |
+          set -euo pipefail
+          dest=e2e/visual-regression.spec.ts-snapshots
+          test -d "$dest" && test ! -L e2e && test ! -L "$dest" || exit 1
+          for page in writing-desk genesis manuscript flow-mode settings; do
+            image="$page-chromium-linux.png"
+            src="$RUNNER_TEMP/baselines/$image"
+            test -f "$src" && test ! -L "$src" && test ! -L "$dest/$image" || exit 1
+            test "$(od -An -tx1 -N8 "$src" | tr -d ' \n')" = 89504e470d0a1a0a
+            cp -- "$src" "$dest/$image"
+            git add -- "$dest/$image"
+          done
           git config user.name "github-actions[bot]"
           git config user.email "41898994+github-actions[bot]@users.noreply.github.com"
-          git add e2e/*-snapshots/
           git diff --cached --quiet || git commit -m "test(e2e): update visual-regression baselines [skip ci]"
-          git push
+
+      - name: Push to the dispatched branch without overwriting newer commits
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin "HEAD:$GITHUB_REF"

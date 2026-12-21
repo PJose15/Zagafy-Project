@@ -41,7 +41,7 @@ function generateTextPayload(sizeKB) {
 const smallPayload = generateTextPayload(50);   // 50KB
 const mediumPayload = generateTextPayload(500);  // 500KB
 
-export default function () {
+export default function ingestScenario() {
   const payload = Math.random() > 0.5 ? smallPayload : mediumPayload;
 
   const headers = {

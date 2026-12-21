@@ -1,5 +1,8 @@
 'use client';
 
+import { workspaceKey } from '@/lib/storage/workspace-storage';
+import { IndexLink } from '@/components/story/story-index';
+import { entryKey, removeEntry } from '@/lib/folio/story-index';
 import { useStory } from '@/lib/store';
 import { getPlainText } from '@/lib/editor/serialization';
 import {
@@ -46,7 +49,7 @@ const CATEGORY_ICONS: Record<WorldBibleCategory, LucideIcon> = {
 export default function BiblePage() {
   const t = useTranslations('bible');
   const { toast } = useToast();
-  const { state, updateField } = useStory();
+  const { state, updateField, setState } = useStory();
   const [title, setTitle] = useState(state.title);
   const [synopsis, setSynopsis] = useState(state.synopsis);
   const [styleProfile, setStyleProfile] = useState(state.style_profile);
@@ -72,7 +75,7 @@ export default function BiblePage() {
     let channel: BroadcastChannel | null = null;
     if (typeof BroadcastChannel !== 'undefined') {
       try {
-        channel = new BroadcastChannel('zagafy_sync');
+        channel = new BroadcastChannel(workspaceKey('zagafy_sync'));
         channel.addEventListener('message', (e: MessageEvent) => {
           if (e.data?.type === PROJECT_CHANGED) sync();
         });
@@ -178,8 +181,8 @@ export default function BiblePage() {
   }, [state.world_bible, updateField]);
 
   const handleDeleteSection = useCallback((id: string) => {
-    updateField('world_bible', state.world_bible.filter((s) => s.id !== id));
-  }, [state.world_bible, updateField]);
+    setState(prev => removeEntry(prev, entryKey('lore', id)));
+  }, [setState]);
 
   const handleQueuePromote = useCallback(
     (ids: string[], target: 'flexible' | 'confirmed') => {
@@ -240,6 +243,7 @@ export default function BiblePage() {
 
   return (
     <div className="p-8 max-w-5xl mx-auto space-y-10">
+      <IndexLink kind="lore" />
       <CarvedHeader
         title={t('title')}
         subtitle={t('subtitle')}
@@ -418,6 +422,7 @@ export default function BiblePage() {
                       onUpdate={handleUpdateSection}
                       onDelete={handleDeleteSection}
                     />
+                    <IndexLink kind="lore" entry={entryKey('lore', section.id)} />
                   </motion.div>
                 ))
               )}

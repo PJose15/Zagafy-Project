@@ -13,6 +13,8 @@ type SortDir = 'asc' | 'desc';
 
 interface SessionsTableProps {
   sessions: WritingSession[];
+  showScores?: boolean;
+  project?: string;
 }
 
 function formatDate(iso: string, locale: string): string {
@@ -42,7 +44,7 @@ function truncate(str: string, max: number): string {
   return str.length > max ? str.slice(0, max) + '\u2026' : str;
 }
 
-export function SessionsTable({ sessions }: SessionsTableProps) {
+export function SessionsTable({ sessions, showScores = true, project }: SessionsTableProps) {
   const router = useRouter();
   const t = useTranslations('writingStats.sessions');
   const locale = useLocale();
@@ -136,21 +138,21 @@ export function SessionsTable({ sessions }: SessionsTableProps) {
             <th className="text-right py-2 px-3" aria-sort={ariaSort('duration')}>
               {renderSortHeader('duration', t('duration'))}
             </th>
-            <th className="text-center py-2 px-3" aria-sort={ariaSort('autoFlow')}>
+            {showScores && <><th className="text-center py-2 px-3" aria-sort={ariaSort('autoFlow')}>
               {renderSortHeader('autoFlow', t('autoFlow'))}
             </th>
             <th className="text-center py-2 px-3" aria-sort={ariaSort('flow')}>
               {renderSortHeader('flow', t('flow'))}
-            </th>
+            </th></>}
           </tr>
         </thead>
         <tbody>
           {sorted.map((session) => (
             <tr
               key={session.id}
-              className="border-b border-sepia-300/30 hover:bg-parchment-200/30 transition-colors cursor-pointer"
-              onClick={() => router.push('/flow')}
-              data-clickable="true"
+              className="border-b border-sepia-300/30 hover:bg-parchment-200/30 transition-colors data-[clickable=true]:cursor-pointer"
+              onClick={!project || session.projectId === project ? () => router.push('/flow') : undefined}
+              data-clickable={!project || session.projectId === project}
             >
               <td className="py-2 px-3 text-sepia-700" title={session.projectName}>
                 {truncate(session.projectName, 20)}
@@ -159,7 +161,7 @@ export function SessionsTable({ sessions }: SessionsTableProps) {
               <td className="py-2 px-3 text-sepia-600">{formatTime(session.startedAt, locale)}</td>
               <td className="py-2 px-3 text-right text-sepia-800">+{session.wordsAdded.toLocaleString()}</td>
               <td className="py-2 px-3 text-right text-sepia-600">{formatDuration(session.startedAt, session.endedAt)}</td>
-              <td className="py-2 px-3 text-center">
+              {showScores && <><td className="py-2 px-3 text-center">
                 {session.autoFlowScore !== null && session.autoFlowScore !== undefined ? (
                   <div className="flex items-center justify-center gap-1">
                     <span
@@ -186,7 +188,7 @@ export function SessionsTable({ sessions }: SessionsTableProps) {
                 ) : (
                   <span className="text-sepia-600">—</span>
                 )}
-              </td>
+              </td></>}
             </tr>
           ))}
         </tbody>

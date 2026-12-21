@@ -2,29 +2,29 @@
 
 import React, { Suspense } from 'react';
 import { useTranslations } from 'next-intl';
-import { useRouter } from 'next/navigation';
 import { useStory } from '@/lib/store';
 import { useSession } from '@/lib/session';
-import { wordCount as countWords, getPlainText } from '@/lib/editor/serialization';
+import { wordCount as countWords } from '@/lib/editor/serialization';
 import { motion, useReducedMotion } from 'motion/react';
-import { BookOpen, Feather, AlertCircle, Flame, BrainCircuit } from 'lucide-react';
+import { AlertCircle, Flame, BrainCircuit } from 'lucide-react';
 import Link from 'next/link';
 import { fadeUp, hoverLift } from '@/lib/animations';
 import {
-  CarvedHeader,
   ParchmentCard,
   EmptyState,
-  BrassButton,
   DecorativeDivider,
   FeatureErrorBoundary,
   AnimatedNumber,
   Reveal,
 } from '@/components/antiquarian';
-import { GenesisGuard } from '@/components/genesis/genesis-guard';
-import { WordGoalBar } from '@/components/dashboard/word-goal-bar';
+import { WritingDesk } from '@/components/folio/desk';
+import { usePractice } from '@/hooks/use-practice';
+import { useWorkspace } from '@/components/folio/preferences';
 import { useGamification } from '@/hooks/use-gamification';
 import { useNovelCompletion } from '@/hooks/use-novel-completion';
-import NovelCompletionRitual from '@/components/completion/NovelCompletionRitual';
+import dynamic from 'next/dynamic';
+
+const NovelCompletionRitual = dynamic(() => import('@/components/completion/NovelCompletionRitual'), { ssr: false });
 
 const DashboardGamification = React.lazy(() => import('@/components/gamification/dashboard-gamification').then(m => ({ default: m.DashboardGamification })));
 
@@ -203,67 +203,13 @@ function GamificationSkeleton() {
   );
 }
 
-// ─── Continue Writing hero — the writing desk, not a stat grid ───
-function ContinueWritingHero() {
-  const t = useTranslations('dashboard');
-  const { state } = useStory();
-  const { setFlowChapterId } = useSession();
-  const router = useRouter();
-
-  // The chapter you most plausibly left off in: the last one with prose.
-  const lastChapter =
-    [...state.chapters].reverse().find(c => c.content && getPlainText(c.content).trim().length > 0) ??
-    state.chapters[state.chapters.length - 1];
-  if (!lastChapter) return null;
-
-  const plain = lastChapter.content ? getPlainText(lastChapter.content).trim() : '';
-  const teaser = plain.length > 240 ? `…${plain.slice(-240).trimStart()}` : plain;
-  const words = lastChapter.content ? countWords(lastChapter.content) : 0;
-
-  const continueWriting = () => {
-    setFlowChapterId(lastChapter.id);
-    router.push('/flow');
-  };
-
-  return (
-    <motion.div {...fadeUp}>
-      <ParchmentCard variant="aged" padding="lg">
-        <div className="flex flex-col md:flex-row md:items-end gap-6">
-          <div className="flex-1 min-w-0">
-            <p className="label-caps text-[11px] text-brass-700 mb-2">{t('hero.eyebrow')}</p>
-            <h2 className="text-2xl md:text-3xl font-serif font-bold text-sepia-900 leading-tight text-balance">
-              {lastChapter.title}
-            </h2>
-            {teaser && (
-              <p className="mt-3 font-serif italic text-sepia-700 leading-relaxed line-clamp-3 book-prose">
-                {teaser}
-              </p>
-            )}
-          </div>
-          <div className="shrink-0 flex flex-col items-start md:items-end gap-2">
-            <BrassButton size="lg" onClick={continueWriting} icon={<Feather size={18} />}>
-              {t('hero.continue')}
-            </BrassButton>
-            <span className="text-[11px] font-mono text-sepia-600">{t('hero.words', { count: words })}</span>
-          </div>
-        </div>
-      </ParchmentCard>
-    </motion.div>
-  );
-}
-
-// ─── Canon Status Colors ───
-const canonColors: Record<string, string> = {
-  confirmed: 'border-l-forest-700',
-  flexible: 'border-l-brass-600',
-  draft: 'border-l-sepia-500',
-  discarded: 'border-l-wax-600',
-};
-
 export default function Dashboard() {
+  const folio = useTranslations('folio');
   const t = useTranslations('dashboard');
-  const { state } = useStory();
+  const { state, projectId } = useStory();
+  const { prefs } = usePractice(projectId);
   const { session } = useSession();
+  const { achievements } = useWorkspace();
   const { finishing, isLoaded } = useGamification();
   const { novelJustCompleted, completionStats, dismissCompletion } = useNovelCompletion(finishing, isLoaded);
 
@@ -283,172 +229,108 @@ export default function Dashboard() {
     ? { headline: t(`block.${blockType}Headline`), nudge: t(`block.${blockType}Nudge`) }
     : null;
 
-  // P8: the library greets by candle-hour. Computed at render; the tag is
-  // marked suppressHydrationWarning since server and client clocks differ.
-  const hour = new Date().getHours();
-  const daypart = hour < 5 ? 'night' : hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : hour < 23 ? 'evening' : 'night';
-
   return (
-    <GenesisGuard>
-    <div className="p-8 max-w-6xl mx-auto space-y-8">
-      <CarvedHeader
-        title={state.title || t('untitled')}
-        subtitle={
-          <>
-            {state.synopsis || t('noSynopsis')}
-            <span suppressHydrationWarning className="block mt-1 text-[13px] text-sepia-500">
-              {t(`greeting.${daypart}`)}
-            </span>
-          </>
-        }
-      />
+    <>
+      <WritingDesk totalWords={totalWords} />
+      <details className="folio more-details">
+        <summary>{folio('details')}</summary>
+        <div className="space-y-8">
+          <h2>{state.title}</h2>
+          <p>{state.synopsis}</p>
+          {/* Writer's Block Message */}
+          {blockMsg && (
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              data-testid="block-message"
+            >
+              <ParchmentCard variant="inset" padding="lg" tornEdge className="border-l-4 border-l-brass-500">
+                <div className="flex items-start gap-4">
+                  <CandleIcon />
+                  <div>
+                    <p className="text-xl font-serif text-sepia-900">{blockMsg.headline}</p>
+                    <p className="text-sm text-sepia-600 mt-2 italic">{blockMsg.nudge}</p>
+                  </div>
+                </div>
+              </ParchmentCard>
+            </motion.div>
+          )}
 
-      {/* Writer's Block Message */}
-      {blockMsg && (
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          data-testid="block-message"
-        >
-          <ParchmentCard variant="inset" padding="lg" tornEdge className="border-l-4 border-l-brass-500">
-            <div className="flex items-start gap-4">
-              <CandleIcon />
-              <div>
-                <p className="text-xl font-serif text-sepia-900">{blockMsg.headline}</p>
-                <p className="text-sm text-sepia-600 mt-2 italic">{blockMsg.nudge}</p>
+
+          {/* ── Ledger strip: stats demoted to a slim row ── */}
+          {!prefs.hideCounts && <motion.div {...fadeUp}>
+            <ParchmentCard padding="sm">
+              <div className="grid grid-cols-2 md:grid-cols-4 md:divide-x divide-sepia-300/30">
+                {[
+                  { href: '/manuscript', value: state.chapters.length, label: t('stats.chapters'), extra: totalWords > 0 ? t('stats.words', { count: totalWords.toLocaleString() }) : null },
+                  { href: '/characters', value: state.characters.length, label: t('stats.characters'), extra: null },
+                  { href: '/timeline', value: state.timeline_events.length, label: t('stats.timelineEvents'), extra: null },
+                  { href: '/conflicts', value: state.active_conflicts.length, label: t('stats.conflicts'), extra: activeConflicts + resolvedConflicts > 0 ? t('stats.conflictRatio', { active: activeConflicts, resolved: resolvedConflicts }) : null },
+                ].map((s) => (
+                  <Link
+                    key={s.href}
+                    href={s.href}
+                    className="group flex flex-col items-center gap-0.5 py-2 px-2 rounded-lg hover:bg-parchment-200/50 transition-colors"
+                  >
+                    <AnimatedNumber value={s.value} className="text-2xl font-light text-sepia-900" />
+                    <span className="label-caps text-[10px] text-sepia-600 group-hover:text-sepia-800 transition-colors">{s.label}</span>
+                    {s.extra && <span className="text-[10px] font-mono text-sepia-600/80">{s.extra}</span>}
+                  </Link>
+                ))}
               </div>
-            </div>
-          </ParchmentCard>
-        </motion.div>
-      )}
+            </ParchmentCard>
+          </motion.div>}
 
-      {/* ── The writing desk: continue where you left off ── */}
-      <ContinueWritingHero />
+          {/* ── Gamification ── */}
+          {achievements && <FeatureErrorBoundary title={t('gamificationTitle')}>
+            <Suspense fallback={<GamificationSkeleton />}>
+              <DashboardGamification />
+            </Suspense>
+          </FeatureErrorBoundary>}
 
-      {/* ── Ledger strip: stats demoted to a slim row ── */}
-      <motion.div {...fadeUp}>
-        <ParchmentCard padding="sm">
-          <div className="grid grid-cols-2 md:grid-cols-4 md:divide-x divide-sepia-300/30">
-            {[
-              { href: '/manuscript', value: state.chapters.length, label: t('stats.chapters'), extra: totalWords > 0 ? t('stats.words', { count: totalWords.toLocaleString() }) : null },
-              { href: '/characters', value: state.characters.length, label: t('stats.characters'), extra: null },
-              { href: '/timeline', value: state.timeline_events.length, label: t('stats.timelineEvents'), extra: null },
-              { href: '/conflicts', value: state.active_conflicts.length, label: t('stats.conflicts'), extra: activeConflicts + resolvedConflicts > 0 ? t('stats.conflictRatio', { active: activeConflicts, resolved: resolvedConflicts }) : null },
-            ].map((s) => (
-              <Link
-                key={s.href}
-                href={s.href}
-                className="group flex flex-col items-center gap-0.5 py-2 px-2 rounded-lg hover:bg-parchment-200/50 transition-colors"
-              >
-                <AnimatedNumber value={s.value} className="text-2xl font-light text-sepia-900" />
-                <span className="label-caps text-[10px] text-sepia-600 group-hover:text-sepia-800 transition-colors">{s.label}</span>
-                {s.extra && <span className="text-[10px] font-mono text-sepia-600/80">{s.extra}</span>}
-              </Link>
-            ))}
-          </div>
-        </ParchmentCard>
-      </motion.div>
+          {/* ── Story Health ── */}
+          <FeatureErrorBoundary title={t('health.boundaryTitle')}>
+            <StoryHealthCard />
+          </FeatureErrorBoundary>
 
-      {/* G16: the project's word goal */}
-      <motion.div {...fadeUp}>
-        <WordGoalBar totalWords={totalWords} />
-      </motion.div>
+          {/* ── Story Anatomy ── */}
+          <StoryAnatomyBar
+            chapters={state.chapters.length}
+            characters={state.characters.length}
+            events={state.timeline_events.length}
+            conflicts={state.active_conflicts.length}
+          />
 
-      {/* ── Gamification ── */}
-      <FeatureErrorBoundary title={t('gamificationTitle')}>
-        <Suspense fallback={<GamificationSkeleton />}>
-          <DashboardGamification />
-        </Suspense>
-      </FeatureErrorBoundary>
-
-      {/* ── Story Health ── */}
-      <FeatureErrorBoundary title={t('health.boundaryTitle')}>
-        <StoryHealthCard />
-      </FeatureErrorBoundary>
-
-      {/* ── Story Anatomy ── */}
-      <StoryAnatomyBar
-        chapters={state.chapters.length}
-        characters={state.characters.length}
-        events={state.timeline_events.length}
-        conflicts={state.active_conflicts.length}
-      />
-
-      {/* ── Recent Chapters & Open Loops — reveal on scroll (below the fold) ── */}
-      <Reveal className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <div className="lg:col-span-2 space-y-4">
-          <div className="flex items-center gap-3">
-            <BookOpen size={18} className="text-brass-600" />
-            <h2 className="text-lg font-serif font-semibold text-parchment-200">{t('recentChapters')}</h2>
-            <DecorativeDivider variant="section" className="flex-1" />
-          </div>
-          {state.chapters.length === 0 ? (
-            <EmptyState
-              variant="manuscript"
-              title={t('emptyChaptersTitle')}
-              subtitle={t('emptyChaptersSubtitle')}
-              action={{ label: t('startWriting'), href: '/manuscript' }}
-            />
-          ) : (
-            <div className="space-y-3">
-              {state.chapters.slice(-3).reverse().map((chapter, i) => {
-                const wordCount = chapter.content ? countWords(chapter.content) : 0;
-                const statusColor = canonColors[chapter.canonStatus || 'draft'] || 'border-l-sepia-500';
-                return (
-                  <motion.div key={chapter.id} {...fadeUp}>
-                    <ParchmentCard className={`border-l-4 ${statusColor}`}>
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-start gap-3 min-w-0">
-                          <span className="shrink-0 w-7 h-7 rounded-full bg-brass-500/15 flex items-center justify-center text-xs font-mono text-brass-700">
-                            {state.chapters.length - i}
-                          </span>
-                          <div className="min-w-0">
-                            <h3 className="font-medium text-sepia-800 truncate">{chapter.title}</h3>
-                            <p className="text-sm text-sepia-600 mt-1 line-clamp-2">{chapter.summary}</p>
-                          </div>
-                        </div>
-                        {wordCount > 0 && (
-                          <span className="shrink-0 text-[10px] font-mono text-sepia-600 bg-parchment-200/60 px-2 py-0.5 rounded">
-                            {wordCount.toLocaleString()}w
-                          </span>
-                        )}
-                      </div>
+          <Reveal>
+            <div className="space-y-4">
+              <div className="flex items-center gap-3">
+                <AlertCircle size={18} className="text-brass-600" />
+                <h2 className="text-lg font-serif font-semibold text-parchment-200">{t('openLoops')}</h2>
+                <DecorativeDivider variant="section" className="flex-1" />
+              </div>
+              {state.open_loops.filter(l => l.status === 'open').length === 0 ? (
+                <EmptyState
+                  variant="loops"
+                  title={t('emptyLoopsTitle')}
+                  subtitle={t('emptyLoopsSubtitle')}
+                />
+              ) : (
+                <div className="space-y-3">
+                  {state.open_loops.filter(l => l.status === 'open').slice(0, 5).map((loop) => (
+                    <ParchmentCard key={loop.id} padding="sm" className="flex items-start gap-2">
+                      <ThreadWisp />
+                      <p className="text-sm text-sepia-700 leading-relaxed">{loop.description}</p>
                     </ParchmentCard>
-                  </motion.div>
-                );
-              })}
+                  ))}
+                </div>
+              )}
             </div>
-          )}
+          </Reveal>
         </div>
-
-        <div className="space-y-4">
-          <div className="flex items-center gap-3">
-            <AlertCircle size={18} className="text-brass-600" />
-            <h2 className="text-lg font-serif font-semibold text-parchment-200">{t('openLoops')}</h2>
-            <DecorativeDivider variant="section" className="flex-1" />
-          </div>
-          {state.open_loops.filter(l => l.status === 'open').length === 0 ? (
-            <EmptyState
-              variant="loops"
-              title={t('emptyLoopsTitle')}
-              subtitle={t('emptyLoopsSubtitle')}
-            />
-          ) : (
-            <div className="space-y-3">
-              {state.open_loops.filter(l => l.status === 'open').slice(0, 5).map((loop) => (
-                <ParchmentCard key={loop.id} padding="sm" className="flex items-start gap-2">
-                  <ThreadWisp />
-                  <p className="text-sm text-sepia-700 leading-relaxed">{loop.description}</p>
-                </ParchmentCard>
-              ))}
-            </div>
-          )}
-        </div>
-      </Reveal>
-    </div>
-    {novelJustCompleted && completionStats && (
-      <NovelCompletionRitual stats={completionStats} onDismiss={dismissCompletion} />
-    )}
-    </GenesisGuard>
+      </details>
+      {achievements && novelJustCompleted && completionStats && (
+        <NovelCompletionRitual stats={completionStats} onDismiss={dismissCompletion} />
+      )}
+    </>
   );
 }

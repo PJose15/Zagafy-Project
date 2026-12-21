@@ -4,31 +4,27 @@ import { useEffect, useState } from 'react';
 
 /**
  * M22 — reading ribbon: a thin wax-red ribbon pinned to the top of the
- * reader that lengthens as you read, the digital cousin of the ribbon
- * bookmark. Tracks the app shell's scroll container (#main-content),
- * falling back to the window outside the shell.
+ * reader that lengthens as the document scrolls.
  */
 export function ReadingRibbon() {
   const [progress, setProgress] = useState(0);
 
   useEffect(() => {
-    const el = document.getElementById('main-content');
-    const target: HTMLElement | Window = el ?? window;
     const measure = () => {
-      const scrollTop = el ? el.scrollTop : window.scrollY;
-      const max = el
-        ? el.scrollHeight - el.clientHeight
-        : document.documentElement.scrollHeight - window.innerHeight;
-      setProgress(max > 0 ? Math.min(scrollTop / max, 1) : 0);
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      setProgress(max > 0 ? Math.max(0, Math.min(window.scrollY / max, 1)) : 0);
     };
+    const observer = new ResizeObserver(measure);
+    observer.observe(document.body);
     // Initial position lands on the next frame (not synchronously in the
     // effect) so a reader restored mid-scroll starts with the right length.
     const raf = requestAnimationFrame(measure);
-    target.addEventListener('scroll', measure, { passive: true });
+    window.addEventListener('scroll', measure, { passive: true });
     window.addEventListener('resize', measure);
     return () => {
       cancelAnimationFrame(raf);
-      target.removeEventListener('scroll', measure);
+      observer.disconnect();
+      window.removeEventListener('scroll', measure);
       window.removeEventListener('resize', measure);
     };
   }, []);

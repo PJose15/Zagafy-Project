@@ -1,3 +1,5 @@
+import 'fake-indexeddb/auto';
+import { db } from '@/lib/storage/dexie-db';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { plaintextToLexicalJson } from '@/lib/editor/serialization';
@@ -94,10 +96,13 @@ function installFetch(routes: FetchRouting) {
 }
 
 describe('useCharacterChat', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     localStorage.clear();
     mockState.chapters = [];
     mockState.canon_items = [];
+    localStorage.setItem('zagafy_active_project','project');
+    await db.chatMessages.clear();await db.syncQueue.clear();await db.meta.clear();await db.stories.clear();await db.syncMeta.clear();
+    await db.stories.put({id:'project',data:JSON.stringify(mockState),updatedAt:0});
   });
 
   afterEach(() => {
@@ -109,6 +114,7 @@ describe('useCharacterChat', () => {
     installFetch({ main: { ok: true, body: { getReader: () => stream.reader } } });
 
     const { result } = renderHook(() => useCharacterChat('char-a'));
+    await waitFor(()=>expect(result.current.session).not.toBeNull());
 
     act(() => {
       void result.current.sendMessage('Hello');
@@ -117,6 +123,7 @@ describe('useCharacterChat', () => {
     expect(result.current.isLoading).toBe(true);
     expect(result.current.isStreaming).toBe(true);
 
+    await waitFor(()=>expect(globalThis.fetch).toHaveBeenCalled());
     await act(async () => {
       stream.push('Hi ');
     });
@@ -127,6 +134,7 @@ describe('useCharacterChat', () => {
     expect(result.current.isStreaming).toBe(true);
     expect(result.current.messages.at(-1)?.content).toBe('Hi ');
 
+    await waitFor(()=>expect(globalThis.fetch).toHaveBeenCalled());
     await act(async () => {
       stream.push('there');
       stream.end();
@@ -135,6 +143,63 @@ describe('useCharacterChat', () => {
     await waitFor(() => expect(result.current.isStreaming).toBe(false));
     expect(result.current.messages.at(-1)?.content).toBe('Hi there');
     expect(result.current.messages.at(-1)?.role).toBe('character');
+  });
+
+  it('marks a failed state update even when the helper returns HTTP 200, keeping the reply', async () => {
+    const stream = createControlledStream();
+    installFetch({
+      main: { ok: true, body: { getReader: () => stream.reader } },
+      state: { ok: true, json: async () => ({ state: null, error: 'upstream_error' }) },
+    });
+    const { result, rerender } = renderHook((id: string) => useCharacterChat(id), { initialProps: 'char-a' });
+    await waitFor(() => expect(result.current.session).not.toBeNull());
+    stream.push('The fog is closing in.');
+    stream.end();
+    await act(async () => { await result.current.sendMessage('What do you see?'); });
+    await waitFor(() => expect(result.current.stateUnavailable).toBe(true));
+    expect(result.current.messages.at(-1)?.content).toBe('The fog is closing in.');
+    rerender('char-b');
+    await waitFor(() => expect(result.current.session?.characterId).toBe('char-b'));
+    expect(result.current.stateUnavailable).toBe(false);
+    rerender('char-a');
+    await waitFor(() => expect(result.current.session?.characterId).toBe('char-a'));
+    expect(result.current.stateUnavailable).toBe(true);
+  });
+
+  it('shows a saved assessment only for the reply it belongs to, including after remount', async () => {
+    const stream = createControlledStream();
+    installFetch({
+      main: { ok: true, body: { getReader: () => stream.reader } },
+      state: { ok: true, json: async () => ({
+        state: { emotionalState: 'afraid', pressureLevel: 'High', indicator: 'under pressure' },
+      }) },
+    });
+    const first = renderHook(() => useCharacterChat('char-a'));
+    await waitFor(() => expect(first.result.current.session).not.toBeNull());
+    stream.push('A storm.');
+    stream.end();
+    await act(async () => { await first.result.current.sendMessage('What is coming?'); });
+    await waitFor(() => expect(first.result.current.liveState?.pressureLevel).toBe('High'));
+    first.unmount();
+    const second = renderHook(() => useCharacterChat('char-a'));
+    await waitFor(() => expect(second.result.current.session).not.toBeNull());
+    expect(second.result.current.stateUnavailable).toBe(false);
+    expect(second.result.current.liveState?.pressureLevel).toBe('High');
+
+    const later = createControlledStream();
+    installFetch({ main: { ok: true, body: { getReader: () => later.reader } } });
+    later.push('The sky has cleared.');
+    later.end();
+    await act(async () => { await second.result.current.sendMessage('And now?'); });
+    await waitFor(() => expect(second.result.current.stateUnavailable).toBe(true));
+    second.unmount();
+    const third = renderHook(() => useCharacterChat('char-a'));
+    await waitFor(() => expect(third.result.current.session).not.toBeNull());
+    expect(third.result.current.messages.at(-1)?.content).toBe('The sky has cleared.');
+    expect(third.result.current.stateUnavailable).toBe(true);
+    await act(async () => { await third.result.current.clearSession(); });
+    expect(third.result.current.stateUnavailable).toBe(false);
+    expect(third.result.current.liveState?.pressureLevel).toBe('Low');
   });
 
   it('does not bleed a mid-stream reply or its state callback into a newly selected character', async () => {
@@ -153,10 +218,12 @@ describe('useCharacterChat', () => {
       ({ id }: { id: string }) => useCharacterChat(id),
       { initialProps: { id: 'char-a' } },
     );
+    await waitFor(()=>expect(result.current.session).not.toBeNull());
 
     act(() => {
       void result.current.sendMessage('Hello');
     });
+    await waitFor(()=>expect(globalThis.fetch).toHaveBeenCalled());
     await act(async () => {
       stream.push('I was thinking');
     });
@@ -171,6 +238,7 @@ describe('useCharacterChat', () => {
 
     // The old stream keeps resolving reads (our fake reader ignores the abort
     // signal) — none of it may reach the new character's chat or live meter.
+    await waitFor(()=>expect(globalThis.fetch).toHaveBeenCalled());
     await act(async () => {
       stream.push(' about the market.');
       stream.end();
@@ -183,8 +251,8 @@ describe('useCharacterChat', () => {
     expect(result.current.liveState?.pressureLevel).toBe('Low'); // Bruno's baseline, not Alice's Critical
 
     // Persistence to the OLD session is still allowed to complete.
-    await waitFor(() => {
-      const oldSession = readChatSessions().find(s => s.characterId === 'char-a');
+    await waitFor(async () => {
+      const oldSession = (await readChatSessions()).find(s => s.characterId === 'char-a');
       expect(oldSession?.messages.at(-1)?.content).toBe('I was thinking about the market.');
     });
   });
@@ -194,6 +262,7 @@ describe('useCharacterChat', () => {
     const { calls } = installFetch({ main: { ok: true, body: { getReader: () => stream.reader } } });
 
     const { result, unmount } = renderHook(() => useCharacterChat('char-a'));
+    await waitFor(()=>expect(result.current.session).not.toBeNull());
 
     act(() => {
       void result.current.sendMessage('Hello');
@@ -212,6 +281,7 @@ describe('useCharacterChat', () => {
     });
 
     const { result } = renderHook(() => useCharacterChat('char-a'));
+    await waitFor(()=>expect(result.current.session).not.toBeNull());
 
     await act(async () => {
       await result.current.sendMessage('Hello');
@@ -234,6 +304,7 @@ describe('useCharacterChat', () => {
     installFetch({ main: { ok: true, body: { getReader: () => stream.reader } } });
 
     const { result } = renderHook(() => useCharacterChat('char-a'));
+    await waitFor(()=>expect(result.current.session).not.toBeNull());
 
     act(() => {
       void result.current.sendMessage('Hello');
@@ -260,6 +331,7 @@ describe('useCharacterChat', () => {
     const { calls } = installFetch({ main: { ok: true, body: { getReader: () => stream.reader } } });
 
     const { result } = renderHook(() => useCharacterChat('char-a'));
+    await waitFor(()=>expect(result.current.session).not.toBeNull());
 
     act(() => {
       void result.current.sendMessage('Hello');
@@ -270,6 +342,7 @@ describe('useCharacterChat', () => {
     expect(body.storyContext.storySoFar).toContain('Alice went to the market');
     expect(body.storyContext.storySoFar).not.toContain('"root"');
 
+    await waitFor(()=>expect(globalThis.fetch).toHaveBeenCalled());
     await act(async () => {
       stream.push('Hi');
       stream.end();

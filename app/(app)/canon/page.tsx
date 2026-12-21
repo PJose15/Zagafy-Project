@@ -1,5 +1,6 @@
 'use client';
 
+import { workspaceTab } from '@/lib/storage/workspace-storage';
 import { useStory, CanonStatus, StoryState } from '@/lib/store';
 import { useEffect, useState, useMemo, useCallback } from 'react';
 import { useTranslations } from 'next-intl';
@@ -37,8 +38,8 @@ export default function CanonLockPage() {
   // hydration-safe restore — the house pattern for storage-backed state).
   useEffect(() => {
     try {
-      const s = sessionStorage.getItem('zagafy_canon_filter_status');
-      const ty = sessionStorage.getItem('zagafy_canon_filter_type');
+      const s = workspaceTab.getItem('zagafy_canon_filter_status');
+      const ty = workspaceTab.getItem('zagafy_canon_filter_type');
       // eslint-disable-next-line react-hooks/set-state-in-effect -- two-pass hydration-safe storage restore
       if (s) setFilterStatus(s as CanonStatus | 'all');
       if (ty) setFilterType(ty as ItemType | 'all');
@@ -49,8 +50,8 @@ export default function CanonLockPage() {
 
   useEffect(() => {
     try {
-      sessionStorage.setItem('zagafy_canon_filter_status', filterStatus);
-      sessionStorage.setItem('zagafy_canon_filter_type', filterType);
+      workspaceTab.setItem('zagafy_canon_filter_status', filterStatus);
+      workspaceTab.setItem('zagafy_canon_filter_type', filterType);
     } catch {
       /* best effort */
     }
@@ -131,6 +132,7 @@ export default function CanonLockPage() {
                 </BrassButton>
               )}
               <ParchmentSelect
+                aria-label={t('allTypes')}
                 value={filterType}
                 onChange={(e) => setFilterType(e.target.value as ItemType | 'all')}
               >
@@ -148,6 +150,7 @@ export default function CanonLockPage() {
               </ParchmentSelect>
 
               <ParchmentSelect
+                aria-label={t('allStatuses')}
                 value={filterStatus}
                 onChange={(e) => setFilterStatus(e.target.value as CanonStatus | 'all')}
               >
@@ -182,7 +185,7 @@ export default function CanonLockPage() {
                 <div className="flex items-start justify-between mb-3">
                   <div>
                     <div className="flex items-center gap-2 mb-1">
-                      <span className="text-xs font-medium text-sepia-600 uppercase tracking-wider bg-parchment-200 px-2 py-0.5 rounded">
+                      <span className="text-xs font-medium text-sepia-800 uppercase tracking-wider bg-parchment-200 px-2 py-0.5 rounded">
                         {t(`itemType.${item.type}`)}
                       </span>
                       <WaxSealBadge status={item.status} />
@@ -192,7 +195,7 @@ export default function CanonLockPage() {
                 </div>
 
                 <p className="text-sm text-sepia-600 line-clamp-3 mb-4 flex-1">
-                  {item.description || <span className="italic opacity-50">{t('noDescription')}</span>}
+                  {item.description || <span className="italic">{t('noDescription')}</span>}
                 </p>
 
                 <div className="flex items-center gap-2 pt-4 border-t border-sepia-300/30 mt-auto">

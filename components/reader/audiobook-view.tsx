@@ -41,7 +41,7 @@ export function AudiobookView({ title, content }: AudiobookViewProps) {
       <h2 className="text-2xl font-serif text-sepia-900 mb-6 text-center">{title}</h2>
 
       {/* Controls */}
-      <div className="flex items-center justify-center gap-4 mb-8 p-4 bg-parchment-200/50 rounded-xl">
+      <div className="flex flex-wrap items-center justify-center gap-3 mb-8 p-4 bg-parchment-200/50 rounded-xl">
         {!tts.isSpeaking ? (
           <button onClick={() => tts.speak(content)} className="p-3 rounded-full bg-forest-700 text-white hover:bg-forest-800" aria-label={t('playAria')}>
             <Play size={20} />
@@ -55,18 +55,19 @@ export function AudiobookView({ title, content }: AudiobookViewProps) {
             <Pause size={20} />
           </button>
         )}
-        <button onClick={tts.cancel} className="p-2 rounded-full bg-sepia-200 text-sepia-600 hover:bg-sepia-300" aria-label={t('stopAria')}>
+        <button onClick={tts.cancel} className="p-3 rounded-full bg-parchment-100 text-sepia-800 hover:ring-1" aria-label={t('stopAria')}>
           <Square size={16} />
         </button>
 
         {/* Speed */}
-        <div className="flex items-center gap-1 text-xs text-sepia-600">
+        <div className="flex flex-wrap items-center justify-center gap-1 text-xs text-sepia-600">
           <span>{t('speed')}</span>
           {[0.5, 0.75, 1, 1.25, 1.5, 2].map(r => (
             <button
               key={r}
               onClick={() => tts.setRate(r)}
-              className={`px-1.5 py-0.5 rounded ${tts.rate === r ? 'bg-sepia-300 font-medium' : 'hover:bg-sepia-200'}`}
+              aria-pressed={tts.rate === r}
+              className={`min-w-11 min-h-11 px-1.5 py-0.5 rounded ${tts.rate === r ? 'bg-[var(--ink)] text-[var(--page)] font-semibold' : 'hover:ring-1'}`}
             >
               {r}x
             </button>

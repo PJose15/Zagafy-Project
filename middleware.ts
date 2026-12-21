@@ -21,6 +21,7 @@ type DenyReason =
 
 const isApiRoute = createRouteMatcher(['/api/(.*)']);
 const isPublicRoute = createRouteMatcher([
+  '/welcome',
   '/sign-in(.*)',
   '/sign-up(.*)',
   // Marketing + legal pages must stay reachable signed-out (pricing before
@@ -43,6 +44,12 @@ function isAllowedEmbedHost(host: string): boolean {
   );
 }
 
+// Discard paths, credentials, query strings and fragments from diagnostics.
+function loggedOrigin(value: string | null): string | null {
+  if (!value) return null;
+  try { return new URL(value).origin; } catch { return 'invalid'; }
+}
+
 function logCorsDeny(req: NextRequest, reason: DenyReason): void {
   // Structured log only. We deliberately exclude any user PII beyond IP and
   // user-agent, which are routinely captured by Vercel anyway.
@@ -51,8 +58,8 @@ function logCorsDeny(req: NextRequest, reason: DenyReason): void {
     event: 'cors_deny',
     timestamp: new Date().toISOString(),
     pathname: req.nextUrl.pathname,
-    origin: req.headers.get('origin'),
-    referer: req.headers.get('referer'),
+    origin: loggedOrigin(req.headers.get('origin')),
+    referer: loggedOrigin(req.headers.get('referer')),
     host: req.headers.get('host'),
     ip: req.headers.get('x-forwarded-for') ?? req.headers.get('x-real-ip'),
     userAgent: req.headers.get('user-agent'),
@@ -156,39 +163,28 @@ function apiPolicy(req: NextRequest): NextResponse | null {
 
   logBotSignalsIfSuspicious(req);
 
-  if (!origin && !referer) return null;
-
-  const host = req.headers.get('host') || '';
-
-  if (process.env.NODE_ENV === 'development' && origin) {
-    try {
-      const originUrl = new URL(origin);
-      if (originUrl.hostname === 'localhost' || originUrl.hostname === '127.0.0.1') {
-        return null;
-      }
-    } catch {
-      // fall through to invalid-origin handling
-    }
+  // The browser's Origin is authoritative. Consult Referer only if
+  // Origin is absent. Webhooks and server clients can omit both.
+  const source = origin ?? referer;
+  if (source === null) return null;
+  let url: URL;
+  try {
+    url = new URL(source);
+  } catch {
+    return denied(req, origin !== null ? 'invalid-origin-url' : 'invalid-referer-url');
   }
 
-  if (origin) {
-    try {
-      const originHost = new URL(origin).host;
-      if (originHost === host || isAllowedEmbedHost(originHost)) return null;
-    } catch {
-      return denied(req, 'invalid-origin-url');
-    }
+  const http = url.protocol === 'https:' || url.protocol === 'http:';
+  const validSource = http && !url.username && !url.password &&
+    (origin === null || (url.pathname === '/' && !url.search && !url.hash));
+  if (validSource) {
+    const local = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
+    if (process.env.NODE_ENV === 'development' && local) return null;
+    if (url.host === req.headers.get('host') &&
+        (url.protocol === 'https:' || req.nextUrl.protocol === 'http:')) return null;
+    if (process.env.NEXT_PUBLIC_DEPLOYMENT_MODE === 'embed' &&
+        url.protocol === 'https:' && isAllowedEmbedHost(url.host)) return null;
   }
-
-  if (referer) {
-    try {
-      const refererHost = new URL(referer).host;
-      if (refererHost === host || isAllowedEmbedHost(refererHost)) return null;
-    } catch {
-      return denied(req, 'invalid-referer-url');
-    }
-  }
-
   return denied(req, 'origin-and-referer-not-in-allowlist');
 }
 
@@ -211,6 +207,11 @@ const middlewareImpl: MiddlewareFn = isAuthEnabled()
         const result = apiPolicy(req);
         if (result) return result;
         return; // API routes: no CSP; let Clerk continue as before.
+      }
+      // The desk stays private. Only a signed-out visit to the front
+      // door goes to the public site. Local installations keep their desk.
+      if (req.nextUrl.pathname === '/' && !(await auth()).userId) {
+        return NextResponse.redirect(new URL('/welcome', req.url));
       }
       if (!isPublicRoute(req)) {
         await auth.protect();

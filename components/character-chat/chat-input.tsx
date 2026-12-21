@@ -3,6 +3,7 @@
 import { useState, useRef, useCallback, KeyboardEvent } from 'react';
 import { motion } from 'motion/react';
 import { Send } from 'lucide-react';
+import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { useTranslations } from 'next-intl';
 import { BrassButton } from '@/components/antiquarian';
 
@@ -19,6 +20,7 @@ export function ChatInput({ onSend, isLoading, isStreaming = false }: ChatInputP
   const tCommon = useTranslations('common');
   const [value, setValue] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  useUnsavedChanges(!!value.trim());
   const busy = isLoading || isStreaming;
 
   const handleSend = useCallback(() => {
@@ -32,7 +34,7 @@ export function ChatInput({ onSend, isLoading, isStreaming = false }: ChatInputP
   }, [value, busy, onSend]);
 
   const handleKeyDown = useCallback((e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
       handleSend();
     }

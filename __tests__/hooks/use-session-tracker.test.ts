@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { renderHook, act } from '@testing-library/react';
+import { renderHook, act, cleanup } from '@testing-library/react';
 import React from 'react';
 
 // Mock next/navigation
@@ -51,6 +51,7 @@ vi.mock('@/lib/types/heteronym', () => ({
   readHeteronyms: () => mockReadHeteronyms(),
 }));
 
+import { finishWriting, getLive, recordEdit } from '@/lib/folio/practice';
 import { useSessionTracker } from '@/hooks/use-session-tracker';
 
 describe('useSessionTracker', () => {
@@ -64,6 +65,7 @@ describe('useSessionTracker', () => {
     mockChapters.mockReturnValue([
       { id: 'ch-1', title: 'Chapter 1', content: '', summary: '' },
     ]);
+    mockGetProjectId.mockReturnValue('proj-1');
     mockPathname.mockReturnValue('/manuscript');
     mockTitle.mockReturnValue('My Novel');
     mockAddSession.mockClear();
@@ -77,8 +79,53 @@ describe('useSessionTracker', () => {
   });
 
   afterEach(() => {
+    cleanup();
     vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+
+  it('counts the first word once and ignores unrelated editors and duplicate finish events', () => {
+    mockPathname.mockReturnValue('/write');
+    renderHook(() => useSessionTracker());
+    act(() => {
+      recordEdit('proj-2', '', 'Someone else');
+      recordEdit('proj-1', 'Same', 'Same');
+    });
+    expect(getLive()).toBeNull();
+    act(() => { recordEdit('proj-1', '', 'Moonlight'); });
+    expect(getLive()?.words).toBe(1);
+    act(() => { finishWriting(); finishWriting(); });
+    expect(mockAddSession).toHaveBeenCalledTimes(1);
+    expect(mockAddSession.mock.calls[0][0]).toMatchObject({ projectId: 'proj-1', wordsAdded: 1 });
+    expect(getLive()).toBeNull();
+  });
+
+  it('records a shorter draft as a visit, without counting five idle minutes', () => {
+    mockPathname.mockReturnValue('/flow');
+    mockChapters.mockReturnValue([{ id: 'ch-1', title: 'One', content: 'The clear sky', summary: '' }]);
+    vi.setSystemTime(new Date(2026, 1, 10, 12, 0));
+    renderHook(() => useSessionTracker());
+    act(() => {
+      recordEdit('proj-1', 'The clear sky', 'The grey sky');
+      vi.advanceTimersByTime(61000);
+      recordEdit('proj-1', 'The grey sky', 'Grey sky');
+      vi.advanceTimersByTime(300000);
+    });
+    const entry = mockAddSession.mock.calls[0][0];
+    expect(entry).toMatchObject({ wordsStart: 3, wordsEnd: 2, wordsAdded: 0 });
+    expect(Date.parse(entry.endedAt) - Date.parse(entry.startedAt)).toBe(61000);
+  });
+
+  it('keeps the original book when switching and ignores a newly loaded manuscript', () => {
+    mockPathname.mockReturnValue('/write');
+    const { rerender } = renderHook(() => useSessionTracker());
+    act(() => { recordEdit('proj-1', '', 'The sea'); });
+    mockGetProjectId.mockReturnValue('proj-2');
+    mockChapters.mockReturnValue([{ id: 'ch-2', title: 'Two', content: 'wave '.repeat(200), summary: '' }]);
+    rerender();
+    expect(mockAddSession.mock.calls[0][0]).toMatchObject({ projectId: 'proj-1', wordsAdded: 2 });
+    act(() => { finishWriting(); });
+    expect(mockAddSession).toHaveBeenCalledTimes(1);
   });
 
   it('returns null pendingFlowScore initially', () => {

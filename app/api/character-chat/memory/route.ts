@@ -4,9 +4,9 @@ import { requireUser, isAuthError } from '@/lib/auth';
 import { getErrorStatus } from '@/lib/api-error';
 import { ok, err, statusToCode, makeRequestId } from '@/lib/api-response';
 import { createRouteLogger } from '@/lib/logger';
-import { callAnthropicMessages } from '@/lib/ai/anthropic';
+import { callAnthropicMessages, helperFailure } from '@/lib/ai/anthropic';
 import { buildLocaleBlock } from '@/lib/prompts/locale';
-import { enforceAiQuotaPeek } from '@/lib/ai-quota';
+import { enforceAiSidecar } from '@/lib/ai-turn';
 
 export const maxDuration = 30;
 
@@ -31,10 +31,8 @@ export async function POST(req: NextRequest) {
   const authResult = await requireUser();
   if (isAuthError(authResult)) return authResult;
 
-  // Sidecar of a single chat turn — not metered (that would bill one turn up to
-  // 4x), but block an already-over-quota user from looping it for uncapped spend.
-  const quotaResponse = await enforceAiQuotaPeek(authResult, { requestId });
-  if (quotaResponse) return quotaResponse;
+  const turnResponse = await enforceAiSidecar(authResult, req.headers.get('X-AI-Turn-ID'), 'memory', { requestId });
+  if (turnResponse) return turnResponse;
 
   try {
     const body = await req.json();
@@ -76,13 +74,8 @@ export async function POST(req: NextRequest) {
     });
 
     if (!result.ok) {
-      const memoryError: MemoryError =
-        result.kind === 'timeout'
-          ? 'timeout'
-          : result.kind === 'rate_limited'
-            ? 'rate_limited'
-            : 'upstream_error';
-      log.warn('memory: upstream failure', { kind: result.kind });
+      const memoryError: MemoryError = helperFailure(result);
+      log.warn('memory: upstream failure', { kind: result.kind, status: result.status, reason: result.reason });
       return ok({ memory: null, error: memoryError });
     }
 

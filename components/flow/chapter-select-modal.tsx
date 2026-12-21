@@ -50,10 +50,10 @@ export function ChapterSelectModal({ onSelect, onClose }: ChapterSelectModalProp
         className="relative bg-parchment-100 border border-sepia-300/40 rounded-xl shadow-2xl max-w-lg w-full p-6 max-h-[70vh] flex flex-col texture-parchment"
       >
         <div className="flex items-center justify-between mb-6">
-          <h2 id="chapter-select-title" className="text-xl font-serif font-bold text-sepia-900 flex items-center gap-2">
+          <h1 id="chapter-select-title" className="text-xl font-serif font-bold text-sepia-900 flex items-center gap-2">
             <BookOpen className="text-brass-500" size={20} />
             {t('title')}
-          </h2>
+          </h1>
           <button ref={closeBtnRef} onClick={onClose} className="text-sepia-600 hover:text-sepia-700 transition-colors" aria-label={t('close')}>
             <X size={20} />
           </button>
@@ -90,7 +90,7 @@ export function ChapterSelectModal({ onSelect, onClose }: ChapterSelectModalProp
                   {i + 1}. {chapter.title}
                 </p>
                 {chapter.summary && (
-                  <p className="text-xs text-sepia-600 mt-1 line-clamp-1">{chapter.summary}</p>
+                  <p className="text-xs text-sepia-800 mt-1 line-clamp-1">{chapter.summary}</p>
                 )}
               </motion.button>
             ))}

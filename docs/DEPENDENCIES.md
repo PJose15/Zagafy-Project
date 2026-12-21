@@ -4,8 +4,7 @@
 
 ## Pinning policy
 
-- **Runtime dependencies** (`dependencies`): pinned to exact versions (no `^`
-  or `~`). Prevents unexpected breaking changes from reaching production.
+- Pin new runtime dependencies to exact versions. Some existing packages use ranges. Review the lockfile for the resolved versions.
 - **Development dependencies** (`devDependencies`): ranges allowed. These never
   ship to users and updating them is low-risk.
 
@@ -37,10 +36,10 @@ Require status checks.
 
 ## Auditing
 
-- CI runs `npm audit --audit-level=moderate` on every push and PR.
-- For tolerable false positives, add overrides to `package.json` `overrides`
-  field and document the rationale here.
+GitHub CI checks production dependencies at high severity. The release check runs `npm audit --include=dev --audit-level=moderate` against the lockfile, including tools used for builds and tests. Investigate findings before release.
 
 ### Known overrides
 
-_None at this time._
+- The Sentry bundler dependency uses `glob@14.0.6`. See the [glob advisory](https://github.com/advisories/GHSA-qxr8-q827-836c) and [minimatch advisory](https://github.com/advisories/GHSA-c859-jr93-m5j4). Keep this override scoped to the bundler. Verify the Sentry-enabled build when changing it. Remove it when the upstream package resolves a patched version on its own.
+- The typography plugin pins an older selector parser. Its override selects [postcss-selector-parser 6.1.5](https://github.com/advisories/GHSA-rj75-hqrm-r3gf). Remove it once the plugin resolves a patched version directly. Review the CSS build and Linux screenshots when changing it.
+- The Next.js PostCSS override and the esbuild override for the migration tooling constrain transitive dependencies. Review the React Hooks lint plugin pin together with the ESLint configuration.

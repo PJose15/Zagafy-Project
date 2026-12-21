@@ -1,7 +1,8 @@
 import { NextRequest } from 'next/server';
 import { rateLimit } from '@/lib/rate-limit';
 import { requireUser, isAuthError } from '@/lib/auth';
-import { enforceAiQuota } from '@/lib/ai-quota';
+import { enforceAiQuota, quotaUnavailable } from '@/lib/ai-quota';
+import { issueAiTurn } from '@/lib/ai-turn';
 import { getErrorStatus } from '@/lib/api-error';
 import { err, statusToCode, makeRequestId } from '@/lib/api-response';
 import { createRouteLogger } from '@/lib/logger';
@@ -60,8 +61,10 @@ function sanitizeCharacter(input: unknown): Character | null {
 
   const name = str(o.name, MAX_NAME);
   const role = str(o.role, MAX_ROLE);
-  const description = str(o.description, MAX_LONG);
-  if (!name || !role || !description) return null;
+  // A new character starts with a blank biography. Writers can explore
+  // that character in chat before deciding which details belong in canon.
+  const description = o.description === undefined ? '' : o.description;
+  if (!name || !role || typeof description !== 'string' || description.trim().length > MAX_LONG) return null;
 
   let currentState: CharacterState | undefined;
   if (o.currentState && typeof o.currentState === 'object') {
@@ -89,7 +92,7 @@ function sanitizeCharacter(input: unknown): Character | null {
     id: typeof o.id === 'string' ? o.id : '',
     name,
     role,
-    description,
+    description: description.trim(),
     coreIdentity: optStr(o.coreIdentity, MAX_LONG),
     relationships: optStr(o.relationships, MAX_LONG) ?? '',
     currentState,
@@ -120,11 +123,6 @@ export async function POST(req: NextRequest) {
   const authResult = await requireUser();
   if (isAuthError(authResult)) return authResult;
 
-  // Only the main chat turn is metered — the auxiliary state/insight/
-  // contradiction/memory routes are fire-and-forget sidecars of this turn
-  // and deliberately do NOT count against the monthly AI quota.
-  const quotaResponse = await enforceAiQuota(authResult, { requestId });
-  if (quotaResponse) return quotaResponse;
 
   try {
     const body = await req.json();
@@ -149,7 +147,7 @@ export async function POST(req: NextRequest) {
     if (!sanitized) {
       return err(
         'validation_failed',
-        'character payload is required and must include name, role, and description',
+        'Enter a character name and role (up to 200 characters each). The optional biography can contain up to 2,000 characters.',
         400,
       );
     }
@@ -197,6 +195,13 @@ export async function POST(req: NextRequest) {
     // usual JSON error envelope, so the client branches on res.ok. (An empty
     // stream is treated as an error client-side, where the accumulated text is
     // known.)
+    // Validate input/config before reserving a paid turn. Helpers receive a
+    // short-lived user-bound grant only after this metered request succeeds.
+    const turnId = await issueAiTurn(authResult);
+    if (!turnId) return quotaUnavailable({ requestId });
+    const quotaResponse = await enforceAiQuota(authResult, { requestId });
+    if (quotaResponse) return quotaResponse;
+
     const streamResult = await streamGeminiText({
       apiKey,
       system: systemPrompt,
@@ -216,6 +221,7 @@ export async function POST(req: NextRequest) {
       headers: {
         'Content-Type': 'text/plain; charset=utf-8',
         'Cache-Control': 'no-store',
+        'X-AI-Turn-ID': turnId,
         'X-Accel-Buffering': 'no', // disable proxy buffering so tokens flush live
       },
     });

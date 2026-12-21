@@ -17,8 +17,6 @@ export function ConsentBanner() {
 
   const handleAccept = useCallback(() => {
     setConsent('granted');
-    // Reload to initialize PostHog with consent
-    window.location.reload();
   }, [setConsent]);
 
   const handleDecline = useCallback(() => {

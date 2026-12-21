@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useEffect, useCallback } from 'react';
+import { useRef, useEffect, useCallback, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Trash2, AlertTriangle, RotateCcw, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -52,9 +52,11 @@ export function CharacterChatPanel({ characterId, characterName }: CharacterChat
     clearError,
     retry,
     liveState,
+    stateUnavailable,
     contradictions,
   } = useCharacterChat(characterId);
 
+  const [visibleCount,setVisibleCount]=useState(200);
   const scrollRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
   const { confirm } = useConfirm();
@@ -68,8 +70,8 @@ export function CharacterChatPanel({ characterId, characterName }: CharacterChat
     if (ok) clearSession();
   }, [confirm, t, characterName, clearSession]);
 
-  const handleSaveInsight = useCallback((insightId: string) => {
-    saveInsightAsCanon(insightId);
+  const handleSaveInsight = useCallback(async (insightId: string) => {
+    if(!await saveInsightAsCanon(insightId)) return;
     toast(t('canonSavedToast'), 'success');
   }, [saveInsightAsCanon, toast, t]);
 
@@ -93,19 +95,19 @@ export function CharacterChatPanel({ characterId, characterName }: CharacterChat
   }, [messages]);
 
   return (
-    <div className="flex flex-col h-[calc(100vh-12rem)] bg-parchment-100 rounded-xl border border-sepia-300/40 overflow-hidden texture-parchment">
+    <div className="flex flex-col h-[calc(100dvh-12rem)] min-h-[36rem] bg-parchment-100 rounded-xl border border-sepia-300/40 overflow-hidden texture-parchment">
       {/* Header */}
       <div className="px-4 py-3 border-b border-sepia-300/30 bg-parchment-200/60">
-        <div className="flex items-center justify-between mb-2">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-forest-700/15 flex items-center justify-center text-forest-700 font-serif font-bold text-lg">
+        <div className="flex items-center justify-between gap-2 mb-2">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="hidden shrink-0 sm:flex w-10 h-10 rounded-full bg-forest-700/15 items-center justify-center text-forest-700 font-serif font-bold text-lg">
               {characterName.charAt(0).toUpperCase()}
             </div>
-            <h2 className="text-2xl font-serif font-bold text-sepia-900 tracking-tight">
+            <h2 className="text-xl sm:text-2xl [overflow-wrap:anywhere] font-serif font-bold text-sepia-900 tracking-tight">
               {characterName}
             </h2>
           </div>
-          <BrassButton onClick={handleClearSession} className="text-xs" aria-label={t('clearSessionAria')} title={t('clearSessionAria')}>
+          <BrassButton onClick={handleClearSession} className="text-xs shrink-0 min-h-11" aria-label={t('clearSessionAria')} title={t('clearSessionAria')}>
             <Trash2 size={14} aria-hidden="true" />
           </BrassButton>
         </div>
@@ -113,7 +115,10 @@ export function CharacterChatPanel({ characterId, characterName }: CharacterChat
 
         {/* Living state — a pressure meter + indicator that shifts as the
             character reacts to the conversation. */}
-        {liveState && (
+        {stateUnavailable && (
+          <p role="status" className="mt-2 text-sm text-sepia-800">{t('stateUnavailable')}</p>
+        )}
+        {!stateUnavailable && liveState && (
           <div className="mt-2 flex items-center gap-2">
             <div
               className="flex items-center gap-0.5"
@@ -156,7 +161,8 @@ export function CharacterChatPanel({ characterId, characterName }: CharacterChat
             {t('startConversation', { name: characterName, mode: t(`modes.${mode}`) })}
           </div>
         )}
-        {messages.map(msg => (
+        {messages.length > visibleCount && <button type="button" className="text-sm underline mb-4" onClick={()=>setVisibleCount(count=>count+200)}>{t('loadEarlier', {count:messages.length-visibleCount})}</button>}
+        {messages.slice(-visibleCount).map(msg => (
           <ChatMessageBubble
             key={msg.id}
             message={msg}
@@ -236,6 +242,7 @@ export function CharacterChatPanel({ characterId, characterName }: CharacterChat
                 {error.serverMessage ?? (
                   error.code === 'httpError'
                     ? t('errorHttp', { status: error.status ?? 0 })
+                    : error.code === 'historyError' ? t('errorHistory')
                     : error.code === 'emptyReply'
                       ? t('errorEmptyReply')
                       : t('errorNetwork')

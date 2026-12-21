@@ -1,8 +1,11 @@
 'use client';
 
+import { workspaceLocal } from '@/lib/storage/workspace-storage';
 import { useStory, Chapter, CanonStatus } from '@/lib/store';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { useToolAction } from '@/hooks/use-tool-action';
 import { useTranslations } from 'next-intl';
+import { useRecordSave } from '@/hooks/use-record-save';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { Plus, Trash2, Edit3, Save, X, BookOpen, ChevronUp, ChevronDown, BookCopy, GripVertical, Search } from 'lucide-react';
 import { readVersions } from '@/lib/types/chapter-version';
@@ -14,6 +17,8 @@ import { useReadingTimeLabel } from '@/lib/i18n/useReadingTimeLabel';
 import { FindReplaceDialog } from '@/components/manuscript/FindReplaceDialog';
 import { ManuscriptEditor } from '@/components/editor/ManuscriptEditor';
 import { getPlainText, wordCount, isLexicalJson } from '@/lib/editor/serialization';
+import Link from 'next/link';
+import { bookmarkedChapter, remember, writeUrl } from '@/lib/folio/bookmark';
 import { addVersion } from '@/lib/types/chapter-version';
 import { CommentsPanel } from '@/components/comments/CommentsPanel';
 import type { CommentSelection, ManuscriptComment } from '@/lib/types/comment';
@@ -73,11 +78,12 @@ function DraggableChapter({
 
 export default function ManuscriptPage() {
   const t = useTranslations('manuscript');
+  const room = useTranslations('writingRoom');
   const tStatus = useTranslations('canonStatus');
   const tCommon = useTranslations('common');
   const tVersionLabels = useTranslations('versionLabels');
   const readingTime = useReadingTimeLabel();
-  const { state, updateField } = useStory();
+  const { projectId, state, updateField, saveNow, restoreBook } = useStory();
   const { confirm } = useConfirm();
   const { toast } = useToast();
   // Latest chapters for deferred callbacks (undo restore fires seconds later).
@@ -87,7 +93,11 @@ export default function ManuscriptPage() {
   }, [state.chapters]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<Partial<Chapter>>({});
-  const [isNewItem, setIsNewItem] = useState(false);
+  // Unsaved additions belong to the editor, never to the synced book or its backups.
+  const [pendingChapter, setPendingChapter] = useState<Chapter | null>(null);
+  const displayed = pendingChapter ? [...state.chapters, pendingChapter] : state.chapters;
+  const { saving, commit, saveError, clearError } = useRecordSave();
+  const bible = useTranslations('bible');
   useUnsavedChanges(editingId !== null);
 
   // MP-05 — margin comments: latest non-collapsed editor selection (ref so
@@ -117,6 +127,7 @@ export default function ManuscriptPage() {
 
   const addChapterRef = useRef<() => void>(() => {});
   const handleAddChapter = () => {
+    if (editingId) return;
     const newChapter: Chapter = {
       id: crypto.randomUUID(),
       title: t('newChapterTitle', { n: state.chapters.length + 1 }),
@@ -124,37 +135,40 @@ export default function ManuscriptPage() {
       summary: '',
       canonStatus: 'draft',
     };
-    updateField('chapters', [...state.chapters, newChapter]);
+    setPendingChapter(newChapter);
     setEditingId(newChapter.id);
     setEditForm(newChapter);
-    setIsNewItem(true);
+    setPendingSelection(null);
+    selectionRef.current = null;
   };
 
   const handleSave = async () => {
-    if (!editingId) return;
-    if (!editForm.title?.trim()) return;
+    if (!editingId || !editForm.title?.trim() || saving) return;
+    const updatedChapters = displayed.map(c =>
+      c.id === editingId ? { ...c, ...editForm } : c
+    );
 
     // CB-07: snapshot the pre-migration plain text before the rich-text editor
     // first persists Lexical JSON over it, so the conversion stays reversible.
     const original = state.chapters.find((c) => c.id === editingId);
-    if (
-      original &&
-      original.content.trim() &&
-      !isLexicalJson(original.content) &&
-      isLexicalJson(editForm.content ?? '')
-    ) {
-      await addVersion(editingId, original.content, tVersionLabels('beforeRichText'), 'auto-snapshot').catch(() => {
-        // Snapshot is best-effort — never block the save.
-      });
-    }
+    const snapshot = async () => {
+      if (
+        original &&
+        original.content.trim() &&
+        !isLexicalJson(original.content) &&
+        isLexicalJson(editForm.content ?? '')
+      ) {
+        await addVersion(editingId, original.content, tVersionLabels('beforeRichText'), 'auto-snapshot').catch(() => {
+          // Snapshot is best-effort — never block the save.
+        });
+      }
+    };
 
-    const updatedChapters = state.chapters.map((c) =>
-      c.id === editingId ? { ...c, ...editForm } : c
-    );
-    updateField('chapters', updatedChapters as Chapter[]);
+    if (!await commit({ ...state, chapters: updatedChapters }, snapshot)) return;
+    remember(editingId);
     toast(t('savedToast'), 'success');
     setEditingId(null);
-    setIsNewItem(false);
+    setPendingChapter(null);
     setPendingSelection(null);
     selectionRef.current = null;
   };
@@ -178,34 +192,11 @@ export default function ManuscriptPage() {
     return () => window.removeEventListener('keydown', handle);
   }, [editingId]);
 
-  // Navigating away mid-creation (without Cancel) would leave a permanently
-  // empty "Chapter N" behind — drop a never-saved new chapter on unmount.
-  // Latest values live in refs; the store copy stays untouched until Save,
-  // so a non-empty content means something else wrote it and we keep it.
-  const isNewItemRef = useRef(false);
-  const editingIdRef = useRef<string | null>(null);
-  useEffect(() => {
-    isNewItemRef.current = isNewItem;
-    editingIdRef.current = editingId;
-  });
-  useEffect(() => {
-    return () => {
-      const id = editingIdRef.current;
-      if (!isNewItemRef.current || !id) return;
-      const ghost = chaptersRef.current.find((c) => c.id === id);
-      if (ghost && !getPlainText(ghost.content).trim()) {
-        updateField('chapters', chaptersRef.current.filter((c) => c.id !== id));
-      }
-    };
-    // updateField is stable (useCallback([]) in the store).
-  }, [updateField]);
-
   const handleCancel = () => {
-    if (isNewItem && editingId) {
-      updateField('chapters', state.chapters.filter(c => c.id !== editingId));
-    }
+    if (saving) return;
+    clearError();
     setEditingId(null);
-    setIsNewItem(false);
+    setPendingChapter(null);
     setPendingSelection(null);
     selectionRef.current = null;
   };
@@ -220,7 +211,9 @@ export default function ManuscriptPage() {
       variant: 'danger',
     });
     if (!confirmed) return;
-    updateField('chapters', state.chapters.filter((c) => c.id !== id));
+    // Finish any pending draft before the transaction that archives the removal.
+    try { await saveNow(); } catch { return; }
+    updateField('chapters', chaptersRef.current.filter((c) => c.id !== id));
     // A2: a grace period — the toast can slide the chapter back onto its shelf.
     toast(t('deletedToast', { title: chapter?.title || t('deleteFallback') }), 'info', {
       label: tCommon('undo'),
@@ -281,42 +274,19 @@ export default function ManuscriptPage() {
   const [findOpen, setFindOpen] = useState(false);
 
   // G15: compact shelf mode — previews and summaries fold away, persisted.
-  const [compact, setCompact] = useState(false);
+  const [compact, setCompact] = useState(() => {
+    // The book provider mounts this page after it loads the local workspace.
+    try { return workspaceLocal.getItem('zagafy_manuscript_compact') === '1'; }
+    catch { return false; }
+  });
   useEffect(() => {
     try {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- two-pass hydration-safe storage restore
-      if (localStorage.getItem('zagafy_manuscript_compact') === '1') setCompact(true);
-    } catch { /* default expanded */ }
-  }, []);
-  useEffect(() => {
-    try {
-      localStorage.setItem('zagafy_manuscript_compact', compact ? '1' : '0');
+      workspaceLocal.setItem('zagafy_manuscript_compact', compact ? '1' : '0');
     } catch { /* best effort */ }
   }, [compact]);
 
-  // G1: perform a Card Catalog verb stamped before navigation. This mounts
-  // post-hydration (the store renders a skeleton until loaded), so adding a
-  // chapter here can't clobber unhydrated data.
-  const pendingHandledRef = useRef(false);
-  useEffect(() => {
-    if (pendingHandledRef.current) return;
-    pendingHandledRef.current = true;
-    let action: string | null = null;
-    try {
-      action = sessionStorage.getItem('zagafy_pending_action');
-      if (action) sessionStorage.removeItem('zagafy_pending_action');
-    } catch {
-      return;
-    }
-    if (!action) return;
-    // Deferred a tick: the ref-sync effect below runs after this one, so the
-    // handlers must be picked up on the next macrotask.
-    const timer = setTimeout(() => {
-      if (action === 'find-replace') setFindOpen(true);
-      else if (action === 'new-chapter') addChapterRef.current();
-    }, 0);
-    return () => clearTimeout(timer);
-  }, []);
+  useToolAction('find-replace', () => setFindOpen(true));
+  useToolAction('new-chapter', () => addChapterRef.current());
 
   useEffect(() => {
     const handle = (e: KeyboardEvent) => {
@@ -340,14 +310,16 @@ export default function ManuscriptPage() {
   const handleFindReplaceApply = useCallback(
     (edits: Array<{ chapterId: string; newContent: string }>) => {
       const idToContent = new Map(edits.map(e => [e.chapterId, e.newContent]));
-      updateField(
-        'chapters',
-        state.chapters.map(c =>
+      // Commit the whole batch before reporting new search results. The
+      // protected write rejects stale drafts and keeps a pre-change backup.
+      return restoreBook({
+        ...state,
+        chapters: state.chapters.map(c =>
           idToContent.has(c.id) ? { ...c, content: idToContent.get(c.id)! } : c,
         ),
-      );
+      });
     },
-    [state.chapters, updateField],
+    [state, restoreBook],
   );
 
   return (
@@ -372,7 +344,7 @@ export default function ManuscriptPage() {
           </>
         }
         actions={
-          <div className="flex items-center gap-2">
+          <div className="chapter-actions flex flex-wrap items-center gap-2">
             {/* G15: compact shelf — titles and stats only */}
             <InkStampButton
               variant="ghost"
@@ -391,7 +363,7 @@ export default function ManuscriptPage() {
             >
               {t('find')}
             </BrassButton>
-            <BrassButton onClick={handleAddChapter} icon={<Plus size={18} />}>
+            <BrassButton disabled={!!editingId} onClick={handleAddChapter} icon={<Plus size={18} />}>
               {t('newChapter')}
             </BrassButton>
           </div>
@@ -402,12 +374,14 @@ export default function ManuscriptPage() {
       <Reorder.Group
         axis="y"
         as="div"
-        values={state.chapters}
-        onReorder={(arr: Chapter[]) => updateField('chapters', arr)}
+        values={displayed}
+        onReorder={(arr: Chapter[]) => {
+          if (!pendingChapter && !saving) updateField('chapters', arr);
+        }}
         className="space-y-6"
       >
         <AnimatePresence>
-          {state.chapters.map((chapter, index) => {
+          {displayed.map((chapter, index) => {
             const derived = chapterDerived.get(chapter.id) ?? { plain: '', words: 0 };
             return (
             <DraggableChapter
@@ -417,7 +391,7 @@ export default function ManuscriptPage() {
             >
             <ParchmentCard padding="none" className="overflow-hidden page-stack">
               {editingId === chapter.id ? (
-                <div className="p-6 space-y-4">
+                <div className="chapter-form p-4 sm:p-6 space-y-4" inert={saving} aria-busy={saving}>
                   <ParchmentInput
                     type="text"
                     value={editForm.title || ''}
@@ -426,8 +400,8 @@ export default function ManuscriptPage() {
                     placeholder={t('titlePlaceholder')}
                     autoFocus
                   />
-                  <div className="flex gap-4 items-start">
-                    <div className="flex-1 min-w-0">
+                  <div className="flex flex-col lg:flex-row gap-4 items-start">
+                    <div className="w-full flex-1 min-w-0">
                       <ManuscriptEditor
                         initialContent={editForm.content || ''}
                         onChange={(json) => setEditForm((f) => ({ ...f, content: json }))}
@@ -451,8 +425,9 @@ export default function ManuscriptPage() {
                     className="h-24"
                     placeholder={t('summaryPlaceholder')}
                   />
-                  <div className="flex items-center gap-3 pt-2">
-                    <ParchmentSelect
+                  {saveError && <p className="record-error" role="alert">{saveError}</p>}
+                  <div className="record-actions flex flex-wrap items-center gap-3 pt-2">
+                    <ParchmentSelect aria-label={bible('canonStatusAria')}
                       value={editForm.canonStatus || 'draft'}
                       onChange={(e) => setEditForm({ ...editForm, canonStatus: e.target.value as CanonStatus })}
                     >
@@ -465,21 +440,25 @@ export default function ManuscriptPage() {
                     <InkStampButton variant="ghost" onClick={handleCancel} icon={<X size={18} />}>
                       {tCommon('cancel')}
                     </InkStampButton>
-                    <InkStampButton variant="primary" onClick={handleSave} icon={<Save size={18} />}>
+                    <InkStampButton variant="primary" disabled={!editForm.title?.trim() || saving} onClick={handleSave} icon={<Save size={18} />}>
                       {t('saveChapter')}
                     </InkStampButton>
                   </div>
                 </div>
               ) : (
-                <div className="p-6">
-                  <div className="flex items-start justify-between mb-4">
-                    <div className="flex items-center gap-3">
-                      <h2 className="text-2xl font-serif font-semibold text-sepia-900">{chapter.title}</h2>
+                <div className="p-4 sm:p-6 [overflow-wrap:anywhere]">
+                  <div className="flex flex-wrap items-start justify-between mb-4 gap-3">
+                    <div className="flex min-w-0 flex-wrap items-center gap-3">
+                      <h2 className="text-2xl font-serif font-semibold text-sepia-900">
+                        <Link className="hover:underline underline-offset-4" title={room('write')} href={writeUrl(chapter.id)}>
+                          {chapter.title}
+                        </Link>
+                      </h2>
                       {chapter.canonStatus && (
                         <WaxSealBadge status={chapter.canonStatus} />
                       )}
                     </div>
-                    <div className="flex items-center gap-1">
+                    <div className="chapter-tools flex items-center gap-1">
                       <button
                         onClick={() => handleMoveUp(index)}
                         disabled={index === 0}
@@ -514,6 +493,7 @@ export default function ManuscriptPage() {
                           selectionRef.current = null;
                         }}
                         className="p-2 text-sepia-600 hover:text-brass-500 hover:bg-sepia-300/20 rounded-lg transition-colors"
+                        disabled={!!editingId}
                         aria-label={t('editAria', { title: chapter.title })}
                         title={t('editAria', { title: chapter.title })}
                       >
@@ -559,7 +539,7 @@ export default function ManuscriptPage() {
           })}
         </AnimatePresence>
 
-        {state.chapters.length === 0 && (
+        {displayed.length === 0 && (
           <EmptyState variant="manuscript" title={t('emptyTitle')} subtitle={t('emptySubtitle')} action={{ label: t('emptyAction'), onClick: handleAddChapter }} />
         )}
       </Reorder.Group>
@@ -568,7 +548,7 @@ export default function ManuscriptPage() {
         open={findOpen}
         onClose={() => setFindOpen(false)}
         chapters={state.chapters}
-        currentChapterId={editingId}
+        currentChapterId={editingId ?? bookmarkedChapter(state.chapters, projectId)?.id}
         excludedChapterId={editingId}
         onApplyEdits={handleFindReplaceApply}
       />

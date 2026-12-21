@@ -35,16 +35,23 @@ export function isAuthError(result: AuthResult): result is NextResponse {
  * Returns a NextResponse (401) when auth is enabled but the user is not signed in.
  */
 export async function requireUser(): Promise<AuthResult> {
+  if (process.env.NODE_ENV === 'production' && !isEmbedMode() &&
+      (!isClerkConfigured() || !process.env.CLERK_SECRET_KEY)) {
+    return err('upstream_unavailable', 'Authentication is not configured for this deployment', 503);
+  }
   if (!isAuthEnabled()) {
     return { userId: EMBED_USER_ID, embedMode: true };
   }
 
-  const { auth } = await import('@clerk/nextjs/server');
-  const session = await auth();
-  if (!session.userId) {
-    return err('unauthorized', 'Sign in required', 401);
+  try {
+    const { auth } = await import('@clerk/nextjs/server');
+    const session = await auth();
+    if (!session.userId) return err('unauthorized', 'Sign in required', 401);
+    return { userId: session.userId, embedMode: false };
+  } catch {
+    // A provider outage must never select the anonymous workspace or reveal SDK diagnostics.
+    return err('upstream_unavailable', 'Sign-in verification is temporarily unavailable. Please retry.', 503);
   }
-  return { userId: session.userId, embedMode: false };
 }
 
 /**

@@ -38,7 +38,7 @@ In the issue, verify:
 ## How it works
 
 - **Three configs** at repo root:
-  - `sentry.client.config.ts` — runs in the browser
+  - `instrumentation-client.ts` loads `lib/sentry-client.ts` in the browser when a public DSN is present. Browser events before the SDK finishes loading may be missed.
   - `sentry.server.config.ts` — runs in Node serverless functions
   - `sentry.edge.config.ts` — runs in Edge runtime (middleware)
 - **`instrumentation.ts`** registers the right config based on `NEXT_RUNTIME` and exports `onRequestError` so Next.js 15's request-error hook flows to Sentry.

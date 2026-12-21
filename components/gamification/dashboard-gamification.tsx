@@ -14,7 +14,6 @@ export function DashboardGamification() {
     isLoaded,
     xpProgress,
     streak,
-    streakWarning,
     quests,
     completeQuest,
     finishing,
@@ -38,7 +37,7 @@ export function DashboardGamification() {
     <div className="space-y-6">
       {/* Streak + XP row */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
-        <StreakBadge streak={streak.currentStreak} warning={streakWarning} />
+        <StreakBadge streak={streak.currentStreak} />
         <div className="flex-1 w-full sm:max-w-xs">
           <XPBar
             level={gamification.xp.level}

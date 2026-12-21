@@ -4,7 +4,10 @@ import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { motion, AnimatePresence } from 'motion/react';
 import { Plus, Users } from 'lucide-react';
+import { IndexLink } from '@/components/story/story-index';
+import { entryKey, pruneReferences, removeEntry } from '@/lib/folio/story-index';
 import { useStory, Character } from '@/lib/store';
+import { useRecordSave } from '@/hooks/use-record-save';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { fadeUp, stagger } from '@/lib/animations';
 import { useConfirm } from '@/components/confirm-dialog';
@@ -15,7 +18,8 @@ import { CharacterViewCard } from './_components/character-view-card';
 export default function CharactersPage() {
   const t = useTranslations('characters');
   const tCommon = useTranslations('common');
-  const { state, updateField } = useStory();
+  const { state, setState } = useStory();
+  const index = useTranslations('storyIndex');
   const { confirm } = useConfirm();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -24,6 +28,7 @@ export default function CharactersPage() {
   const [isNewItem, setIsNewItem] = useState(false);
   const [analyzingId, setAnalyzingId] = useState<string | null>(null);
   const [analysisResult, setAnalysisResult] = useState<Record<string, string>>({});
+  const { saving, commit, saveError, clearError } = useRecordSave();
   useUnsavedChanges(editingId !== null);
 
   const handleAnalyzeState = async (char: Character) => {
@@ -73,6 +78,7 @@ export default function CharactersPage() {
     }
   };
 
+  const displayed = isNewItem ? [...state.characters, editForm as Character] : state.characters;
   const handleAddCharacter = () => {
     const newCharacter: Character = {
       id: crypto.randomUUID(),
@@ -96,7 +102,6 @@ export default function CharactersPage() {
       dynamicRelationships: [],
       stateHistory: [],
     };
-    updateField('characters', [...state.characters, newCharacter]);
     setEditingId(newCharacter.id);
     setExpandedId(newCharacter.id);
     setEditForm(newCharacter);
@@ -104,25 +109,23 @@ export default function CharactersPage() {
     setIsNewItem(true);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!editingId) return;
     if (!editForm.name?.trim()) return;
     const cleanedForm = {
       ...editForm,
       dynamicRelationships: (editForm.dynamicRelationships || []).filter((r) => r.targetId),
     };
-    const updated = state.characters.map((c) =>
+    const updated = displayed.map((c) =>
       c.id === editingId ? { ...c, ...cleanedForm } : c
     );
-    updateField('characters', updated as Character[]);
+    if (!await commit(pruneReferences({ ...state, characters: updated as Character[] }))) return;
     setEditingId(null);
     setIsNewItem(false);
   };
 
   const handleCancel = () => {
-    if (isNewItem && editingId) {
-      updateField('characters', state.characters.filter((c) => c.id !== editingId));
-    }
+    clearError();
     setEditingId(null);
     setIsNewItem(false);
   };
@@ -131,15 +134,16 @@ export default function CharactersPage() {
     const char = state.characters.find((c) => c.id === id);
     const confirmed = await confirm({
       title: t('deleteTitle'),
-      message: t('deleteMessage', { name: char?.name || t('deleteFallback') }),
+      message: (char?.name || t('deleteFallback')) + ' · ' + index('eraseCharacter'),
       confirmLabel: tCommon('delete'),
       variant: 'danger',
     });
     if (!confirmed) return;
-    updateField('characters', state.characters.filter((c) => c.id !== id));
+    setState(prev => removeEntry(prev, entryKey('character', id)));
   };
 
   const handleEditClick = (char: Character) => {
+    if (editingId) return;
     setEditingId(char.id);
     setExpandedId(char.id);
     setEditForm(char);
@@ -149,11 +153,12 @@ export default function CharactersPage() {
   return (
     <div className="p-4 md:p-8 max-w-5xl mx-auto space-y-8">
       <motion.div {...fadeUp}>
+        <IndexLink kind="character" />
         <CarvedHeader
           title={t('title')}
           subtitle={t('subtitle')}
           actions={
-            <BrassButton onClick={handleAddCharacter}>
+            <BrassButton disabled={!!editingId} onClick={handleAddCharacter}>
               <Plus size={18} />
               {t('addCharacter')}
             </BrassButton>
@@ -163,7 +168,7 @@ export default function CharactersPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
         <AnimatePresence>
-          {state.characters.map((char, index) => {
+          {displayed.map((char, index) => {
             const isExpanded = expandedId === char.id;
             const isEditing = editingId === char.id;
 
@@ -178,7 +183,7 @@ export default function CharactersPage() {
                 <AnimatePresence mode="wait" initial={false}>
                 {isEditing ? (
                   <motion.div
-                    key="edit"
+                    key="edit" inert={saving} aria-busy={saving}
                     initial={{ opacity: 0, y: 6 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -6 }}
@@ -186,6 +191,7 @@ export default function CharactersPage() {
                   >
                     <CharacterEditForm
                       editForm={editForm}
+                      saveError={saveError}
                       setEditForm={setEditForm}
                       activeTab={activeTab}
                       setActiveTab={setActiveTab}
@@ -210,10 +216,12 @@ export default function CharactersPage() {
                       isAnalyzing={analyzingId === char.id}
                       analysisResult={analysisResult[char.id]}
                       onToggleExpand={() => setExpandedId(isExpanded ? null : char.id)}
+                      editDisabled={!!editingId}
                       onEdit={() => handleEditClick(char)}
                       onDelete={() => handleDelete(char.id)}
                       onAnalyze={() => handleAnalyzeState(char)}
                     />
+                    <div className="px-5 pb-2"><IndexLink kind="character" entry={entryKey('character', char.id)} /></div>
                   </motion.div>
                 )}
                 </AnimatePresence>
@@ -222,7 +230,7 @@ export default function CharactersPage() {
           })}
         </AnimatePresence>
 
-        {state.characters.length === 0 && (
+        {displayed.length === 0 && (
           <div className="col-span-full text-center py-20">
             <Users size={48} className="mx-auto text-sepia-300 mb-4" aria-hidden="true" />
             <p className="text-sepia-600 text-lg">{t('emptyTitle')}</p>

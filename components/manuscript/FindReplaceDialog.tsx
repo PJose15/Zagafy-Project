@@ -9,9 +9,11 @@ import { springs } from '@/lib/animations';
 import { InkStampButton, ParchmentInput } from '@/components/antiquarian';
 import { useConfirm } from '@/components/antiquarian/parchment-modal';
 import {
+  MAX_MATCHES_PER_CHAPTER,
+  MAX_MATCHES_TOTAL,
   buildPattern,
   findAll,
-  replaceAllInChapter,
+  replaceMatchesInChapter,
   type FindOptions,
   type FindScope,
   type Match,
@@ -32,11 +34,8 @@ interface FindReplaceDialogProps {
    * so a store-level replace there would be erased by the next Save.
    */
   excludedChapterId?: string | null;
-  /**
-   * Apply edits to chapter content. The callback should perform the
-   * StoryState update (typically via useStory().updateField('chapters', ...)).
-   */
-  onApplyEdits: (edits: Array<{ chapterId: string; newContent: string }>) => void;
+  /** Resolve after the complete batch is saved, or reject to leave the original intact. */
+  onApplyEdits: (edits: Array<{ chapterId: string; newContent: string }>) => void | Promise<void>;
 }
 
 const PREVIEW_LIMIT = 200;
@@ -61,12 +60,9 @@ export function FindReplaceDialog({
   const [notice, setNotice] = useState<string | null>(null);
   const { confirm } = useConfirm();
 
-  // Reorder chapters so the current one is first when scope is current-chapter.
+  // A missing bookmark must never redirect a scoped replacement to chapter one.
   const orderedChapters = useMemo(() => {
-    if (scope !== 'current-chapter' || !currentChapterId) return chapters;
-    const current = chapters.find(c => c.id === currentChapterId);
-    if (!current) return chapters;
-    return [current, ...chapters.filter(c => c.id !== currentChapterId)];
+    return scope === 'current-chapter' ? chapters.filter(c => c.id === currentChapterId) : chapters;
   }, [chapters, currentChapterId, scope]);
 
   const findOpts: FindOptions = { caseSensitive, wholeWord, regex, scope };
@@ -99,6 +95,9 @@ export function FindReplaceDialog({
     return map;
   }, [matches]);
 
+  const fullBatch = matches.length >= MAX_MATCHES_TOTAL ||
+    Array.from(grouped.values()).some(group => group.matches.length >= MAX_MATCHES_PER_CHAPTER);
+
   // The open chapter's replacements are skipped (its edits live in editForm,
   // not the store) — count what can actually be replaced.
   const excludedHasMatches = !!excludedChapterId && grouped.has(excludedChapterId);
@@ -116,6 +115,7 @@ export function FindReplaceDialog({
   const [prevOpen, setPrevOpen] = useState(open);
   if (open && !prevOpen) {
     setPrevOpen(true);
+    if (!currentChapterId) setScope('all-chapters');
     setWorking(false);
     setNotice(null);
   }
@@ -147,15 +147,12 @@ export function FindReplaceDialog({
     setNotice(null);
     try {
       const idSet = new Set(targetIds);
-      // Expected count comes from findAll (runs over concatenated plain text).
-      // replaceAllInChapter replaces per Lexical text-node, so a match that
-      // spans a formatting boundary (e.g. half-bold) is found but not replaced.
       const expected = matches.reduce((n, m) => (idSet.has(m.chapterId) ? n + 1 : n), 0);
       const edits: Array<{ chapterId: string; newContent: string }> = [];
       let totalReplaced = 0;
       for (const ch of orderedChapters) {
         if (!idSet.has(ch.id)) continue;
-        const result = replaceAllInChapter(ch.content, query, replacement, findOpts);
+        const result = replaceMatchesInChapter(ch.content, grouped.get(ch.id)?.matches ?? [], replacement);
         if (result.replaced === 0) continue;
         // Pre-replace version snapshot so writers can roll the change back.
         await addVersion(
@@ -169,14 +166,14 @@ export function FindReplaceDialog({
         totalReplaced += result.replaced;
       }
       if (edits.length > 0) {
-        onApplyEdits(edits);
+        await onApplyEdits(edits);
       }
-      // Surface in console for now; no toast plumbing in this dialog.
-      console.info(`[find-replace] replaced ${totalReplaced} occurrence(s) across ${edits.length} chapter(s)`);
       if (totalReplaced < expected) {
         const gap = expected - totalReplaced;
         setNotice(t('formattingNotice', { count: gap }));
       }
+    } catch {
+      setNotice(t('saveError'));
     } finally {
       setWorking(false);
     }
@@ -301,6 +298,8 @@ export function FindReplaceDialog({
                   <span>{t('editingExcluded')}</span>
                 </div>
               )}
+
+              {fullBatch && <p role="status" className="text-xs text-sepia-700">{t('batchLimit')}</p>}
 
               {notice && (
                 <div

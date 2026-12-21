@@ -18,7 +18,7 @@ export const SAFETY_SETTINGS = [
 // supportsSamplingParams() in lib/ai/anthropic.ts — so upgrading to Opus 4.7+
 // or Fable via this env var won't 400. See .env.example.
 export const anthropicConfig = {
-  model: process.env.ANTHROPIC_MODEL ?? 'claude-sonnet-4-6',
+  model: process.env.ANTHROPIC_MODEL?.trim() || 'claude-sonnet-4-6',
   defaultMaxTokens: 4096,
   temperatures: {
     characterChat: 0.6,

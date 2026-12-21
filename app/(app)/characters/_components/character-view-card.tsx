@@ -41,6 +41,7 @@ interface CharacterViewCardProps {
   isAnalyzing: boolean;
   analysisResult?: string;
   onToggleExpand: () => void;
+  editDisabled?: boolean;
   onEdit: () => void;
   onDelete: () => void;
   onAnalyze: () => void;
@@ -53,6 +54,7 @@ export function CharacterViewCard({
   isAnalyzing,
   analysisResult,
   onToggleExpand,
+  editDisabled,
   onEdit,
   onDelete,
   onAnalyze,
@@ -66,24 +68,12 @@ export function CharacterViewCard({
   const pressureLevel = normalizePressureLevel(char.currentState?.pressureLevel);
   return (
     <div className="flex flex-col h-full">
-      <div
-        role="button"
-        tabIndex={0}
-        aria-expanded={isExpanded}
-        className="p-6 cursor-pointer hover:bg-parchment-200/30 transition-colors"
-        onClick={onToggleExpand}
-        onKeyDown={(e) => {
-          // Only react to keys on the header itself — Enter on the inner
-          // edit/delete buttons already fires their own click and bubbles here.
-          if (e.target !== e.currentTarget) return;
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            onToggleExpand();
-          }
-        }}
-      >
-        <div className="flex items-start justify-between">
-          <div className="flex items-start gap-4">
+      <div className="relative p-4 sm:p-6 hover:bg-parchment-200/30 transition-colors">
+        <button type="button" aria-expanded={isExpanded} aria-label={char.name}
+          className="absolute inset-0 w-full rounded-lg cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2"
+          onClick={onToggleExpand} />
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-start gap-4 min-w-0 [overflow-wrap:anywhere]">
             <CharacterAvatar name={char.name} size="lg" indicator={indicator ?? undefined} />
             <div>
               <h2 className="text-xl font-serif font-semibold text-sepia-900 flex items-center gap-2">
@@ -93,7 +83,7 @@ export function CharacterViewCard({
                 )}
               </h2>
               <div className="flex items-center gap-2 mt-2 flex-wrap">
-                <span className="inline-block px-2.5 py-0.5 bg-parchment-200 text-sepia-600 text-xs font-medium rounded-full uppercase tracking-wider">
+                <span className="inline-block px-2.5 py-0.5 bg-parchment-200 text-sepia-800 text-xs font-medium rounded-full uppercase tracking-wider">
                   {char.role}
                 </span>
                 {char.canonStatus && (
@@ -127,21 +117,16 @@ export function CharacterViewCard({
           </div>
           <div className="flex items-center gap-2">
             <button
-              onClick={(e) => {
-                e.stopPropagation();
-                onEdit();
-              }}
-              className="p-2 text-sepia-600 hover:text-brass-500 hover:bg-parchment-200 rounded-lg transition-colors"
+              disabled={editDisabled}
+              onClick={onEdit}
+              className="relative min-h-11 min-w-11 grid place-items-center p-2 text-sepia-600 hover:text-brass-500 hover:bg-parchment-200 rounded-lg transition-colors"
               aria-label={t('editAria', { name: char.name })}
             >
               <Edit3 size={18} />
             </button>
             <button
-              onClick={(e) => {
-                e.stopPropagation();
-                onDelete();
-              }}
-              className="p-2 text-sepia-600 hover:text-wax-500 hover:bg-parchment-200 rounded-lg transition-colors"
+              onClick={onDelete}
+              className="relative min-h-11 min-w-11 grid place-items-center p-2 text-sepia-600 hover:text-wax-500 hover:bg-parchment-200 rounded-lg transition-colors"
               aria-label={t('deleteAria', { name: char.name })}
             >
               <Trash2 size={18} />

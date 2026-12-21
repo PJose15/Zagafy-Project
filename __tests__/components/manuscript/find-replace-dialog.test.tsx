@@ -89,6 +89,17 @@ describe('FindReplaceDialog', () => {
     mockConfirm.mockResolvedValue(true);
   });
 
+  it('reports a rejected batch and leaves the matches available to retry', async () => {
+    const apply = vi.fn().mockRejectedValueOnce(new Error('storage full')).mockResolvedValue(undefined);
+    renderDialog({ onApplyEdits: apply });
+    typeQuery('the', 'a');
+    fireEvent.click(screen.getByText('Replace all'));
+    expect(await screen.findByText(/Could not save the replacements/)).toBeDefined();
+    expect(screen.getByText('Alpha')).toBeDefined();
+    fireEvent.click(screen.getByText('Replace all'));
+    await waitFor(() => expect(apply).toHaveBeenCalledTimes(2));
+  });
+
   it('finds matches across chapters', () => {
     renderDialog();
     typeQuery('the');

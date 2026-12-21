@@ -21,6 +21,7 @@ describe('lib/auth', () => {
   });
 
   afterEach(() => {
+    vi.unstubAllEnvs();
     process.env = { ...originalEnv };
   });
 
@@ -52,6 +53,16 @@ describe('lib/auth', () => {
   });
 
   describe('requireUser', () => {
+    it.each(['publishable', 'secret'])('blocks production SaaS when the %s key is missing', async (missing) => {
+      vi.stubEnv('NODE_ENV', 'production');
+      process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = missing === 'publishable' ? '' : 'pk_test_xxx';
+      process.env.CLERK_SECRET_KEY = missing === 'secret' ? '' : 'sk_test_xxx';
+      const auth = await freshAuthModule();
+      const result = await auth.requireUser();
+      expect(auth.isAuthError(result)).toBe(true);
+      if (auth.isAuthError(result)) expect(result.status).toBe(503);
+      expect(mockAuth).not.toHaveBeenCalled();
+    });
     it('returns synthetic embed user when auth disabled', async () => {
       const auth = await freshAuthModule();
       const result = await auth.requireUser();
@@ -61,6 +72,19 @@ describe('lib/auth', () => {
         expect(result.embedMode).toBe(true);
       }
       expect(mockAuth).not.toHaveBeenCalled();
+    });
+
+    it('keeps cloud access closed during provider failure and verifies a later session', async () => {
+      process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = 'pk_test_xxx';
+      mockAuth.mockRejectedValueOnce(new Error('private provider detail')).mockResolvedValueOnce({ userId: 'owner' });
+      const auth = await freshAuthModule();
+      const failed = await auth.requireCloudUser();
+      expect(auth.isAuthError(failed)).toBe(true);
+      if (auth.isAuthError(failed)) {
+        expect(failed.status).toBe(503);
+        expect(await failed.text()).not.toContain('private provider detail');
+      }
+      expect(await auth.requireCloudUser()).toEqual({ userId: 'owner', embedMode: false });
     });
 
     it('returns 401 when auth enabled and no session', async () => {

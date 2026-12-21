@@ -1,3 +1,4 @@
+import { workspaceLocal } from '@/lib/storage/workspace-storage';
 const SCENE_CHANGE_KEY = 'zagafy_scene_change_state';
 const SCENE_CHANGE_RETURN_KEY = 'zagafy_scene_change_return';
 
@@ -44,7 +45,7 @@ function isSceneChangeReturn(v: unknown): v is SceneChangeReturn {
 
 export function readSceneChangeState(): SceneChangeState | null {
   try {
-    const raw = localStorage.getItem(SCENE_CHANGE_KEY);
+    const raw = workspaceLocal.getItem(SCENE_CHANGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     return isSceneChangeState(parsed) ? parsed : null;
@@ -55,7 +56,7 @@ export function readSceneChangeState(): SceneChangeState | null {
 
 export function writeSceneChangeState(state: SceneChangeState): void {
   try {
-    localStorage.setItem(SCENE_CHANGE_KEY, JSON.stringify(state));
+    workspaceLocal.setItem(SCENE_CHANGE_KEY, JSON.stringify(state));
   } catch {
     // Storage quota exceeded — best effort
   }
@@ -63,7 +64,7 @@ export function writeSceneChangeState(state: SceneChangeState): void {
 
 export function clearSceneChangeState(): void {
   try {
-    localStorage.removeItem(SCENE_CHANGE_KEY);
+    workspaceLocal.removeItem(SCENE_CHANGE_KEY);
   } catch {
     // best effort
   }
@@ -71,7 +72,7 @@ export function clearSceneChangeState(): void {
 
 export function readSceneChangeReturn(): SceneChangeReturn | null {
   try {
-    const raw = localStorage.getItem(SCENE_CHANGE_RETURN_KEY);
+    const raw = workspaceLocal.getItem(SCENE_CHANGE_RETURN_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     return isSceneChangeReturn(parsed) ? parsed : null;
@@ -82,7 +83,7 @@ export function readSceneChangeReturn(): SceneChangeReturn | null {
 
 export function writeSceneChangeReturn(ret: SceneChangeReturn): void {
   try {
-    localStorage.setItem(SCENE_CHANGE_RETURN_KEY, JSON.stringify(ret));
+    workspaceLocal.setItem(SCENE_CHANGE_RETURN_KEY, JSON.stringify(ret));
   } catch {
     // best effort
   }
@@ -90,7 +91,7 @@ export function writeSceneChangeReturn(ret: SceneChangeReturn): void {
 
 export function clearSceneChangeReturn(): void {
   try {
-    localStorage.removeItem(SCENE_CHANGE_RETURN_KEY);
+    workspaceLocal.removeItem(SCENE_CHANGE_RETURN_KEY);
   } catch {
     // best effort
   }

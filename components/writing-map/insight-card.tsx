@@ -7,6 +7,7 @@ import type { WritingSession } from '@/lib/types/writing-session';
 
 interface InsightCardProps {
   sessions: WritingSession[];
+  gentle?: boolean;
 }
 
 function formatHourRange(hour: number): string {
@@ -22,10 +23,26 @@ interface Insight {
   detail: string;
 }
 
-export function InsightCard({ sessions }: InsightCardProps) {
+export function InsightCard({ sessions, gentle = false }: InsightCardProps) {
   const t = useTranslations('writingStats.insight');
+  const practice = useTranslations('practice');
   const insights = useMemo((): Insight[] => {
     const result: Insight[] = [];
+
+    if (gentle) {
+      const times = [0, 0, 0, 0];
+      for (const session of sessions) {
+        const hour = new Date(session.startedAt).getHours();
+        if (Number.isFinite(hour)) times[Math.floor(hour / 6)]++;
+      }
+      const peak = Math.max(...times);
+      const period = (['night', 'morning', 'afternoon', 'evening'] as const)[times.indexOf(peak)];
+      const pattern = sessions.length >= 5 && peak > sessions.length / 2;
+      return [{
+        headline: practice('rhythm'),
+        detail: pattern ? practice(`times.${period}`) : practice('variety'),
+      }];
+    }
 
     if (sessions.length < 5) {
       return [{
@@ -119,7 +136,7 @@ export function InsightCard({ sessions }: InsightCardProps) {
     }
 
     return result.length > 0 ? result : [{ headline: t('keepWriting'), detail: t('keepWritingDetail') }];
-  }, [sessions, t]);
+  }, [sessions, t, gentle, practice]);
 
   return (
     <div className="space-y-3" data-testid="insight-card">

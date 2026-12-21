@@ -1,70 +1,36 @@
 import { test, expect } from '@playwright/test';
 import { gotoApp } from './helpers/auth';
 
-/**
- * E2E Flow 1: Sign up → Genesis → first chapter → save → reload → still there
- *
- * This test covers the critical onboarding path. In CI, Clerk test-mode
- * credentials sign in a dedicated test user (see docs/E2E.md); with auth
- * disabled the app is reached directly.
- */
-test.describe('Sign-up and Genesis flow', () => {
-  test('complete genesis and verify first chapter persists', async ({ page }) => {
-    // Signs in via Clerk when auth is enabled and credentials are configured.
-    await gotoApp(page, '/');
-    await expect(page).toHaveTitle(/Zagafy|Story/i);
+// Clerk-enabled runs use the dedicated test account. Keyless runs exercise
+// the same post-registration path using a browser-local book.
+test('guided setup reaches a first chapter that survives reload', async ({ page }) => {
+  await gotoApp(page, '/?welcome=1');
+  await page.getByRole('link', { name: 'Guided setup' }).click();
+  const next = page.getByRole('button', { name: 'Next', exact: true });
+  await page.getByTestId('genesis-name-input').fill('The Lost Harbour');
+  await next.click();
+  await page.getByTestId('genesis-logline-input').fill('An island vanishes from the charts.');
+  await next.click();
+  await page.getByRole('button', { name: 'Fantasy', exact: true }).click();
+  await next.click();
+  await page.getByTestId('genesis-protag-name').fill('Mara');
+  await next.click();
+  await page.getByTestId('genesis-antag-name').fill('Elias');
+  await next.click();
+  await page.getByTestId('genesis-world-setting').fill('A harbour at low tide');
+  await page.getByRole('button', { name: 'Review', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'The Lost Harbour' })).toBeVisible();
+  await page.getByRole('button', { name: 'Write the first chapter' }).click();
 
-    // Look for genesis or dashboard
-    const hasGenesis = await page.locator('[data-testid="genesis"], [href*="genesis"]').count();
-    if (hasGenesis > 0) {
-      await page.locator('[data-testid="genesis"], [href*="genesis"]').first().click();
-    }
-
-    // Genesis form: fill in story basics
-    const titleInput = page.locator('input[name="title"], [data-testid="story-title"]');
-    if (await titleInput.count() > 0) {
-      await titleInput.fill('Test Story — E2E');
-    }
-
-    const genreSelect = page.locator('select[name="genre"], [data-testid="genre-select"]');
-    if (await genreSelect.count() > 0) {
-      await genreSelect.selectOption({ index: 1 });
-    }
-
-    // Submit genesis if there's a submit button
-    const submitBtn = page.locator('button[type="submit"], [data-testid="genesis-submit"]');
-    if (await submitBtn.count() > 0) {
-      await submitBtn.click();
-      await page.waitForURL(/\/(manuscript|dashboard|story)/, { timeout: 10_000 });
-    }
-
-    // Navigate to manuscript / editor
-    const manuscriptLink = page.locator('[href*="manuscript"], [data-testid="manuscript"]');
-    if (await manuscriptLink.count() > 0) {
-      await manuscriptLink.first().click();
-    }
-
-    // Type in the editor
-    const editor = page.locator('textarea, [contenteditable="true"], [data-testid="editor"]');
-    if (await editor.count() > 0) {
-      await editor.first().click();
-      await editor.first().fill('It was a dark and stormy night. The E2E test had begun.');
-    }
-
-    // Save (Ctrl+S or auto-save)
-    await page.keyboard.press('Control+s');
-    await page.waitForTimeout(1000);
-
-    // Reload and verify content persists
-    await page.reload();
-    await page.waitForLoadState('networkidle');
-
-    const editorAfterReload = page.locator('textarea, [contenteditable="true"], [data-testid="editor"]');
-    if (await editorAfterReload.count() > 0) {
-      const content = await editorAfterReload.first().inputValue().catch(() => '');
-      const textContent = await editorAfterReload.first().textContent().catch(() => '');
-      const hasContent = content.includes('dark and stormy') || (textContent ?? '').includes('dark and stormy');
-      expect(hasContent).toBe(true);
-    }
-  });
+  const draft = page.locator('#draft-text');
+  await expect(draft).toBeFocused();
+  await page.keyboard.type('The map was blank.');
+  await page.keyboard.press('ControlOrMeta+s');
+  await expect(page.locator('.paper footer')).toContainText('Saved');
+  await page.reload();
+  await expect(draft).toHaveText('The map was blank.');
+  await page.locator('.ref-button').click();
+  await page.getByRole('button', { name: 'Cast', exact: true }).click();
+  await expect(page.locator('.references')).toContainText('Mara');
+  await expect(page.locator('.references')).toContainText('Elias');
 });

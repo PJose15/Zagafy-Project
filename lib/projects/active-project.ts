@@ -1,3 +1,4 @@
+import { workspaceKey, workspaceLocal } from '@/lib/storage/workspace-storage';
 /**
  * Multi-project support — the "active project" pointer.
  *
@@ -38,18 +39,18 @@ function safeUUID(): string {
 export function getActiveProjectId(): string {
   if (typeof localStorage === 'undefined') return 'current';
   try {
-    const active = localStorage.getItem(ACTIVE_KEY);
+    const active = workspaceLocal.getItem(ACTIVE_KEY);
     if (active && active.length > 0) return active;
 
-    const legacy = localStorage.getItem(LEGACY_KEY);
+    const legacy = workspaceLocal.getItem(LEGACY_KEY);
     if (legacy && legacy.length > 0) {
-      localStorage.setItem(ACTIVE_KEY, legacy);
+      workspaceLocal.setItem(ACTIVE_KEY, legacy);
       return legacy;
     }
 
     const fresh = safeUUID();
-    localStorage.setItem(ACTIVE_KEY, fresh);
-    localStorage.setItem(LEGACY_KEY, fresh);
+    workspaceLocal.setItem(ACTIVE_KEY, fresh);
+    workspaceLocal.setItem(LEGACY_KEY, fresh);
     return fresh;
   } catch {
     return 'current';
@@ -63,11 +64,18 @@ export function getActiveProjectId(): string {
  */
 export function setActiveProjectId(id: string): void {
   if (typeof localStorage === 'undefined') return;
+  if(!id.trim()) throw new Error('Invalid project ID');
+  const previousActive=workspaceLocal.getItem(ACTIVE_KEY);
+  const previousLegacy=workspaceLocal.getItem(LEGACY_KEY);
   try {
-    localStorage.setItem(ACTIVE_KEY, id);
-    localStorage.setItem(LEGACY_KEY, id);
-  } catch {
-    // Ignore — quota/availability failures are non-fatal.
+    workspaceLocal.setItem(ACTIVE_KEY, id);
+    workspaceLocal.setItem(LEGACY_KEY, id);
+  } catch(error) {
+    try {
+      if(previousActive===null) workspaceLocal.removeItem(ACTIVE_KEY); else workspaceLocal.setItem(ACTIVE_KEY,previousActive);
+      if(previousLegacy===null) workspaceLocal.removeItem(LEGACY_KEY); else workspaceLocal.setItem(LEGACY_KEY,previousLegacy);
+    } catch { /* no switch is announced when pointer storage fails */ }
+    throw error;
   }
   broadcastProjectChanged(id);
 }
@@ -84,7 +92,7 @@ export function broadcastProjectChanged(id: string): void {
   }
   if (typeof BroadcastChannel === 'undefined') return;
   try {
-    const channel = new BroadcastChannel(SYNC_CHANNEL);
+    const channel = new BroadcastChannel(workspaceKey(SYNC_CHANNEL));
     channel.postMessage({ type: PROJECT_CHANGED, projectId: id, at: Date.now() });
     channel.close();
   } catch {

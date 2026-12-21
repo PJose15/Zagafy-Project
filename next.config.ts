@@ -1,6 +1,6 @@
 import type {NextConfig} from 'next';
 import createBundleAnalyzer from '@next/bundle-analyzer';
-import {withSentryConfig} from '@sentry/nextjs';
+import {withSentryConfig} from '@sentry/nextjs/config';
 
 const withBundleAnalyzer = createBundleAnalyzer({
   enabled: process.env.ANALYZE === 'true',
@@ -22,6 +22,9 @@ const frameOptionsHeader = isEmbed
   : [{ key: 'X-Frame-Options', value: 'DENY' }];
 
 const nextConfig: NextConfig = {
+  outputFileTracingIncludes: {
+    '/api/export/pdf': ['./node_modules/@fontsource/eb-garamond/files/eb-garamond-latin-{400,700}-*.woff'],
+  },
   serverExternalPackages: ['pdf-parse', '@react-pdf/renderer', 'docx'],
   headers: async () => [
     {
@@ -63,8 +66,10 @@ const finalConfig = sentryEnabled
       authToken: process.env.SENTRY_AUTH_TOKEN,
       silent: !process.env.CI,
       widenClientFileUpload: true,
-      disableLogger: true,
-      automaticVercelMonitors: false,
+      webpack: {
+        treeshake: { removeDebugLogging: true },
+        automaticVercelMonitors: false,
+      },
       tunnelRoute: '/monitoring',
     })
   : nextConfig;

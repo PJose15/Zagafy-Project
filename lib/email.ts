@@ -20,7 +20,7 @@ function resend(): Resend {
 }
 
 export function isEmailConfigured(): boolean {
-  return Boolean(process.env.RESEND_API_KEY);
+  return process.env.ZAGAFY_STAGING !== 'true' && Boolean(process.env.RESEND_API_KEY);
 }
 
 const FROM_ADDRESS = 'Zagafy <noreply@zagafy.com>';
@@ -146,12 +146,12 @@ ${footer}
 }
 
 /**
- * Send a transactional email. No-ops when Resend is not configured.
+ * Send a transactional email. Skips delivery in staging and when Resend is unconfigured.
  * Returns true on success, false on failure (never throws).
  */
 export async function sendEmail(options: SendEmailOptions): Promise<boolean> {
   if (!isEmailConfigured()) {
-    log.info('Email skipped (RESEND_API_KEY not configured)', { template: options.template, to: options.to });
+    log.info('Email disabled for this deployment', { template: options.template });
     return false;
   }
 

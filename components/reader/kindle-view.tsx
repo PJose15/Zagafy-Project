@@ -1,15 +1,17 @@
 'use client';
 
-import { useState, useMemo, useRef, useEffect } from 'react';
+import { workspaceLocal } from '@/lib/storage/workspace-storage';
+import { useState, useMemo, useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import { motion, useScroll } from 'motion/react';
 import { estimateReadingTime } from '@/lib/reader-utils';
 import { ProseAnnotations } from './prose-annotations';
 import type { ProseIssue } from '@/lib/prose-analysis';
 
-type KindleTheme = 'light' | 'sepia' | 'dark';
+type KindleTheme = 'folio' | 'light' | 'sepia' | 'dark';
 
 const themes: Record<KindleTheme, { bg: string; text: string }> = {
+  folio: { bg: 'bg-[var(--page)]', text: 'text-[var(--ink)]' },
   light: { bg: 'bg-white', text: 'text-gray-900' },
   sepia: { bg: 'bg-amber-50', text: 'text-amber-900' },
   dark: { bg: 'bg-gray-900', text: 'text-gray-100' },
@@ -23,35 +25,40 @@ interface KindleViewProps {
 
 const PREFS_KEY = 'zagafy_reader_prefs';
 
+type ReaderPreferences = {
+  theme: KindleTheme;
+  fontSize: number;
+  lineSpacing: 'normal' | 'relaxed' | 'loose';
+};
+
+function readPreferences(): ReaderPreferences {
+  const prefs: ReaderPreferences = { theme: 'folio', fontSize: 18, lineSpacing: 'relaxed' };
+  try {
+    const saved = JSON.parse(workspaceLocal.getItem(PREFS_KEY) ?? 'null');
+    if (!saved) return prefs;
+    if (typeof saved.theme === 'string' && Object.hasOwn(themes, saved.theme)) prefs.theme = saved.theme;
+    if (typeof saved.fontSize === 'number' && saved.fontSize >= 14 && saved.fontSize <= 28) {
+      prefs.fontSize = saved.fontSize;
+    }
+    if (saved.lineSpacing === 'normal' || saved.lineSpacing === 'relaxed' || saved.lineSpacing === 'loose') {
+      prefs.lineSpacing = saved.lineSpacing;
+    }
+  } catch { /* damaged preferences or unavailable storage */ }
+  return prefs;
+}
+
 export function KindleView({ title, content, issues }: KindleViewProps) {
   const tr = useTranslations('readerView');
-  const [theme, setTheme] = useState<KindleTheme>('sepia');
-  const [fontSize, setFontSize] = useState(18);
-  const [lineSpacing, setLineSpacing] = useState<'normal' | 'relaxed' | 'loose'>('relaxed');
-
-  // P9: the reader remembers your comfort — theme, type size and leading
-  // persist across visits. Two-pass hydration-safe restore (house pattern).
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem(PREFS_KEY);
-      if (!raw) return;
-      const p = JSON.parse(raw);
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- two-pass hydration-safe storage restore
-      if (p.theme === 'light' || p.theme === 'sepia' || p.theme === 'dark') setTheme(p.theme);
-      if (typeof p.fontSize === 'number' && p.fontSize >= 14 && p.fontSize <= 28) setFontSize(p.fontSize);
-      if (p.lineSpacing === 'normal' || p.lineSpacing === 'relaxed' || p.lineSpacing === 'loose') setLineSpacing(p.lineSpacing);
-    } catch {
-      /* unreadable prefs are just defaults */
-    }
-  }, []);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(PREFS_KEY, JSON.stringify({ theme, fontSize, lineSpacing }));
-    } catch {
-      /* best effort */
-    }
-  }, [theme, fontSize, lineSpacing]);
+  // This view opens on demand. Do not write defaults on mount, even if React
+  // mounts the reader twice. Persist explicit choices before a quick reload.
+  const [preferences, setPreferences] = useState(readPreferences);
+  const { theme, fontSize, lineSpacing } = preferences;
+  function change(patch: Partial<ReaderPreferences>) {
+    const next = { ...preferences, ...patch };
+    setPreferences(next);
+    try { workspaceLocal.setItem(PREFS_KEY, JSON.stringify(next)); }
+    catch { /* keep the current reading session usable */ }
+  }
   const readingTime = useMemo(() => estimateReadingTime(content), [content]);
   const wordCount = content.trim().split(/\s+/).filter(Boolean).length;
   // Reading progress — how far through the chapter body you've scrolled.
@@ -69,38 +76,39 @@ export function KindleView({ title, content, issues }: KindleViewProps) {
   }
 
   return (
-    <div className={`min-h-[60vh] ${t.bg} transition-colors`} data-testid="kindle-view">
+    <div className={`min-h-[60vh] ${t.bg} ${t.text} transition-colors`} data-testid="kindle-view" data-theme={theme}>
       {/* Controls bar */}
-      <div className="flex items-center justify-between px-4 py-2 border-b border-sepia-300/20">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap gap-2 items-center justify-between px-4 py-2 border-b border-sepia-300/20">
+        <div className="flex flex-wrap items-center gap-2">
           {(Object.keys(themes) as KindleTheme[]).map(k => (
             <button
               key={k}
-              onClick={() => setTheme(k)}
-              className={`text-xs px-2 py-1 rounded ${theme === k ? 'bg-sepia-300/50 font-medium' : 'hover:bg-sepia-200/30'} ${t.text}`}
+              onClick={() => change({ theme: k })}
+              aria-pressed={theme === k}
+              className={`text-xs px-2 py-1 rounded ${theme === k ? 'ring-1 ring-current font-semibold' : 'hover:underline'} ${t.text}`}
               aria-label={tr('themeAria', { theme: tr(`theme.${k}`) })}
             >
               {tr(`theme.${k}`)}
             </button>
           ))}
         </div>
-        <div className="flex items-center gap-3">
-          <label className="flex items-center gap-1 text-xs text-sepia-600">
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="flex items-center gap-2 text-xs">
             <span>Aa</span>
             <input
               type="range"
               min={14}
               max={28}
               value={fontSize}
-              onChange={e => setFontSize(Number(e.target.value))}
+              onChange={e => change({ fontSize: Number(e.target.value) })}
               className="w-20"
               aria-label={tr('fontSizeAria')}
             />
           </label>
           <select
             value={lineSpacing}
-            onChange={e => setLineSpacing(e.target.value as typeof lineSpacing)}
-            className="text-xs bg-transparent border border-sepia-300/30 rounded px-1"
+            onChange={e => change({ lineSpacing: e.target.value as typeof lineSpacing })}
+            className={`text-xs ${t.bg} ${t.text} border border-current rounded px-1`}
             aria-label={tr('lineSpacingAria')}
           >
             <option value="normal">{tr('spacingTight')}</option>
@@ -131,7 +139,7 @@ export function KindleView({ title, content, issues }: KindleViewProps) {
       </div>
 
       {/* Progress */}
-      <div className="sticky bottom-0 px-4 py-2 text-xs text-sepia-600 text-center border-t border-sepia-300/20">
+      <div className="px-4 py-2 text-xs text-center border-t border-sepia-300/20">
         {tr('kindleStats', { words: wordCount, readTime: readTimeLabel })}
       </div>
     </div>

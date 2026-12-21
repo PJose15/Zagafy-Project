@@ -1,10 +1,15 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
-import { CarvedHeader, ParchmentCard, FeatureErrorBoundary, Reveal } from '@/components/antiquarian';
-import { readSessions } from '@/lib/types/writing-session';
+import { ParchmentCard, FeatureErrorBoundary, Reveal } from '@/components/antiquarian';
+import Link from 'next/link';
+import { useStory } from '@/lib/store';
+import { useRecords } from '@/hooks/use-practice';
+import { PracticeJournal } from '@/components/folio/practice';
+import { useWorkspace } from '@/components/folio/preferences';
+import { recentChapters, writeUrl } from '@/lib/folio/bookmark';
 import { CalendarHeatmap } from '@/components/writing-map/calendar-heatmap';
 // Lazy-load WordsByHour (pulls in recharts, ~110 kB). Only needed when the
 // Words-by-Hour section is rendered, which happens below-the-fold.
@@ -33,17 +38,20 @@ import { FlowTimeline } from '@/components/writing-map/flow-timeline';
 import { HeteronymAnalytics } from '@/components/writing-map/heteronym-analytics';
 import { PacingHealth } from '@/components/writing-map/pacing-health';
 import { WriterMemoryCard } from '@/components/writing-map/writer-memory-card';
-import type { WritingSession } from '@/lib/types/writing-session';
 import { useGamification } from '@/hooks/use-gamification';
 import { StreakBadge } from '@/components/gamification/streak-badge';
 import { XPBar } from '@/components/gamification/xp-bar';
-import { Flame, Zap } from 'lucide-react';
+import { Coffee } from 'lucide-react';
 
 export default function WritingMapPage() {
   const t = useTranslations('writingMap');
-  const [sessions, setSessions] = useState<WritingSession[]>([]);
-  useEffect(() => { readSessions().then(setSessions); }, []);
-  const { gamification, xpProgress, streak, streakWarning } = useGamification();
+  const practice = useTranslations('practice');
+  const { state, projectId } = useStory();
+  const [all, setAll] = useState(false);
+  const sessions = useRecords(all ? undefined : projectId);
+  const { achievements } = useWorkspace();
+  const { gamification, xpProgress, streak } = useGamification();
+  const chapter = recentChapters(state.chapters)[0];
 
   const totalWords = sessions.reduce((sum, s) => sum + s.wordsAdded, 0);
   const totalSessions = sessions.length;
@@ -57,17 +65,28 @@ export default function WritingMapPage() {
   return (
     <FeatureErrorBoundary title={t('errorTitle')}>
     <div className="p-4 md:p-8 max-w-5xl mx-auto space-y-8">
-      <CarvedHeader
-        title={t('title')}
-        subtitle={totalSessions > 0
-          ? t('subtitleStats', { count: totalSessions, words: totalWords })
-          : t('subtitleEmpty')}
-      />
-
-      {/* Streak + XP Summary */}
-      <ParchmentCard padding="md">
+      <div className="folio journal">
+        <div className="desk-line">
+          <div><div className="small-caps">{state.title || practice('book')}</div>
+            <h1>{t('title')}</h1>
+          </div>
+          {chapter && <Link className="f-button" href={writeUrl(chapter.id) + '&ritual=1'}><Coffee size={17}/>{practice('ritual')}</Link>}
+        </div>
+        <PracticeJournal project={projectId} sessions={all ? sessions.filter(s => s.projectId === projectId) : sessions}/>
+        <div className="desk-line map-history">
+          <div>
+            <h2>{practice('history')}</h2>
+            <p className="practice-caption">{totalSessions > 0
+              ? t('subtitleStats', { count: totalSessions, words: totalWords }) : t('subtitleEmpty')}</p>
+          </div>
+          <select aria-label={practice('scope')} value={all ? 'all' : 'book'} onChange={e => setAll(e.target.value === 'all')}>
+            <option value="book">{practice('book')}</option><option value="all">{practice('all')}</option>
+          </select>
+        </div>
+      </div>
+      {achievements && <ParchmentCard padding="md">
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
-          <StreakBadge streak={streak.currentStreak} warning={streakWarning} />
+          <StreakBadge streak={streak.currentStreak} />
           <div className="flex-1 w-full sm:max-w-xs">
             <XPBar
               level={gamification.xp.level}
@@ -80,13 +99,13 @@ export default function WritingMapPage() {
             {t('longestStreak', { days: streak.longestStreak })}
           </div>
         </div>
-      </ParchmentCard>
+      </ParchmentCard>}
 
       {/* Section 1: Calendar Heatmap */}
       <section aria-label={t('activityAria')}>
         <h2 className="text-lg font-medium text-parchment-200 mb-4">{t('activityHeading')}</h2>
         <ParchmentCard className="p-4 md:p-6">
-          <CalendarHeatmap sessions={sessions} />
+          <CalendarHeatmap sessions={sessions} showScores={achievements} />
         </ParchmentCard>
       </section>
 
@@ -99,7 +118,7 @@ export default function WritingMapPage() {
       </section>
 
       {/* Section 3: Latest Flow Timeline */}
-      {latestFlowSession && (
+      {achievements && latestFlowSession && (
         <section aria-label={t('latestFlowAria')}>
           <h2 className="text-lg font-medium text-parchment-200 mb-4">{t('latestFlowHeading')}</h2>
           <FlowTimeline
@@ -114,7 +133,7 @@ export default function WritingMapPage() {
 
       {/* Section 4: Insight Card */}
       <section aria-label={t('insightAria')}>
-        <InsightCard sessions={sessions} />
+        <InsightCard sessions={sessions} gentle={!achievements} />
       </section>
 
       {/* A8: below-the-fold sections unfold as the reader scrolls to them */}
@@ -155,7 +174,7 @@ export default function WritingMapPage() {
       <section aria-label={t('recentSessionsAria')}>
         <h2 className="text-lg font-medium text-parchment-200 mb-4">{t('recentSessionsHeading')}</h2>
         <ParchmentCard className="p-4 md:p-6">
-          <SessionsTable sessions={sessions} />
+          <SessionsTable project={projectId} sessions={sessions} showScores={achievements} />
         </ParchmentCard>
       </section>
       </Reveal>

@@ -13,6 +13,15 @@ vi.mock('@/lib/storage/dexie-db', () => ({
   clearAllStoryData: vi.fn().mockResolvedValue(undefined),
 }));
 
+vi.mock('@/lib/protection/ledger', async () => {
+  const storage = await import('@/lib/storage/dexie-db');
+  return {
+    openBook: async (_id: string, defaults: object) => ({ ...defaults, ...await storage.getStory() }),
+    commitBook: vi.fn().mockResolvedValue(undefined),
+  };
+});
+
+import { commitBook } from '@/lib/protection/ledger';
 import * as dexieDb from '@/lib/storage/dexie-db';
 import { StoryProvider, useStory } from '@/lib/store';
 import type { Chapter, StoryState } from '@/lib/store';
@@ -44,6 +53,7 @@ function setupLocalStorage(chapters: Chapter[]) {
 describe('useFlowAutosave', () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    vi.mocked(commitBook).mockClear();
     localStorage.clear();
   });
 
@@ -100,16 +110,14 @@ describe('useFlowAutosave', () => {
       result.current.autosave.scheduleAutosave('Final update');
     });
 
-    // Before timer fires, state should still have old content
-    const chapterBefore = result.current.story.state.chapters.find(ch => ch.id === 'ch-1');
-    expect(chapterBefore?.content).toBe('Once upon a time...');
+    // Flow edits immediately reach the unload-safe shared draft. Only
+    // durable writes are debounced, once across both editors.
+    const pending = result.current.story.state.chapters.find(ch => ch.id === 'ch-1');
+    expect(getPlainText(pending?.content ?? '')).toBe('Final update');
+    expect(commitBook).not.toHaveBeenCalled();
+    await act(async () => { await vi.advanceTimersByTimeAsync(500); });
+    expect(commitBook).toHaveBeenCalledTimes(1);
 
-    // Advance past the 5-second debounce
-    act(() => {
-      vi.advanceTimersByTime(5000);
-    });
-
-    // After timer fires, state should have the final content (stored as Lexical JSON)
     const chapterAfter = result.current.story.state.chapters.find(ch => ch.id === 'ch-1');
     expect(getPlainText(chapterAfter?.content ?? '')).toBe('Final update');
   });

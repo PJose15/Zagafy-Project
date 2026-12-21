@@ -19,6 +19,7 @@ interface CharacterEditFormProps {
   setActiveTab: (tab: EditTab) => void;
   characters: Character[];
   currentCharId: string;
+  saveError?: string;
   onSave: () => void;
   onCancel: () => void;
 }
@@ -30,6 +31,7 @@ export function CharacterEditForm({
   setActiveTab,
   characters,
   currentCharId,
+  saveError,
   onSave,
   onCancel,
 }: CharacterEditFormProps) {
@@ -54,7 +56,7 @@ export function CharacterEditForm({
   };
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="character-form p-4 sm:p-6 space-y-6">
       <div role="tablist" onKeyDown={handleTablistKey} className="flex items-center gap-1 md:gap-2 border-b border-sepia-300/50 overflow-x-auto">
         {tabs.map(tb => {
           const selected = activeTab === tb.key;
@@ -105,7 +107,8 @@ export function CharacterEditForm({
         </motion.div>
       </AnimatePresence>
 
-      <div className="flex items-center justify-end gap-3 pt-6 border-t border-sepia-300/50">
+      {saveError && <p className="record-error" role="alert">{saveError}</p>}
+      <div className="flex flex-wrap items-center justify-end gap-3 pt-6 border-t border-sepia-300/50">
         <button
           onClick={onCancel}
           className="flex items-center gap-2 px-4 py-2 rounded-lg text-sepia-600 hover:text-sepia-800 hover:bg-parchment-200 transition-colors"
@@ -114,6 +117,7 @@ export function CharacterEditForm({
           {tCommon('cancel')}
         </button>
         <button
+          disabled={!editForm.name?.trim()}
           onClick={onSave}
           className="flex items-center gap-2 bg-forest-700 text-cream-50 px-4 py-2 rounded-lg font-medium hover:bg-forest-600 transition-colors"
         >

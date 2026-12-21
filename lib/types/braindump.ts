@@ -1,3 +1,4 @@
+import { workspaceLocal } from '@/lib/storage/workspace-storage';
 const BRAINDUMPS_KEY = 'zagafy_braindumps';
 const TEMP_KEY = 'zagafy_braindump_temp';
 const MAX_ENTRIES = 10;
@@ -41,7 +42,7 @@ export function isBraindumpEntry(v: unknown): v is BraindumpEntry {
 
 export function readBraindumps(): BraindumpEntry[] {
   try {
-    const raw = localStorage.getItem(BRAINDUMPS_KEY);
+    const raw = workspaceLocal.getItem(BRAINDUMPS_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -55,7 +56,7 @@ export function writeBraindumps(entries: BraindumpEntry[]): void {
   try {
     // Enforce max entries — keep newest
     const trimmed = entries.slice(-MAX_ENTRIES);
-    localStorage.setItem(BRAINDUMPS_KEY, JSON.stringify(trimmed));
+    workspaceLocal.setItem(BRAINDUMPS_KEY, JSON.stringify(trimmed));
   } catch {
     // Storage quota exceeded
   }
@@ -82,7 +83,7 @@ export function deleteBraindump(id: string): void {
 
 export function clearBraindumps(): void {
   try {
-    localStorage.removeItem(BRAINDUMPS_KEY);
+    workspaceLocal.removeItem(BRAINDUMPS_KEY);
   } catch {
     // best effort
   }
@@ -90,7 +91,7 @@ export function clearBraindumps(): void {
 
 export function saveBraindumpTemp(temp: BraindumpTemp): void {
   try {
-    localStorage.setItem(TEMP_KEY, JSON.stringify(temp));
+    workspaceLocal.setItem(TEMP_KEY, JSON.stringify(temp));
   } catch {
     // Quota exceeded
   }
@@ -98,7 +99,7 @@ export function saveBraindumpTemp(temp: BraindumpTemp): void {
 
 export function readBraindumpTemp(): BraindumpTemp | null {
   try {
-    const raw = localStorage.getItem(TEMP_KEY);
+    const raw = workspaceLocal.getItem(TEMP_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (
@@ -119,7 +120,7 @@ export function readBraindumpTemp(): BraindumpTemp | null {
 
 export function clearBraindumpTemp(): void {
   try {
-    localStorage.removeItem(TEMP_KEY);
+    workspaceLocal.removeItem(TEMP_KEY);
   } catch {
     // best effort
   }

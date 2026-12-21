@@ -53,7 +53,7 @@ Your current knowledge: ${state.currentKnowledge}`
   return `You are ${character.name}, a character in a story. Stay fully in character at all times. Never break character or acknowledge that you are an AI.
 
 Role: ${character.role}
-Description: ${character.description}
+${character.description ? `Description: ${character.description}` : ''}
 ${character.coreIdentity ? `Core Identity: ${character.coreIdentity}` : ''}
 ${character.relationships ? `Relationships: ${character.relationships}` : ''}
 ${stateBlock}

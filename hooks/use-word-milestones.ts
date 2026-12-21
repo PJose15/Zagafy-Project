@@ -1,5 +1,6 @@
 'use client';
 
+import { workspaceLocal } from '@/lib/storage/workspace-storage';
 import { useEffect, useMemo, useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import { useStory } from '@/lib/store';
@@ -14,7 +15,7 @@ type SeenMap = Record<string, number[]>;
 
 function readSeen(): SeenMap {
   try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    return JSON.parse(workspaceLocal.getItem(STORAGE_KEY) || '{}');
   } catch {
     return {};
   }
@@ -26,7 +27,7 @@ function readSeen(): SeenMap {
  * per project (localStorage ledger). Large jumps (hydration, imports) are
  * recorded silently so returning writers aren't spammed for old ground.
  */
-export function useWordMilestones() {
+export function useWordMilestones(enabled = true) {
   const { state } = useStory();
   const { toast } = useToast();
   const { activeId } = useProjects();
@@ -43,7 +44,7 @@ export function useWordMilestones() {
   useEffect(() => {
     const prev = prevRef.current;
     prevRef.current = total;
-    if (prev === null || total <= prev) return;
+    if (!enabled || prev === null || total <= prev) return;
 
     const projectKey = activeId || 'default';
     const seen = readSeen();
@@ -54,7 +55,7 @@ export function useWordMilestones() {
     crossed.forEach(m => reached.add(m));
     seen[projectKey] = [...reached];
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(seen));
+      workspaceLocal.setItem(STORAGE_KEY, JSON.stringify(seen));
     } catch {
       /* full/blocked storage never breaks the moment */
     }
@@ -65,5 +66,5 @@ export function useWordMilestones() {
     if (earned) {
       toast(t('reached', { count: crossed[crossed.length - 1] }), 'success');
     }
-  }, [total, activeId, toast, t]);
+  }, [enabled, total, activeId, toast, t]);
 }

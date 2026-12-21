@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * MP-04 — client helper to request a manuscript export and trigger the
- * browser download. POSTs the selected chapters to /api/export/{docx,pdf} and
+ * MP-04 — client helper to request a manuscript or edition export and trigger the
+ * browser download. POSTs selected prose to /api/export/{docx,pdf,epub} and
  * saves the returned binary.
  */
 
@@ -13,10 +13,10 @@ export interface ExportAuthor {
 }
 
 export interface ExportRequest {
-  format: 'docx' | 'pdf';
+  format: import('./edition').BookFormat;
   title: string;
   author: ExportAuthor;
-  options: { titlePage: boolean };
+  options: import('./manuscript-model').ExportOptions;
   chapters: { title: string; content: string }[];
 }
 
@@ -44,6 +44,10 @@ function downloadBlob(blob: Blob, filename: string): void {
 
 function filenameFromDisposition(header: string | null, fallback: string): string {
   if (!header) return fallback;
+  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(header);
+  if (encoded) {
+    try { return decodeURIComponent(encoded[1]); } catch { /* Fall back to ASCII. */ }
+  }
   const match = /filename="?([^"]+)"?/.exec(header);
   return match?.[1] ?? fallback;
 }
@@ -85,6 +89,9 @@ export async function requestManuscriptExport(req: ExportRequest): Promise<Expor
   try {
     blob = await res.blob();
   } catch {
+    return { ok: false, code: 'interrupted' };
+  }
+  if (!blob.size || blob.type.startsWith('text/') || blob.type.includes('json')) {
     return { ok: false, code: 'interrupted' };
   }
   const filename = filenameFromDisposition(

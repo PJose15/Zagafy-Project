@@ -49,7 +49,7 @@ const payloads = [
   },
 ];
 
-export default function () {
+export default function chatScenario() {
   const payload = payloads[Math.floor(Math.random() * payloads.length)];
 
   const headers = {

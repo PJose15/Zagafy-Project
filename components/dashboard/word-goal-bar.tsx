@@ -1,5 +1,6 @@
 'use client';
 
+import { workspaceLocal } from '@/lib/storage/workspace-storage';
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { motion } from 'motion/react';
@@ -25,7 +26,7 @@ export function WordGoalBar({ totalWords }: { totalWords: number }) {
 
   useEffect(() => {
     try {
-      const raw = Number(localStorage.getItem(goalKey) ?? localStorage.getItem(GOAL_KEY) ?? '0');
+      const raw = Number(workspaceLocal.getItem(goalKey) ?? workspaceLocal.getItem(GOAL_KEY) ?? '0');
       // eslint-disable-next-line react-hooks/set-state-in-effect -- two-pass hydration-safe storage restore
       setGoal(Number.isFinite(raw) && raw > 0 ? raw : 0);
     } catch { /* stays unset */ }
@@ -36,7 +37,7 @@ export function WordGoalBar({ totalWords }: { totalWords: number }) {
     setGoal(n);
     setEditing(false);
     try {
-      localStorage.setItem(goalKey, String(n));
+      workspaceLocal.setItem(goalKey, String(n));
     } catch { /* best effort */ }
   };
 

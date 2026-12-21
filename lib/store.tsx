@@ -1,19 +1,19 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
+import { workspaceKey } from '@/lib/storage/workspace-storage';
+import { registerPendingRecovery } from '@/lib/storage/pending-recovery';
+import React, { createContext, useContext, useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
+import Link from 'next/link';
+import { useTranslations } from 'next-intl';
 import { StoreSkeleton } from '@/components/antiquarian/StoreSkeleton';
-import {
-  migrateFromLocalStorage,
-  getAllChapterContents,
-  putChapterContent,
-  deleteChapterContent,
-  getStory,
-  putStory,
-} from '@/lib/storage/dexie-db';
+import { migrateFromLocalStorage } from '@/lib/storage/dexie-db';
+import { BookChanged, openBook, sameBook } from '@/lib/protection/ledger';
+import { BookWriter } from '@/lib/protection/writer';
+import { downloadBook, removeRescue, rescues, RESCUE_CHANGED } from '@/lib/protection/rescue';
+import { LoadRecovery } from '@/components/protection/load-recovery';
+import { createSnapshot } from '@/lib/snapshot';
 import type { WorldBibleSection } from '@/lib/types/world-bible';
-import { recordDelta } from '@/lib/sync/sync-queue';
 import { useSync } from '@/lib/sync/sync-context';
-import { wordCount as countWords } from '@/lib/editor/serialization';
 import {
   getActiveProjectId,
   PROJECT_CHANGED,
@@ -26,6 +26,8 @@ export type CanonStatus = 'confirmed' | 'flexible' | 'draft' | 'discarded';
 export type DataSource = 'manuscript' | 'ai-inferred' | 'user-entered';
 
 export interface Chapter {
+  /** Project-local Story Index keys, independent of title and chapter order. */
+  storyRefs?: string[];
   id: string;
   title: string;
   content: string;
@@ -169,6 +171,10 @@ export interface ChatMessage {
 }
 
 export interface StoryState {
+  edition?: import('@/lib/export/edition').Edition;
+  assistantBook?: import('@/lib/ai/reading').AssistantBook;
+  /** Undirected cross-references between story records. Character dynamics remain directional. */
+  story_connections?: [string, string][];
   language: string;
   title: string;
   genre: string[];
@@ -222,6 +228,11 @@ export const defaultState: StoryState = {
 };
 
 interface StoryContextType {
+  restoreBook: (next: StoryState) => Promise<void>;
+  savedAt: number | null;
+  revision: number;
+  saveStatus: 'saving' | 'saved' | 'failed';
+  projectId: string;
   state: StoryState;
   setState: React.Dispatch<React.SetStateAction<StoryState>>;
   updateField: <K extends keyof StoryState>(field: K, value: StoryState[K]) => void;
@@ -236,314 +247,236 @@ interface StoryContextType {
 
 const StoryContext = createContext<StoryContextType | undefined>(undefined);
 
-async function hydrateFromDexie(projectId: string = getActiveProjectId()): Promise<StoryState> {
-  const saved = await getStory(projectId);
-  let loadedState: StoryState = defaultState;
-  if (saved) {
-    loadedState = { ...defaultState, ...(saved as Partial<StoryState>) };
-  }
+export function StoryProvider({ children }: { children: React.ReactNode }) {
+  const [book, setBook] = useState<BookWriter>();
+  const [failed, setFailed] = useState('');
+  const generation = useRef(0);
 
-  // Load chapter contents from Dexie and merge back
-  try {
-    const contentMap = await getAllChapterContents(projectId);
-    if (contentMap.size > 0 && Array.isArray(loadedState.chapters)) {
-      loadedState = {
-        ...loadedState,
-        chapters: loadedState.chapters.map(ch => ({
-          ...ch,
-          content: contentMap.get(ch.id) ?? ch.content,
-        })),
-      };
+  const load = useCallback(async (project: string, initialize = false) => {
+    const request = ++generation.current;
+    setBook(undefined);
+    setFailed('');
+    try {
+      if (initialize) await migrateFromLocalStorage();
+      const state = await openBook(project, defaultState, initialize);
+      if (request !== generation.current) return;
+      for (const entry of rescues(project)) {
+        if (sameBook(entry.state, state)) removeRescue(entry.key);
+      }
+      setBook(new BookWriter(project, state, defaultState));
+    } catch {
+      if (request === generation.current) setFailed(project);
     }
-  } catch {
-    // Dexie unavailable — chapters keep whatever content they have
-  }
+  }, []);
 
-  return loadedState;
+  useEffect(() => {
+    let disposed = false;
+    void Promise.resolve().then(() => { if (!disposed) return load(getActiveProjectId(), true); });
+    return () => { disposed = true; };
+  }, [load]);
+
+  if (failed) return <LoadRecovery project={failed} retry={() => void load(failed)}/>;
+  if (!book) return <StoreSkeleton/>;
+  return <BoundBook key={book.project} writer={book} load={load}>{children}</BoundBook>;
 }
 
-export function StoryProvider({ children }: { children: React.ReactNode }) {
-  const [state, setState] = useState<StoryState>(defaultState);
-  const [isLoaded, setIsLoaded] = useState(false);
-  const channelRef = useRef<BroadcastChannel | null>(null);
-  // The project the store is currently bound to. Persist writes target this id;
-  // a project switch updates it and re-hydrates.
-  const activeProjectIdRef = useRef<string>('current');
-  const { notifyWrite: notifySyncWrite } = useSync();
-  // Tracks the last state snapshot applied from another tab. The persist
-  // effect compares by reference: if state === lastRemoteStateRef.current,
-  // we skip persisting (avoid echo loop). Using a snapshot ref instead of a
-  // boolean flag closes an edge case where a second remote message arrived
-  // before the persist effect ran and the flag had been consumed.
-  const lastRemoteStateRef = useRef<StoryState | null>(null);
-  // The debounced save captured at scheduling time (state + target project) so
-  // a project switch can flush it to the OLD project id and beforeunload can
-  // fire it before the tab dies.
-  const pendingSaveRef = useRef<{ state: StoryState; projectId: string } | null>(null);
-  // Chapter id set from the last persist, per project — diffed on each persist
-  // to detect chapter deletions (Dexie row cleanup + sync delete delta).
-  const lastPersistedChaptersRef = useRef<{ projectId: string; ids: Set<string> } | null>(null);
+function BoundBook({ writer, load, children }: {
+  writer: BookWriter;
+  load: (id: string) => Promise<void>;
+  children: React.ReactNode;
+}) {
+  const t = useTranslations('protection');
+  const projectId = writer.project;
+  useEffect(() => registerPendingRecovery({
+    projectId, priority: 0,
+    capture: () => writer.dirty ? { state: writer.draft, committed: () => { writer.safeguard(); } } : null,
+  }), [projectId, writer]);
+  const [state, setState] = useState(writer.base);
+  const [savedState, setSavedState] = useState(writer.base);
+  const [savedAt, setSavedAt] = useState<number | null>(null);
+  const [revision, setRevision] = useState(0);
+  const [error, setError] = useState<'failed' | 'conflict' | ''>('');
+  const [recoverable, setRecoverable] = useState(() => rescues(projectId).length > 0);
+  const channel = useRef<BroadcastChannel | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const retry = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const attempts = useRef(0);
+  const firstDirty = useRef<number | null>(null);
+  const switching = useRef(false);
+  const { notifyWrite } = useSync();
 
-  useEffect(() => {
-    async function loadState() {
-      // Run Dexie migration first (idempotent). This also moves any legacy
-      // localStorage state blob into the Dexie stories table.
-      await migrateFromLocalStorage();
-
-      // Legacy rename: copy story_memory_state → zagafy_state if it still exists
-      // so the migration function picks it up on a second pass.
-      try {
-        if (typeof localStorage !== 'undefined' && localStorage.getItem('story_memory_state')) {
-          if (!localStorage.getItem('zagafy_state')) {
-            localStorage.setItem('zagafy_state', localStorage.getItem('story_memory_state')!);
-          }
-          localStorage.removeItem('story_memory_state');
-          await migrateFromLocalStorage();
-        }
-      } catch {
-        // Ignore — legacy cleanup is best-effort
-      }
-
-      const activeId = getActiveProjectId();
-      activeProjectIdRef.current = activeId;
-
-      // Guarantee the active project has a stories row so it appears in the
-      // project library even before its first save (fresh / just-migrated user).
-      if ((await getStory(activeId)) === null) {
-        await putStory({ ...defaultState } as unknown as Record<string, unknown>, { projectId: activeId });
-      }
-
-      const loaded = await hydrateFromDexie(activeId);
-      lastPersistedChaptersRef.current = {
-        projectId: activeId,
-        ids: new Set(loaded.chapters.map(ch => ch.id)),
-      };
-      setState(loaded);
-      setIsLoaded(true);
-    }
-
-    loadState();
+  const cancelTimer = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current);
+    if (retry.current) clearTimeout(retry.current);
+    timer.current = retry.current = null;
   }, []);
 
-  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [saveError, setSaveError] = useState(false);
-
-  // Core persistence: write one project's state (blob + chapter contents) to
-  // Dexie, record sync deltas, and notify other tabs. Shared by the debounced
-  // autosave and the imperative saveNow().
-  const persistState = useCallback(async (next: StoryState, projectId: string) => {
-    // Chapter deletions only mutate the in-memory array — diff against the
-    // last-persisted id set so removed chapters are deleted from Dexie and
-    // queued as sync deletes. Ref is swapped synchronously (before any await)
-    // so an interleaved project-switch flush never diffs the wrong project.
-    const prevChapters = lastPersistedChaptersRef.current;
-    const currentIds = new Set(next.chapters.map(ch => ch.id));
-    lastPersistedChaptersRef.current = { projectId, ids: currentIds };
-    if (prevChapters && prevChapters.projectId === projectId) {
-      for (const id of prevChapters.ids) {
-        if (!currentIds.has(id)) {
-          deleteChapterContent(id).catch(() => {});
-          recordDelta('chapter', id, 'delete').catch(() => {});
-        }
-      }
-    }
-
-    const stateForStore = {
-      ...next,
-      chapters: next.chapters.map(ch => ({ ...ch, content: '' })),
-    };
-    const totalWords = next.chapters.reduce(
-      (sum, ch) => sum + (ch.content ? countWords(ch.content) : 0),
-      0,
-    );
-    await putStory(stateForStore as unknown as Record<string, unknown>, {
-      projectId,
-      wordCount: totalWords,
-    });
-    const chapterWrites = await Promise.allSettled(
-      next.chapters.map(ch =>
-        putChapterContent(ch.id, ch.content, ch.title, ch.summary, ch.canonStatus, ch.source, projectId)
-      )
-    );
-    recordDelta('story', projectId, 'upsert').catch(() => {});
-    for (const ch of next.chapters) {
-      recordDelta('chapter', ch.id, 'upsert').catch(() => {});
-    }
-    notifySyncWrite();
+  const persist = useCallback(async function persist(target: StoryState, restoring = false): Promise<void> {
+    cancelTimer();
+    firstDirty.current = null;
     try {
-      channelRef.current?.postMessage({ type: 'state-updated', at: Date.now() });
-    } catch {
-      // BroadcastChannel post failures are non-fatal
-    }
-    // Surface chapter write failures the same way a putStory failure would —
-    // the stripped blob saved fine, so a swallowed chapter write means the
-    // chapter resolves to '' on next hydration (silent manuscript loss).
-    const failedWrites = chapterWrites.filter(r => r.status === 'rejected').length;
-    if (failedWrites > 0) {
-      throw new Error(`${failedWrites} chapter content write(s) failed`);
-    }
-  }, [notifySyncWrite]);
-
-  useEffect(() => {
-    if (!isLoaded) return;
-
-    // Skip persisting state we just applied from another tab (avoid echo loop).
-    // Reference equality: if the current state IS the snapshot we applied from a
-    // remote message, don't re-persist it. The user hasn't made any changes yet.
-    if (lastRemoteStateRef.current === state) {
-      lastRemoteStateRef.current = null;
-      return;
-    }
-
-    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-    // Bind the save to the project active at SCHEDULING time — reading the ref
-    // when the timer fires can write project A's state under project B's id if
-    // a switch happened mid-debounce.
-    const pid = activeProjectIdRef.current;
-    pendingSaveRef.current = { state, projectId: pid };
-    saveTimerRef.current = setTimeout(async () => {
-      pendingSaveRef.current = null;
-      try {
-        await persistState(state, pid);
-        if (saveError) setSaveError(false);
-      } catch {
-        if (!saveError) setSaveError(true);
+      await writer.write(target, restoring);
+    } catch (reason) {
+      if (writer.dirty) writer.safeguard();
+      const conflict = reason instanceof BookChanged;
+      if (!restoring || conflict) setError(conflict ? 'conflict' : 'failed');
+      if (!conflict && !restoring && attempts.current < 3 && !switching.current && !retry.current) {
+        const delay = [2000, 5000, 15000][attempts.current++];
+        retry.current = setTimeout(() => {
+          if (writer.dirty) void persist(writer.draft).catch(() => {});
+        }, delay);
       }
-    }, 500);
+      throw reason;
+    }
+    attempts.current = 0;
+    setSavedState(target);
+    setSavedAt(Date.now());
+    setError('');
+    try {
+      notifyWrite();
+      channel.current?.postMessage({ type: 'state-updated', projectId, at: Date.now() });
+    } catch { /* Sync notification is separate from the durable device save. */ }
+  }, [writer, cancelTimer, notifyWrite, projectId]);
 
-    return () => {
-      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-    };
-  }, [state, isLoaded, saveError, persistState]);
+  // Keep the latest committed React render available to pagehide, including
+  // the debounce interval and time spent awaiting IndexedDB.
+  useLayoutEffect(() => {
+    if (writer.draft === state) return;
+    writer.draft = state;
+    cancelTimer();
+    firstDirty.current ??= Date.now();
+    const remaining = 3000 - (Date.now() - firstDirty.current);
+    timer.current = setTimeout(() => {
+      void persist(writer.draft).catch(() => {});
+    }, Math.max(0, Math.min(500, remaining)));
+  }, [state, writer, cancelTimer, persist]);
 
-  // Imperative flush — persist now and resolve when written. Adopts `next` into
-  // store state and suppresses the debounce's duplicate write of the same ref.
   const saveNow = useCallback(async (next?: StoryState) => {
-    const target = next ?? state;
+    if (switching.current || projectId !== getActiveProjectId()) throw new BookChanged();
     if (next) {
-      lastRemoteStateRef.current = next;
+      writer.draft = next;
       setState(next);
     }
-    await persistState(target, activeProjectIdRef.current);
-  }, [state, persistState]);
+    await persist(writer.draft);
+  }, [projectId, writer, persist]);
 
-  // Cross-tab sync via BroadcastChannel (Dexie writes don't fire storage events)
-  useEffect(() => {
-    if (typeof BroadcastChannel === 'undefined') return;
-
-    let channel: BroadcastChannel;
-    try {
-      channel = new BroadcastChannel(SYNC_CHANNEL);
-    } catch {
-      return;
+  const restoreBook = useCallback(async (next: StoryState) => {
+    if (switching.current || projectId !== getActiveProjectId() || writer.draft !== state) throw new BookChanged();
+    if (writer.dirty) await saveNow();
+    if (writer.draft !== state || switching.current) throw new BookChanged();
+    await persist(next, true);
+    if (writer.draft === next) {
+      setState(next);
+      setRevision(n => n + 1);
     }
-    channelRef.current = channel;
+  }, [projectId, state, writer, persist, saveNow]);
 
-    // Debounce remote hydration so a burst of write-notifications from another
-    // tab only triggers one Dexie read.
-    let hydrateTimer: ReturnType<typeof setTimeout> | null = null;
-    const scheduleHydrate = () => {
-      if (hydrateTimer) clearTimeout(hydrateTimer);
-      hydrateTimer = setTimeout(() => {
-        hydrateTimer = null;
-        const pid = activeProjectIdRef.current;
-        hydrateFromDexie(pid).then(next => {
-          lastRemoteStateRef.current = next;
-          // Adopt the hydrated chapter set as the deletion-diff baseline so a
-          // chapter removed elsewhere isn't re-deleted on the next local save.
-          lastPersistedChaptersRef.current = {
-            projectId: pid,
-            ids: new Set(next.chapters.map(ch => ch.id)),
-          };
-          setState(next);
-        }).catch(() => {
-          // Ignore — remote rehydration failed
-        });
+  const adopt = useCallback((next: StoryState) => {
+    cancelTimer();
+    writer.adopt(next);
+    setSavedState(next);
+    setState(next);
+    setError('');
+    setSavedAt(null);
+    setRevision(n => n + 1);
+  }, [cancelTimer, writer]);
+
+  useEffect(() => {
+    let disposed = false;
+    let remoteTimer: ReturnType<typeof setTimeout> | undefined;
+    const review = () => setRecoverable(rescues(projectId).length > 0);
+    const flush = () => {
+      if (!writer.dirty) return true;
+      const safe = writer.safeguard();
+      void persist(writer.draft).catch(() => {});
+      return safe;
+    };
+    const beforeUnload = (event: BeforeUnloadEvent) => {
+      if (!flush()) {
+        event.preventDefault();
+        event.returnValue = true;
+      }
+    };
+    const visibility = () => { if (document.hidden) flush(); };
+    const switchBook = async () => {
+      if (switching.current || getActiveProjectId() === projectId) return;
+      switching.current = true;
+      cancelTimer();
+      try {
+        while (writer.dirty) await persist(writer.draft);
+      } catch {
+        if (!writer.safeguard()) {
+          switching.current = false;
+          return;
+        }
+      }
+      if (disposed) return;
+      switching.current = false;
+      const id = getActiveProjectId();
+      if (id !== projectId) await load(id);
+    };
+    const receive = (event: MessageEvent) => {
+      if (event.data?.type === PROJECT_CHANGED) { void switchBook(); return; }
+      if (event.data?.type !== 'state-updated' ||
+          (event.data.projectId && event.data.projectId !== projectId)) return;
+      clearTimeout(remoteTimer);
+      remoteTimer = setTimeout(async () => {
+        const base = writer.base;
+        try {
+          const fresh = await openBook(projectId, defaultState);
+          if (disposed || switching.current || writer.base !== base || sameBook(fresh, base)) return;
+          if (writer.dirty) return; // optimistic check in commitBook resolves the race
+          adopt(fresh);
+        } catch { /* Never replace the local draft with an incomplete read. */ }
       }, 250);
     };
-
-    // The active project changed (in this tab or another). Re-bind the store to
-    // the now-active project and load its state. Active project is a per-browser
-    // value (localStorage), so every tab follows the switch.
-    const switchActive = () => {
-      const id = getActiveProjectId();
-      // Flush any pending debounced save to the OLD project before re-binding —
-      // letting the timer fire after the ref moves would write the old
-      // project's state under the new project's id.
-      if (saveTimerRef.current) {
-        clearTimeout(saveTimerRef.current);
-        saveTimerRef.current = null;
-      }
-      const pending = pendingSaveRef.current;
-      if (pending) {
-        pendingSaveRef.current = null;
-        persistState(pending.state, pending.projectId).catch(() => {});
-      }
-      activeProjectIdRef.current = id;
-      hydrateFromDexie(id).then(next => {
-        lastRemoteStateRef.current = next;
-        lastPersistedChaptersRef.current = {
-          projectId: id,
-          ids: new Set(next.chapters.map(ch => ch.id)),
-        };
-        setState(next);
-      }).catch(() => {
-        // Ignore — switch hydration failed
-      });
-    };
-
-    const handleMessage = (e: MessageEvent) => {
-      if (!e.data) return;
-      if (e.data.type === 'state-updated') scheduleHydrate();
-      else if (e.data.type === PROJECT_CHANGED) switchActive();
-    };
-
-    channel.addEventListener('message', handleMessage);
-    // Same-tab switch signal (BroadcastChannel does not deliver to the poster).
-    window.addEventListener(PROJECT_CHANGED_EVENT, switchActive);
+    try {
+      channel.current = new BroadcastChannel(workspaceKey(SYNC_CHANNEL));
+      channel.current.addEventListener('message', receive);
+    } catch { /* the transaction still checks for concurrent edits */ }
+    window.addEventListener(PROJECT_CHANGED_EVENT, switchBook);
+    window.addEventListener(RESCUE_CHANGED, review);
+    window.addEventListener('pagehide', flush);
+    window.addEventListener('beforeunload', beforeUnload);
+    document.addEventListener('visibilitychange', visibility);
     return () => {
-      if (hydrateTimer) clearTimeout(hydrateTimer);
-      channel.removeEventListener('message', handleMessage);
-      window.removeEventListener(PROJECT_CHANGED_EVENT, switchActive);
-      channel.close();
-      channelRef.current = null;
+      disposed = true;
+      clearTimeout(remoteTimer);
+      cancelTimer();
+      channel.current?.close();
+      window.removeEventListener(PROJECT_CHANGED_EVENT, switchBook);
+      window.removeEventListener(RESCUE_CHANGED, review);
+      window.removeEventListener('pagehide', flush);
+      window.removeEventListener('beforeunload', beforeUnload);
+      document.removeEventListener('visibilitychange', visibility);
+      if (writer.dirty) flush();
     };
-    // persistState is referentially stable (its only dep is a stable context fn).
-  }, [persistState]);
-
-  // Flush the pending debounced save on tab close — best-effort: the async
-  // Dexie write is kicked off synchronously and usually completes before the
-  // page is torn down.
-  useEffect(() => {
-    const flushPending = () => {
-      const pending = pendingSaveRef.current;
-      if (!pending) return;
-      pendingSaveRef.current = null;
-      if (saveTimerRef.current) {
-        clearTimeout(saveTimerRef.current);
-        saveTimerRef.current = null;
-      }
-      persistState(pending.state, pending.projectId).catch(() => {});
-    };
-    window.addEventListener('beforeunload', flushPending);
-    return () => window.removeEventListener('beforeunload', flushPending);
-  }, [persistState]);
+  }, [writer, load, projectId, persist, cancelTimer, adopt]);
 
   const updateField = useCallback(<K extends keyof StoryState>(field: K, value: StoryState[K]) => {
-    setState((prev) => ({ ...prev, [field]: value }));
+    setState(prev => ({ ...prev, [field]: value }));
   }, []);
 
-  if (!isLoaded) {
-    return <StoreSkeleton />;
+  async function resolveConflict() {
+    try {
+      const draft = writer.draft;
+      await createSnapshot(draft, { name: t('localCopy'), storyId: projectId });
+      const next = await openBook(projectId, defaultState);
+      if (draft === writer.draft && !switching.current) adopt(next);
+    } catch { setError('failed'); }
   }
 
+  const saveStatus = error ? 'failed' : state === savedState ? 'saved' : 'saving';
   return (
-    <StoryContext.Provider value={{ state, setState, updateField, saveNow }}>
-      {saveError && (
-        <div className="fixed top-0 left-0 right-0 z-[100] bg-red-900/90 text-red-100 text-sm text-center px-4 py-2 backdrop-blur">
-          Storage quota exceeded — your changes may not be saved. Export your project from Settings.
-        </div>
-      )}
+    <StoryContext.Provider value={{ state, setState, updateField, saveNow, saveStatus, projectId, restoreBook, savedAt, revision }}>
+      {error ? <aside className="save-alert" role="alert">
+        <strong>{t(error)}</strong>
+        {error === 'conflict' ? <button onClick={resolveConflict}>{t('resolve')}</button>
+          : <button onClick={() => void saveNow().catch(() => {})}>{t('retry')}</button>}
+        <button onClick={() => downloadBook(state)}>{t('download')}</button>
+      </aside> : recoverable && <aside className="save-alert recovery-alert" role="status">
+        <strong>{t('found')}</strong><Link href="/versions#recovery">{t('review')}</Link>
+      </aside>}
       {children}
     </StoryContext.Provider>
   );

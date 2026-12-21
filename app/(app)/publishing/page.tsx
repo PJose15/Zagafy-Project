@@ -1,5 +1,6 @@
 'use client';
 
+import { workspaceLocal } from '@/lib/storage/workspace-storage';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import { AnimatePresence, motion } from 'motion/react';
@@ -8,11 +9,12 @@ import { ParchmentCard, BrassButton, CarvedHeader, ParchmentInput, ParchmentText
 import { useStory } from '@/lib/store';
 import { useConfirm } from '@/components/confirm-dialog';
 import { useToast } from '@/components/toast';
-import { wordCount } from '@/lib/editor/serialization';
+import { PublishingDesk } from '@/components/publishing/publishing-desk';
+import { ArrowLeft } from 'lucide-react';
 import { ExportDialog } from '@/components/publishing/ExportDialog';
-import { BookOpen, FileText, Send, Search, Table2, Plus, Trash2, Edit3, Check, X, Download, Megaphone, Sparkles, Quote, Copy } from 'lucide-react';
+import { FileText, Send, Search, Table2, Plus, Trash2, Edit3, Check, X, Download, Megaphone, Sparkles, Quote, Copy } from 'lucide-react';
 
-type Tab = 'kdp' | 'query' | 'synopsis' | 'comp' | 'blurb' | 'marketing' | 'logline' | 'tracker';
+type Tab = 'query' | 'synopsis' | 'comp' | 'blurb' | 'marketing' | 'logline' | 'tracker';
 
 interface Submission {
   id: string;
@@ -52,21 +54,28 @@ function CopyResultButton({ text }: { text: string }) {
 function loadSubmissions(): Submission[] {
   if (typeof window === 'undefined') return [];
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = workspaceLocal.getItem(STORAGE_KEY);
     return raw ? JSON.parse(raw) : [];
   } catch { return []; }
 }
 
 function saveSubmissions(subs: Submission[]) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(subs));
+    workspaceLocal.setItem(STORAGE_KEY, JSON.stringify(subs));
   } catch {
     // Storage full or unavailable (private mode) — tracker stays in-memory.
   }
 }
 
 export default function PublishingPage() {
-  const [tab, setTab] = useState<Tab>('kdp');
+  const { projectId } = useStory();
+  return <PublishingWorkspace key={projectId}/>;
+}
+
+function PublishingWorkspace() {
+  const [extras, setExtras] = useState(false);
+  const [tab, setTab] = useState<Tab>('query');
+  const book = useTranslations('edition');
   const [exportOpen, setExportOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const { state } = useStory();
@@ -86,38 +95,7 @@ export default function PublishingPage() {
   };
   const statusLabel = (s: Submission['status']) => t(statusKey[s]);
 
-  // --- KDP ---
-  const totalWords = state.chapters.reduce((s, c) => s + (c.content ? wordCount(c.content) : 0), 0);
-  const kdpPreview = [
-    t('kdp.preview.header'),
-    '━━━━━━━━━━━━━━━━━━━━━━━━',
-    t('kdp.preview.titleLine', { title: state.title || t('kdp.preview.untitled') }),
-    t('kdp.preview.wordCountLine', { count: totalWords.toLocaleString() }),
-    t('kdp.preview.chaptersLine', { count: state.chapters.length }),
-    '',
-    t('kdp.preview.settingsHeading'),
-    `• ${t('kdp.preview.settingFont')}`,
-    `• ${t('kdp.preview.settingMargins')}`,
-    `• ${t('kdp.preview.settingSpacing')}`,
-    `• ${t('kdp.preview.settingPageSize')}`,
-    `• ${t('kdp.preview.settingHeaders')}`,
-    `• ${t('kdp.preview.settingPageNumbers')}`,
-    '',
-    t('kdp.preview.frontMatterHeading'),
-    `  1. ${t('kdp.preview.frontMatter1')}`,
-    `  2. ${t('kdp.preview.frontMatter2')}`,
-    `  3. ${t('kdp.preview.frontMatter3')}`,
-    `  4. ${t('kdp.preview.frontMatter4')}`,
-    '',
-    t('kdp.preview.chapterHeading'),
-    `  • ${t('kdp.preview.chapterRule1')}`,
-    `  • ${t('kdp.preview.chapterRule2')}`,
-    `  • ${t('kdp.preview.chapterRule3')}`,
-    `  • ${t('kdp.preview.chapterRule4')}`,
-    `  • ${t('kdp.preview.chapterRule5')}`,
-    '',
-    t('kdp.preview.footer'),
-  ].join('\n');
+
 
   // --- Query Letter ---
   const [queryForm, setQueryForm] = useState({ agentName: '', agencyName: '', genrePrefs: '' });
@@ -341,7 +319,6 @@ export default function PublishingPage() {
   };
 
   const tabs: { key: Tab; icon: React.ReactNode }[] = [
-    { key: 'kdp', icon: <BookOpen size={16} /> },
     { key: 'query', icon: <FileText size={16} /> },
     { key: 'synopsis', icon: <Send size={16} /> },
     { key: 'comp', icon: <Search size={16} /> },
@@ -376,8 +353,16 @@ export default function PublishingPage() {
     (e.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')[next])?.focus();
   };
 
+  if (!extras) return <PublishingDesk onExtras={() => setExtras(true)}/>;
+
   return (
-    <div ref={rootRef} className="max-w-5xl mx-auto space-y-6">
+    <div ref={rootRef} className="desk-page pitch-tools space-y-6">
+      <div className="desk-line">
+        <button className="f-button" onClick={() => setExtras(false)}><ArrowLeft size={16}/>{book('desk')}</button>
+        <button className="f-button" disabled={!state.chapters.length} onClick={() => setExportOpen(true)}>
+          <Download size={16}/>{book('submission')}
+        </button>
+      </div>
       <CarvedHeader title={t('title')} subtitle={t('subtitle')} />
 
       {/* Tabs — the brass pill glides between selections (M14) */}
@@ -392,8 +377,8 @@ export default function PublishingPage() {
             onClick={() => selectTab(tb.key)}
             className={`relative flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
               tab === tb.key
-                ? 'text-brass-300'
-                : 'text-cream-300/60 hover:bg-mahogany-800/50 hover:text-cream-100'
+                ? 'text-sepia-900'
+                : 'text-sepia-700 hover:bg-parchment-200'
             }`}
           >
             {tab === tb.key && (
@@ -414,25 +399,6 @@ export default function PublishingPage() {
 
       <AnimatePresence mode="wait" initial={false}>
       <motion.div key={tab} {...fadeUp} role="tabpanel" aria-labelledby={`publishing-tab-${tab}`}>
-
-      {/* KDP Export Tab */}
-      {tab === 'kdp' && (
-        <ParchmentCard>
-          <h3 className="font-serif text-lg text-sepia-900 mb-4">{t('kdp.heading')}</h3>
-          <pre className="whitespace-pre-wrap text-sm text-sepia-800 font-mono bg-parchment-200 p-4 rounded-lg border border-sepia-300/50 leading-relaxed">
-            {kdpPreview}
-          </pre>
-          <div className="mt-4">
-            <BrassButton onClick={() => setExportOpen(true)} disabled={state.chapters.length === 0}>
-              <Download size={16} className="mr-2" />
-              {t('kdp.exportButton')}
-            </BrassButton>
-            {state.chapters.length === 0 && (
-              <p className="text-xs text-sepia-600 mt-2">{t('kdp.noChapters')}</p>
-            )}
-          </div>
-        </ParchmentCard>
-      )}
 
       {/* Query Letter Tab */}
       {tab === 'query' && (

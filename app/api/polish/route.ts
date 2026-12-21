@@ -30,9 +30,6 @@ export async function POST(req: NextRequest) {
   const authResult = await requireUser();
   if (isAuthError(authResult)) return authResult;
 
-  const quotaResponse = await enforceAiQuota(authResult, { requestId });
-  if (quotaResponse) return quotaResponse;
-
   try {
     const body = await req.json();
     const { transcript } = body;
@@ -45,10 +42,13 @@ export async function POST(req: NextRequest) {
       return err('validation_failed', 'Transcript too large (max 100KB)', 413);
     }
 
-    const apiKey = process.env.ANTHROPIC_API_KEY;
+    const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
     if (!apiKey) {
       return err('internal_error', 'Anthropic API key not configured', 500);
     }
+
+    const quotaResponse = await enforceAiQuota(authResult, { requestId });
+    if (quotaResponse) return quotaResponse;
 
     // Route through the shared Anthropic caller: it enforces one wall-clock
     // deadline across retries and extracts the first *text* block (skipping
@@ -63,6 +63,11 @@ export async function POST(req: NextRequest) {
     });
 
     if (!result.ok) {
+      log.warn('polish: upstream failure', { kind: result.kind, status: result.status, reason: result.reason });
+      if (result.status >= 400 && result.status < 500 && result.status !== 429) {
+        // An upstream account error must not prompt the writer to sign in again.
+        return err('upstream_unavailable', 'Transcript polishing is temporarily unavailable. Your original text is unchanged.', 503);
+      }
       if (result.kind === 'timeout') {
         return err('upstream_timeout', 'Polish request timed out', 504);
       }

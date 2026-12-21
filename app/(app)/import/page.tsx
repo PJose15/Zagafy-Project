@@ -1,6 +1,8 @@
 'use client';
 
-import { useMemo, useState, useRef, useCallback } from 'react';
+import { useEffect, useMemo, useState, useRef, useCallback } from 'react';
+import Link from 'next/link';
+import { writeUrl } from '@/lib/folio/bookmark';
 import { useTranslations } from 'next-intl';
 import { useStory, type CharacterState } from '@/lib/store';
 import type {
@@ -26,12 +28,17 @@ import { stampSlam } from '@/lib/animations';
 import { useToast } from '@/components/toast';
 import { CarvedHeader, ParchmentCard, BrassButton, InkStampButton } from '@/components/antiquarian';
 import { ImportReviewQueue, type ReviewItem } from '@/components/import/ImportReviewQueue';
+import { readManuscript, type TextSection } from '@/lib/import/text-manuscript';
+import { TextReview } from '@/components/import/text-review';
 import { mergeFill, normalizeForMatch } from '@/lib/import/mergeEntities';
 
 export default function ImportPage() {
   const t = useTranslations('importPage');
+  const a = useTranslations('arrival');
+  const [firstImported, setFirstImported] = useState<string>();
   const { state, updateField } = useStory();
   const { toast } = useToast();
+  const [textReview, setTextReview] = useState<TextSection[] | null>(null);
   const [files, setFiles] = useState<File[]>([]);
   // G17: the dropzone glows brass while a file hovers over it.
   const [dragOver, setDragOver] = useState(false);
@@ -42,6 +49,20 @@ export default function ImportPage() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => () => abortRef.current?.abort(), []);
+
+  async function reviewText() {
+    if (isUploading) return;
+    setIsUploading(true);
+    try {
+      setTextReview(await readManuscript(files));
+    } catch (error) {
+      toast(t(error instanceof RangeError ? 'textLarge' : 'textReadError'), 'error');
+    } finally {
+      setIsUploading(false);
+    }
+  }
 
   // Existing entity names for duplicate detection
   const existingNames = useMemo(() => ({
@@ -74,6 +95,7 @@ export default function ImportPage() {
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
       acceptFiles(Array.from(e.target.files));
+      e.target.value = '';
     }
   };
 
@@ -95,7 +117,7 @@ export default function ImportPage() {
   };
 
   const handleUpload = async () => {
-    if (files.length === 0) return;
+    if (isUploading || files.length === 0) return;
 
     setIsUploading(true);
     setUploadStatus('uploading');
@@ -120,9 +142,12 @@ export default function ImportPage() {
       }
 
       const data = await res.json();
-      setExtractedData(data.extractedData || {});
+      const result = data.data ?? data;
+      if (!result.extractedData) throw new Error(t('parseError'));
+      setExtractedData(result.extractedData);
       setUploadStatus('review');
     } catch (error: unknown) {
+      if (abortRef.current?.signal.aborted) return;
       toast(error instanceof Error ? error.message : t('ingestError'), 'error');
       setUploadStatus('idle');
     } finally {
@@ -450,7 +475,9 @@ export default function ImportPage() {
 
     // Apply merges (updated existing entities) + deduped new accepted entities.
     updateField('characters', [...baseCharacters, ...dedup(baseCharacters, newCharacters, 'name')]);
-    updateField('chapters', [...baseChapters, ...dedup(baseChapters, newChapters, 'title')]);
+    const additions = dedup(baseChapters, newChapters, 'title');
+    setFirstImported(additions[0]?.id);
+    updateField('chapters', [...baseChapters, ...additions]);
     // Scenes carry a generated "Scene N" title, so a title-only key collides
     // across chapters (every chapter has a "Scene 1"). Key on chapter + title
     // (the title encodes order_index within its chapter); scenes without a
@@ -506,13 +533,21 @@ export default function ImportPage() {
   };
 
   return (
-    <div className="p-8 max-w-5xl mx-auto space-y-8">
+    <div className="p-4 md:p-8 max-w-5xl mx-auto space-y-8">
       <CarvedHeader
         title={t('title')}
         subtitle={t('subtitle')}
       />
 
-      {uploadStatus === 'idle' && (
+      {textReview && <TextReview parts={textReview} title={files[0].name.replace(/\.(txt|md)$/i, '') || files[0].name}
+        cancel={() => setTextReview(null)} done={(id, count) => {
+          setFirstImported(id);
+          setImportedCount(count);
+          setTextReview(null);
+          setUploadStatus('success');
+        }}/>}
+
+      {!textReview && uploadStatus === 'idle' && (
         <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4">
           <div
             onDragOver={(e) => {
@@ -524,7 +559,7 @@ export default function ImportPage() {
               setDragOver(false);
               handleDrop(e);
             }}
-            className={`border-2 border-dashed rounded-xl p-12 text-center transition-all cursor-pointer ${
+            className={`border-2 border-dashed rounded-xl p-5 sm:p-12 text-center transition-all cursor-pointer ${
               dragOver
                 ? 'border-brass-500 bg-brass-500/10 shadow-[0_0_24px_rgba(196,155,72,0.25)]'
                 : 'border-sepia-300/60 hover:border-brass-500 bg-parchment-100/50'
@@ -572,8 +607,11 @@ export default function ImportPage() {
                   </li>
                 ))}
               </ul>
-              <div className="flex justify-end">
-                <InkStampButton variant="primary" onClick={handleUpload} icon={<ArrowRight size={18} />}>
+              <p className="text-sm text-sepia-800 mb-4">{t('filePrivacy')}</p>
+              <div className="flex flex-wrap gap-3 justify-end">
+                {files.every(file => /\.(txt|md)$/i.test(file.name)) &&
+                  <BrassButton disabled={isUploading} onClick={reviewText}>{t('localText')}</BrassButton>}
+                <InkStampButton variant="ghost" disabled={isUploading} onClick={handleUpload} icon={<ArrowRight size={18} />}>
                   {t('startIngestion')}
                 </InkStampButton>
               </div>
@@ -616,26 +654,29 @@ export default function ImportPage() {
               </h4>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="text-xs text-sepia-600 block mb-1">{t('metaTitle')}</label>
+                  <label htmlFor="metaTitle" className="text-xs text-sepia-700 block mb-1">{t('metaTitle')}</label>
                   <input
                     type="text"
+                    id="metaTitle"
                     value={extractedData.project?.title || ''}
                     onChange={(e) => setExtractedData({ ...extractedData, project: { ...extractedData.project, title: e.target.value } })}
                     className="w-full bg-parchment-200 border border-sepia-300/50 focus:border-brass-500/60 rounded-lg text-sm text-sepia-800 font-medium outline-none px-3 py-2"
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-sepia-600 block mb-1">{t('metaGenre')}</label>
+                  <label htmlFor="metaGenre" className="text-xs text-sepia-700 block mb-1">{t('metaGenre')}</label>
                   <input
                     type="text"
+                    id="metaGenre"
                     value={(extractedData.project?.genre || []).join(', ')}
                     onChange={(e) => setExtractedData({ ...extractedData, project: { ...extractedData.project, genre: e.target.value.split(',').map(s => s.trim()) } })}
                     className="w-full bg-parchment-200 border border-sepia-300/50 focus:border-brass-500/60 rounded-lg text-sm text-sepia-800 font-medium outline-none px-3 py-2"
                   />
                 </div>
                 <div className="md:col-span-2">
-                  <label className="text-xs text-sepia-600 block mb-1">{t('metaSummary')}</label>
+                  <label htmlFor="metaSummary" className="text-xs text-sepia-700 block mb-1">{t('metaSummary')}</label>
                   <textarea
+                    id="metaSummary"
                     value={extractedData.project?.summary_global || ''}
                     onChange={(e) => setExtractedData({ ...extractedData, project: { ...extractedData.project, summary_global: e.target.value } })}
                     className="w-full bg-parchment-200 border border-sepia-300/50 focus:border-brass-500/60 rounded-lg text-sm text-sepia-800 outline-none px-3 py-2 h-20 resize-none"
@@ -668,6 +709,11 @@ export default function ImportPage() {
                 ? t('successWithCount', { count: importedCount })
                 : t('successNoCount')}
             </p>
+            <div className="folio mb-4 flex justify-center">
+              <Link className="f-button primary" href={firstImported ? writeUrl(firstImported) : '/'}>
+                {a(firstImported ? 'open' : 'enter')}
+              </Link>
+            </div>
             <BrassButton onClick={reset}>
               {t('importMore')}
             </BrassButton>

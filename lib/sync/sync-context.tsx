@@ -26,12 +26,13 @@ const SyncContext = createContext<SyncContextType>({
 });
 
 interface SyncProviderProps {
+  accountId?: string;
   children: React.ReactNode;
   /** Whether auth is enabled and database is configured. */
   enabled: boolean;
 }
 
-export function SyncProvider({ children, enabled }: SyncProviderProps) {
+export function SyncProvider({ children, enabled, accountId }: SyncProviderProps) {
   const [status, setStatus] = useState<SyncStatus>('disabled');
   const [conflicts, setConflicts] = useState<ConflictRecord[]>([]);
   const engineRef = useRef<SyncEngine | null>(null);
@@ -39,7 +40,7 @@ export function SyncProvider({ children, enabled }: SyncProviderProps) {
   useEffect(() => {
     if (!enabled) return;
 
-    const engine = new SyncEngine();
+    const engine = new SyncEngine({ accountId });
     engineRef.current = engine;
 
     const unsub = engine.subscribe((event: SyncEvent) => {
@@ -63,9 +64,8 @@ export function SyncProvider({ children, enabled }: SyncProviderProps) {
 
     // Listen for online/offline
     const handleOnline = () => {
-      if (engine.getStatus() === 'offline') {
-        engine.syncNow().catch(() => {});
-      }
+      // An offline event also updates the UI between engine cycles.
+      void engine.syncNow().catch(() => {});
     };
     const handleOffline = () => {
       setStatus('offline');
@@ -83,7 +83,7 @@ export function SyncProvider({ children, enabled }: SyncProviderProps) {
       engine.destroy();
       engineRef.current = null;
     };
-  }, [enabled]);
+  }, [enabled, accountId]);
 
   const notifyWrite = useCallback(() => {
     engineRef.current?.notifyWrite();

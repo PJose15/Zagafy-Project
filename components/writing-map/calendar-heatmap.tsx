@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
 import type { WritingSession } from '@/lib/types/writing-session';
 import { inkRatingText } from '@/components/antiquarian/ink-rating';
+import { useLocalDate } from '@/hooks/use-practice';
 import { formatDateKey } from '@/lib/gamification/date-utils';
 
 const CELL_SIZE = 14;
@@ -42,11 +43,14 @@ interface DayData {
 
 interface CalendarHeatmapProps {
   sessions: WritingSession[];
+  showScores?: boolean;
 }
 
-export function CalendarHeatmap({ sessions }: CalendarHeatmapProps) {
+export function CalendarHeatmap({ sessions, showScores = true }: CalendarHeatmapProps) {
   const t = useTranslations('writingStats.heatmap');
   const locale = useLocale();
+  const today = useLocalDate();
+  const [activeDate, setActiveDate] = useState<string>();
   const [tooltip, setTooltip] = useState<{ x: number; y: number; lines: string[] } | null>(null);
 
   // Localized short month names (index 0–11) and day-row labels (only Mon/Wed/
@@ -84,7 +88,6 @@ export function CalendarHeatmap({ sessions }: CalendarHeatmapProps) {
     }
 
     // Generate 365 days ending today
-    const today = new Date();
     const cells: { date: string; words: number; col: number; row: number; dayData: DayData }[] = [];
     const monthPositions = new Map<number, number>();
 
@@ -127,8 +130,8 @@ export function CalendarHeatmap({ sessions }: CalendarHeatmapProps) {
 
       // Track month positions (first occurrence of each month in a week)
       const month = cursor.getMonth();
-      if (row === 0 && !monthPositions.has(month * 100 + cursor.getFullYear())) {
-        monthPositions.set(month * 100 + cursor.getFullYear(), col);
+      if (row === 0 && !monthPositions.has(cursor.getFullYear() * 100 + month)) {
+        monthPositions.set(cursor.getFullYear() * 100 + month, col);
       }
 
       cursor.setDate(cursor.getDate() + 1);
@@ -140,8 +143,9 @@ export function CalendarHeatmap({ sessions }: CalendarHeatmapProps) {
     }));
 
     return { cells, monthLabels };
-  }, [sessions]);
+  }, [sessions, today]);
 
+  const tabStop = activeDate && cells.some(cell => cell.date === activeDate) ? activeDate : cells[cells.length - 1].date;
   const svgWidth = DAY_LABEL_WIDTH + (WEEKS + 1) * TOTAL_CELL;
   const svgHeight = MONTH_LABEL_HEIGHT + DAYS * TOTAL_CELL;
 
@@ -151,7 +155,7 @@ export function CalendarHeatmap({ sessions }: CalendarHeatmapProps) {
         <svg
           width={svgWidth}
           height={svgHeight}
-          role="img"
+          role="grid" aria-readonly="true"
           aria-label={t('ariaLabel')}
           className="block"
         >
@@ -183,7 +187,8 @@ export function CalendarHeatmap({ sessions }: CalendarHeatmapProps) {
           ))}
 
           {/* Cells */}
-          {cells.map((cell) => {
+          {dayLabels.map((_, row) => <g role="row" key={row}>
+          {cells.filter(cell => cell.row === row).map((cell) => {
             const fullDate = new Date(cell.date + 'T12:00:00').toLocaleDateString(locale, {
               weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
             });
@@ -193,6 +198,20 @@ export function CalendarHeatmap({ sessions }: CalendarHeatmapProps) {
               ? `${dayData.totalMinutes}m`
               : `${Math.floor(dayData.totalMinutes / 60)}h ${dayData.totalMinutes % 60}m`;
 
+            const showDetails = (element: SVGRectElement) => {
+              const rect = element.getBoundingClientRect();
+              const lines = [fullDate];
+              if (dayData.sessionCount > 0) {
+                lines.push(t('words', { count: cell.words }));
+                lines.push(t('sessions', { count: dayData.sessionCount }));
+                if (showScores) lines.push(flowRating ? t('avgFlow', { emoji: flowRating }) : t('noRating'));
+                if (showScores && dayData.avgAutoFlowScore !== null) lines.push(t('autoFlow', { score: dayData.avgAutoFlowScore }));
+                if (dayData.flowMomentCount > 0) lines.push(t('flowMoments', { count: dayData.flowMomentCount }));
+                lines.push(t('writingTime', { duration: durationStr }));
+              } else lines.push(t('noWriting'));
+              setTooltip({ x: rect.left + rect.width / 2, y: rect.top - 8, lines });
+            };
+
             return (
               <rect
                 key={cell.date}
@@ -201,37 +220,31 @@ export function CalendarHeatmap({ sessions }: CalendarHeatmapProps) {
                 width={CELL_SIZE}
                 height={CELL_SIZE}
                 rx={3}
-                className={`${getColorClass(cell.words)} heatmap-cell transition-colors cursor-pointer`}
+                className={`${getColorClass(cell.words || (cell.dayData.sessionCount ? 1 : 0))} heatmap-cell transition-colors cursor-pointer`}
                 style={{ animationDelay: `${cell.col * 12}ms` }}
                 role="gridcell"
                 aria-label={t('cellAria', { date: cell.date, words: cell.words })}
-                onMouseEnter={(e) => {
-                  const rect = e.currentTarget.getBoundingClientRect();
-                  const lines = [fullDate];
-                  if (dayData.sessionCount > 0) {
-                    lines.push(t('words', { count: cell.words }));
-                    lines.push(t('sessions', { count: dayData.sessionCount }));
-                    lines.push(flowRating ? t('avgFlow', { emoji: flowRating }) : t('noRating'));
-                    if (dayData.avgAutoFlowScore !== null) {
-                      lines.push(t('autoFlow', { score: dayData.avgAutoFlowScore }));
-                    }
-                    if (dayData.flowMomentCount > 0) {
-                      lines.push(t('flowMoments', { count: dayData.flowMomentCount }));
-                    }
-                    lines.push(t('writingTime', { duration: durationStr }));
-                  } else {
-                    lines.push(t('noWriting'));
-                  }
-                  setTooltip({
-                    x: rect.left + rect.width / 2,
-                    y: rect.top - 8,
-                    lines,
-                  });
+                tabIndex={cell.date === tabStop ? 0 : -1}
+                data-day={cell.date}
+                onFocus={e => {
+                  setActiveDate(cell.date);
+                  showDetails(e.currentTarget);
                 }}
+                onBlur={() => setTooltip(null)}
+                onKeyDown={e => {
+                  if (e.key === 'Escape') { setTooltip(null); return; }
+                  const steps: Record<string, number> = { ArrowLeft: -7, ArrowRight: 7, ArrowUp: -1, ArrowDown: 1 };
+                  if (!Object.hasOwn(steps, e.key)) return;
+                  e.preventDefault();
+                  const next = cells[cell.col * 7 + cell.row + steps[e.key]];
+                  if (next) e.currentTarget.ownerSVGElement?.querySelector<SVGRectElement>(`[data-day="${next.date}"]`)?.focus();
+                }}
+                onMouseEnter={e => showDetails(e.currentTarget)}
                 onMouseLeave={() => setTooltip(null)}
               />
             );
           })}
+          </g>)}
         </svg>
       </div>
 
@@ -249,7 +262,7 @@ export function CalendarHeatmap({ sessions }: CalendarHeatmapProps) {
       )}
 
       {/* Legend */}
-      <div className="flex items-center gap-1 mt-2 text-[10px] text-sepia-600 justify-end">
+      <div role="img" aria-label={t('less') + ' – ' + t('more')} className="flex items-center gap-1 mt-2 text-[10px] text-sepia-600 justify-end">
         <span>{t('less')}</span>
         {COLORS.map((color, i) => (
           <svg key={i} width={CELL_SIZE} height={CELL_SIZE}>

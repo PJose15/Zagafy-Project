@@ -24,16 +24,8 @@ function serviceUnavailableResponse(reason: string): NextResponse {
   );
 }
 
-// ─── Mode resolution ──────────────────────────────────────────────
-// Re-evaluated on each call so tests can flip env vars between cases.
-// - 'upstash':  UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN are set
-// - 'memory':   fallback when Upstash is absent (development, test, and—by
-//               default—production). On serverless the in-memory limiter is
-//               per-instance, so it's weaker than Upstash but keeps the app
-//               functional instead of rejecting every request.
-// - 'disabled': production with no Upstash AND opt-in RATE_LIMIT_STRICT=true —
-//               every request 503s (fail closed). Use once Upstash is wired up
-//               to guarantee distributed limiting can never silently vanish.
+// Production requires distributed counters; development/test may use memory.
+// RATE_LIMIT_STRICT is retained for compatibility but no longer weakens production.
 
 export type RateLimitMode = 'upstash' | 'memory' | 'disabled';
 
@@ -43,14 +35,10 @@ export function getRateLimitMode(): RateLimitMode {
     process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
   );
   if (hasUpstash) return 'upstash';
-  // Opt-in hard fail: only 503 in production without Upstash when explicitly
-  // requested. Keeps the strict posture available without making it the default
-  // that silently takes the whole app offline when an env var is missing.
-  if (process.env.NODE_ENV === 'production' && process.env.RATE_LIMIT_STRICT === 'true') {
+  if (process.env.NODE_ENV === 'production') {
     return 'disabled';
   }
-  // Default everywhere else (including production): degrade to the in-memory
-  // limiter rather than 503-ing every request.
+  // Only development/test use a process-local limiter.
   return 'memory';
 }
 
@@ -101,6 +89,7 @@ const breaker: BreakerSnapshot = {
   lastErrorAt: null,
 };
 let firstFailureAt = 0;
+let lastObservationAt: number | null = null;
 
 function shouldAttemptUpstream(now: number): boolean {
   if (breaker.state === 'closed' || breaker.state === 'half-open') return true;
@@ -115,6 +104,7 @@ function shouldAttemptUpstream(now: number): boolean {
 function recordUpstreamFailure(err: unknown, now: number): void {
   breaker.lastError = err instanceof Error ? err.message : String(err);
   breaker.lastErrorAt = now;
+  lastObservationAt = Date.now();
 
   if (breaker.state === 'half-open') {
     breaker.state = 'open';
@@ -136,6 +126,7 @@ function recordUpstreamFailure(err: unknown, now: number): void {
 }
 
 function recordUpstreamSuccess(): void {
+  lastObservationAt = Date.now();
   breaker.state = 'closed';
   breaker.consecutiveFailures = 0;
   firstFailureAt = 0;
@@ -148,10 +139,12 @@ export function _resetCircuitBreakerForTests(): void {
   breaker.openedAt = 0;
   breaker.lastError = null;
   breaker.lastErrorAt = null;
+  lastObservationAt = null;
   firstFailureAt = 0;
 }
 
 export interface RateLimitHealth {
+  checked: boolean;
   reachable: boolean;
   breakerState: BreakerState;
   consecutiveFailures: number;
@@ -161,8 +154,13 @@ export interface RateLimitHealth {
 
 /** Return a snapshot of the circuit breaker's current health status. */
 export function getRateLimitHealth(): RateLimitHealth {
+  // An idle serverless worker has no evidence of Redis connectivity.
+  const mode = getRateLimitMode();
+  const checked = mode === 'memory' || (mode === 'upstash' && lastObservationAt !== null
+    && Date.now() - lastObservationAt < FAILURE_WINDOW_MS);
   return {
-    reachable: breaker.state !== 'open',
+    checked,
+    reachable: mode === 'memory' || (checked && breaker.state === 'closed' && breaker.consecutiveFailures === 0),
     breakerState: breaker.state,
     consecutiveFailures: breaker.consecutiveFailures,
     lastError: breaker.lastError,
@@ -218,9 +216,8 @@ function memoryRateLimit(key: string, maxRequests: number, windowMs: number): bo
 // ─── Startup banner ───────────────────────────────────────────────
 /**
  * Validate rate-limit configuration at startup.
- * In production with Upstash missing, prints an unmissable banner. By default
- * the server degrades to the in-memory limiter (still functional); with
- * RATE_LIMIT_STRICT=true it fails closed and every endpoint responds 503.
+ * In production with Upstash missing, reports a configuration error; protected
+ * rate-limited endpoints fail closed with 503.
  */
 export function validateRateLimitConfig(): void {
   if (process.env.NODE_ENV !== 'production') return;
@@ -230,9 +227,9 @@ export function validateRateLimitConfig(): void {
   if (mode === 'disabled') {
     console.error(`
 ╔══════════════════════════════════════════════════════════════════╗
-║  ✗  RATE LIMITING DISABLED — UPSTASH NOT CONFIGURED (STRICT)    ║
+║  ✗  RATE LIMITING DISABLED — UPSTASH NOT CONFIGURED    ║
 ║                                                                  ║
-║  RATE_LIMIT_STRICT=true but UPSTASH_REDIS_REST_URL / _TOKEN are  ║
+║  Production requires UPSTASH_REDIS_REST_URL / _TOKEN; they are  ║
 ║  missing. Every rate-limited endpoint will respond 503 until     ║
 ║  the Upstash env vars are set in the Vercel project.             ║
 ║                                                                  ║
@@ -242,19 +239,7 @@ export function validateRateLimitConfig(): void {
     return;
   }
 
-  // mode === 'memory' in production: degraded but functional.
-  console.warn(`
-╔══════════════════════════════════════════════════════════════════╗
-║  ⚠  RATE LIMITING DEGRADED — UPSTASH NOT CONFIGURED            ║
-║                                                                  ║
-║  Falling back to an in-memory limiter. On serverless this is     ║
-║  per-instance — counters don't span lambdas, so limits are       ║
-║  looser than intended. The app remains fully functional.         ║
-║                                                                  ║
-║  → Set UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN for     ║
-║    robust distributed limiting (recommended for production).     ║
-╚══════════════════════════════════════════════════════════════════╝
-`);
+
 }
 
 // ─── Public entry point ───────────────────────────────────────────
@@ -295,7 +280,12 @@ export async function rateLimit(
 
   try {
     const limiter = getUpstashLimiter(maxRequests, windowMs);
-    const { success } = await limiter.limit(key);
+    const { success, reason } = await limiter.limit(key);
+    // The SDK defaults to allowing timed-out requests. Production must fail closed.
+    if (reason === 'timeout') {
+      recordUpstreamFailure(new Error('Upstash request timed out'), now);
+      return serviceUnavailableResponse('upstash-unreachable');
+    }
     recordUpstreamSuccess();
     if (!success) return rateLimitResponse();
     return null;

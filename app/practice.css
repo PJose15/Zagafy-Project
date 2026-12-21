@@ -1,0 +1,94 @@
+/* Folio · the weekly page and writing rituals */
+.resume-actions,.session-actions,.pace-options,.practice-link,.session-panel .small-caps,
+.session-focus,.pace-options label,.pace-line p {
+  display:flex;align-items:center;gap:9px
+}
+.resume-actions,.session-actions,.journal>.desk-line,.week-detail,.pace-options {flex-wrap:wrap}
+.resume-actions {margin-top:23px;gap:12px 20px}
+.folio-hero .resume-actions .primary {margin:0;max-width:100%}
+.practice-link {color:var(--action);font:620 14px/1.4 var(--font-sans);min-height:34px;text-align:left}
+.practice-link:hover {text-decoration:underline;text-underline-offset:4px}
+.next-line,.week-sheet,.session-panel {
+  background:linear-gradient(115deg,var(--shine),transparent),var(--dust),var(--page);
+  background-blend-mode:normal,soft-light,normal;border:4px double var(--line)
+}
+.next-line {padding:12px 22px 18px;margin:0 0 25px;border-left:4px solid var(--gold)}
+.next-line p,.invitation p {white-space:pre-wrap;font:italic 460 23px/1.35 var(--font-serif)}
+.next-line button {flex:none}
+.week-sheet {min-width:0;padding:20px clamp(14px,1.7vw,32px)}
+.desk-columns .week-sheet {margin-bottom:18px;padding:13px 16px}
+.week-sheet .desk-line {flex-wrap:wrap;gap:5px}
+.week-dates {margin-top:7px;font-size:15px;font-weight:550}
+.week-dates .f-icon:disabled {opacity:.4;cursor:default}
+.ink-week {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:12px 0;gap:2px;color:var(--muted)}
+.ink-week>* {display:grid;justify-items:center;gap:4px;align-items:center;padding:6px 0;border-radius:4px}
+.ink-week span {font-size:12px;text-transform:capitalize}
+.ink-week strong {font:500 22px/1.3 var(--font-serif);color:var(--ink)}
+.ink-week i {width:5px;height:5px;border-radius:50%;background:var(--line)}
+.ink-week [data-ink=true] i {background:var(--action);width:9px;border-radius:5px 0 5px 0}
+.ink-week [aria-current=date] {outline:1px solid var(--gold)}
+.ink-week button:is(:hover,[aria-pressed=true]) {background:var(--wash)}
+.ink-week button[aria-pressed=true] strong {color:var(--action);font-weight:700}
+.week-detail {min-height:42px;border-block:1px solid var(--line);color:var(--action);font:italic 480 19px/1.25 var(--font-serif)}
+.writing-totals {display:flex;align-items:stretch;margin-block:18px 12px}
+.writing-totals div {flex:1;display:flex;flex-direction:column-reverse;text-align:center;justify-content:flex-end}
+.writing-totals div+div {border-left:1px solid var(--line)}
+.writing-totals dt {font-size:13px;line-height:1.25;color:var(--muted)}
+.writing-totals dd {font:500 32px/1.2 var(--font-serif)}
+.practice-caption {font:400 14px/1.55 var(--font-sans);color:var(--muted)}
+.journal-grid {display:grid;grid-template-columns:1.12fr 1fr;gap:20px;margin:22px 0}
+.journal .small-caps {margin-bottom:6px}
+.journal select,.pace-editor input,.session-panel :is(select,textarea) {
+  border:1px solid var(--gold);background:var(--glow);border-radius:3px;font:450 15px/1.4 var(--font-sans);
+  padding:8px 10px;color:var(--ink);max-width:100%;min-width:0
+}
+:is(.journal,.session-panel) option {background:var(--page)}
+:is(.journal,.session-panel) label {font-size:14px;font-weight:520}
+.pace-editor h2,.session-panel h2,.map-history h2 {margin-bottom:8px}
+.pace-editor form {display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin:19px 0 10px}
+.pace-editor label,.session-panel label:not(.session-focus) {display:grid;gap:6px;min-width:0}
+.pace-editor label:first-child {flex:1 1 145px}
+.pace-editor input {width:94px}
+.pace-editor [role=status] {font-size:13px;color:var(--action)}
+.pace-line {padding-top:13px;border-top:1px solid var(--line);font-size:14px}
+.pace-line p {color:var(--action);font:italic 500 18px/1.24 var(--font-serif)}
+.pace-line div {margin-top:10px}
+.pace-line span,.pace-line i {display:block;height:4px;border-radius:3px}
+.pace-line span {margin:8px 0;background:var(--line)}
+.pace-line i {background:var(--action)}
+.pace-options {justify-content:space-between}
+:is(.pace-options,.session-panel) input {accent-color:var(--action);flex:none}
+:is(.pace-options,.session-panel) input[type=checkbox] {width:17px;height:17px}
+.map-history {margin-top:30px;padding-top:20px;border-top:4px double var(--line)}
+
+.draft-bar .session-trigger {color:var(--action);width:auto;padding:0 7px;gap:6px}
+.session-panel {
+  margin:auto;position:fixed;width:min(490px,94vw);max-height:92dvh;padding:18px clamp(18px,3vw,34px) 28px;
+  text-align:left;box-shadow:0 25px 90px #1a100f59;overscroll-behavior:contain
+}
+.session-panel::backdrop {background:#1e110db3}
+.session-panel h2 {font-size:36px;margin-block:10px}
+.invitation {border-block:1px solid var(--line);margin:20px 0;padding:18px 0 9px}
+.invitation p {max-height:25dvh;overflow:auto}
+.invitation button {margin-top:6px}
+.sound-options label {flex:1}
+.sound-options input {width:100%;min-width:0;height:39px}
+.session-focus {margin:18px 0 8px}
+.session-actions {margin-top:20px;border-top:1px solid var(--line);padding-top:18px}
+.session-actions .f-button {max-width:100%}
+.session-summary {font-size:14px;color:var(--muted)}
+.session-panel textarea {width:100%;resize:vertical}
+.session-note {margin:20px 0 10px}
+.session-panel [role=alert] {color:var(--action);margin-top:12px}
+@media(max-width:1340px) {
+  .draft-bar .session-trigger span {display:none}
+  .draft-bar .session-trigger {width:35px;padding:0}
+}
+@media(max-width:1080px) {.journal-grid {grid-template-columns:1fr}}
+@media(max-width:700px) {
+  .resume-actions {justify-content:center;gap:8px}
+  .journal-grid {gap:14px}
+  .session-actions {gap:6px}
+  .draft-bar .ref-button span {display:none}
+  .week-sheet {padding:14px}
+}

@@ -1,56 +1,68 @@
-name: Weekly Database Backup
+name: Encrypted staging backup
 
 on:
   schedule:
-    # Every Sunday at 03:00 UTC
-    - cron: '0 3 * * 0'
-  workflow_dispatch: {} # Allow manual trigger
+    # The event identifies the retention tier even if a run starts late.
+    - cron: '17 3 * * *'
+    - cron: '17 0-2,4-23 * * *'
+    - cron: '47 * * * *'
+  workflow_dispatch:
+    inputs:
+      tier:
+        description: Retention tier for this recovery point
+        type: choice
+        default: frequent
+        options: [frequent, daily]
+
+permissions:
+  contents: read
 
 jobs:
+  reject:
+    if: github.ref != format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Refuse backup outside the default branch
+        run: |
+          echo "::error::Dispatch backups from the default branch only."
+          exit 1
+
   backup:
-    runs-on: ubuntu-latest
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    concurrency:
+      group: staging-database-backup
+      cancel-in-progress: false
+    env:
+      BACKUP_TIER: ${{ github.event.schedule == '17 3 * * *' && 'daily' || inputs.tier || 'frequent' }}
+    environment: staging-backups
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
-      # Skip cleanly (green) when the backup destination isn't configured yet,
-      # instead of failing the scheduled run every week. Add the secrets in
-      # Settings → Secrets → Actions to enable real backups.
-      - name: Check backup secrets are configured
-        id: check
+      - name: Prepare PostgreSQL 18 and age
+        run: bash scripts/backup/install-tools.sh
+
+      - name: Encrypt, upload and verify the entire stored object
+        id: archive
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          R2_BUCKET: ${{ secrets.R2_BUCKET }}
-          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-        run: |
-          if [ -n "$DATABASE_URL" ] && [ -n "$R2_BUCKET" ] && [ -n "$R2_ENDPOINT" ] && [ -n "$R2_ACCESS_KEY_ID" ] && [ -n "$R2_SECRET_ACCESS_KEY" ]; then
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Backup secrets not configured (DATABASE_URL / R2_BUCKET / R2_ENDPOINT / R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY). Skipping backup — add them in Settings → Secrets → Actions to enable."
-          fi
-
-      - name: Install PostgreSQL client
-        if: steps.check.outputs.ready == 'true'
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
-
-      - name: Install AWS CLI
-        if: steps.check.outputs.ready == 'true'
-        run: |
-          curl -s "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip"
-          unzip -q awscliv2.zip
-          sudo ./aws/install --update
-
-      - name: Run backup script
-        if: steps.check.outputs.ready == 'true'
-        env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          PGHOST: ${{ secrets.BACKUP_PGHOST }}
+          PGPASSWORD: ${{ secrets.BACKUP_PGPASSWORD }}
+          BACKUP_RECIPIENT: ${{ secrets.BACKUP_RECIPIENT }}
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
           R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-        run: |
-          chmod +x scripts/backup-db.sh
-          ./scripts/backup-db.sh
+        run: bash scripts/backup-db.sh
+
+      - name: Report verified success or failure to the independent monitor
+        if: always()
+        env:
+          BACKUP_HEARTBEAT_URL: ${{ secrets.BACKUP_HEARTBEAT_URL }}
+          BACKUP_DAILY_HEARTBEAT_URL: ${{ secrets.BACKUP_DAILY_HEARTBEAT_URL }}
+          VERIFIED_TIER: ${{ steps.archive.outputs.verified_tier }}
+          ARCHIVE_RESULT: ${{ steps.archive.outcome }}
+        run: bash scripts/backup/heartbeat.sh "$ARCHIVE_RESULT"

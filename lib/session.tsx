@@ -1,5 +1,6 @@
 'use client';
 
+import { workspaceLocal, workspaceTab } from '@/lib/storage/workspace-storage';
 import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
 
 export type BlockType = 'fear' | 'perfectionism' | 'direction' | 'exhaustion' | null;
@@ -59,7 +60,7 @@ function readInitialSession(): SessionState {
   const base: SessionState = { ...defaultSession, sessionStartedAt: new Date().toISOString() };
   if (typeof window === 'undefined') return base;
   try {
-    if (window.localStorage.getItem('zagafy_skip_intake') === 'true') {
+    if (workspaceLocal.getItem('zagafy_skip_intake') === 'true') {
       return { ...base, diagnosticCompleted: true, ritualCompleted: true };
     }
   } catch {
@@ -77,7 +78,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   // effect clears it, hidden inside the overlay's own fade-in.
   useEffect(() => {
     try {
-      const raw = window.localStorage.getItem(CHECKIN_KEY);
+      const raw = workspaceLocal.getItem(CHECKIN_KEY);
       if (raw) {
         const saved = JSON.parse(raw) as {
           day?: string;
@@ -97,10 +98,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
                 },
           );
         } else {
-          window.localStorage.removeItem(CHECKIN_KEY);
+          workspaceLocal.removeItem(CHECKIN_KEY);
         }
       }
-      const ritual = window.sessionStorage.getItem(RITUAL_KEY);
+      const ritual = workspaceTab.getItem(RITUAL_KEY);
       if (ritual === 'quote' || ritual === 'mindfulness') {
          
         setSession(prev =>
@@ -124,7 +125,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       try {
         // Idempotent write, safe under StrictMode double-invoke; lives in the
         // updater because it needs the blockType the diagnostic just chose.
-        window.localStorage.setItem(
+        workspaceLocal.setItem(
           CHECKIN_KEY,
           JSON.stringify({ day: todayStamp(), blockType: next.blockType, skipped }),
         );
@@ -137,7 +138,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
   const completeRitual = useCallback((mode: 'quote' | 'mindfulness') => {
     try {
-      window.sessionStorage.setItem(RITUAL_KEY, mode);
+      workspaceTab.setItem(RITUAL_KEY, mode);
     } catch {
       // best-effort — the gate simply re-arms next reload
     }
@@ -154,8 +155,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
   const resetSession = useCallback(() => {
     try {
-      window.localStorage.removeItem(CHECKIN_KEY);
-      window.sessionStorage.removeItem(RITUAL_KEY);
+      workspaceLocal.removeItem(CHECKIN_KEY);
+      workspaceTab.removeItem(RITUAL_KEY);
     } catch {
       // storage unavailable — nothing to clear
     }

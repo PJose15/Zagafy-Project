@@ -3,6 +3,7 @@
 import { useStory, Conflict, CanonStatus } from '@/lib/store';
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { useRecordSave } from '@/hooks/use-record-save';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { Plus, Trash2, Edit3, Save, X, CheckCircle2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -19,8 +20,11 @@ export default function ConflictsPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<Partial<Conflict>>({});
   const [isNewItem, setIsNewItem] = useState(false);
+  const { saving, commit, saveError, clearError } = useRecordSave();
   useUnsavedChanges(editingId !== null);
 
+  const displayed = isNewItem ? [...state.active_conflicts, editForm as Conflict] : state.active_conflicts;
+  const bible = useTranslations('bible');
   const handleAddConflict = () => {
     const newConflict: Conflict = {
       id: crypto.randomUUID(),
@@ -29,27 +33,24 @@ export default function ConflictsPage() {
       status: 'active',
       canonStatus: 'draft',
     };
-    updateField('active_conflicts', [...state.active_conflicts, newConflict]);
     setEditingId(newConflict.id);
     setEditForm(newConflict);
     setIsNewItem(true);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!editingId) return;
     if (!editForm.title?.trim()) return;
-    const updated = state.active_conflicts.map((c) =>
+    const updated = displayed.map((c) =>
       c.id === editingId ? { ...c, ...editForm } : c
     );
-    updateField('active_conflicts', updated as Conflict[]);
+    if (!await commit({ ...state, active_conflicts: updated as Conflict[] })) return;
     setEditingId(null);
     setIsNewItem(false);
   };
 
   const handleCancel = () => {
-    if (isNewItem && editingId) {
-      updateField('active_conflicts', state.active_conflicts.filter(c => c.id !== editingId));
-    }
+    clearError();
     setEditingId(null);
     setIsNewItem(false);
   };
@@ -80,7 +81,7 @@ export default function ConflictsPage() {
           title={t('title')}
           subtitle={t('subtitle')}
           actions={
-            <BrassButton onClick={handleAddConflict}>
+            <BrassButton disabled={!!editingId} onClick={handleAddConflict}>
               <Plus size={18} />
               {t('addConflict')}
             </BrassButton>
@@ -90,7 +91,7 @@ export default function ConflictsPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <AnimatePresence>
-          {state.active_conflicts.map((conflict, index) => (
+          {displayed.map((conflict, index) => (
             <motion.div
               key={conflict.id}
               // M13: conflict ledgers are dealt onto the desk in order.
@@ -101,7 +102,7 @@ export default function ConflictsPage() {
               <AnimatePresence mode="wait" initial={false}>
               {editingId === conflict.id ? (
                 <motion.div
-                  key="edit"
+                  key="edit" inert={saving} aria-busy={saving}
                   initial={{ opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -6 }}
@@ -113,7 +114,7 @@ export default function ConflictsPage() {
                     value={editForm.title || ''}
                     onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
                     className="text-xl font-serif font-semibold"
-                    placeholder={t('titlePlaceholder')}
+                    autoFocus placeholder={t('titlePlaceholder')}
                   />
                   <ParchmentTextarea
                     value={editForm.description || ''}
@@ -121,8 +122,9 @@ export default function ConflictsPage() {
                     className="h-32"
                     placeholder={t('descPlaceholder')}
                   />
-                  <div className="flex items-center gap-3 pt-2">
-                    <ParchmentSelect
+                  {saveError && <p className="record-error" role="alert">{saveError}</p>}
+                  <div className="record-actions flex flex-wrap items-center gap-3 pt-2">
+                    <ParchmentSelect aria-label={bible('canonStatusAria')}
                       value={editForm.canonStatus || 'draft'}
                       onChange={(e) => setEditForm({ ...editForm, canonStatus: e.target.value as CanonStatus })}
                     >
@@ -144,7 +146,7 @@ export default function ConflictsPage() {
                     <InkStampButton variant="ghost" onClick={handleCancel} icon={<X size={18} />}>
                       {tCommon('cancel')}
                     </InkStampButton>
-                    <InkStampButton variant="primary" onClick={handleSave} icon={<Save size={18} />}>
+                    <InkStampButton variant="primary" disabled={!editForm.title?.trim()} onClick={handleSave} icon={<Save size={18} />}>
                       {tCommon('save')}
                     </InkStampButton>
                   </div>
@@ -158,8 +160,8 @@ export default function ConflictsPage() {
                   transition={{ duration: 0.18, ease: 'easeOut' }}
                   className="p-6"
                 >
-                  <div className="flex items-start justify-between mb-4">
-                    <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-start justify-between gap-2 mb-4 [overflow-wrap:anywhere]">
+                    <div className="flex flex-wrap items-center gap-3">
                       <button
                         onClick={() => toggleStatus(conflict.id)}
                         className={`p-1 rounded-full transition-colors ${
@@ -183,6 +185,7 @@ export default function ConflictsPage() {
                           setEditForm(conflict);
                         }}
                         className="p-2 text-sepia-600 hover:text-brass-500 hover:bg-sepia-300/20 rounded-lg transition-colors"
+                        disabled={!!editingId}
                         aria-label={t('editAria', { title: conflict.title })}
                       >
                         <Edit3 size={18} />
@@ -209,7 +212,7 @@ export default function ConflictsPage() {
           ))}
         </AnimatePresence>
 
-        {state.active_conflicts.length === 0 && (
+        {displayed.length === 0 && (
           <EmptyState variant="conflicts" title={t('emptyTitle')} subtitle={t('emptySubtitle')} action={{ label: t('emptyAction'), onClick: handleAddConflict }} />
         )}
       </div>

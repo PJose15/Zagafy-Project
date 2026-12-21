@@ -14,6 +14,14 @@ vi.mock('@/lib/storage/dexie-db', () => ({
 }));
 
 import * as dexieDb from '@/lib/storage/dexie-db';
+vi.mock('@/lib/protection/ledger', async () => {
+  const storage = await import('@/lib/storage/dexie-db');
+  return {
+    openBook: async (_id: string, defaults: object) => ({ ...defaults, ...await storage.getStory() }),
+    commitBook: vi.fn().mockResolvedValue(undefined),
+  };
+});
+
 import { StoryProvider } from '@/lib/store';
 import type { Chapter, StoryState } from '@/lib/store';
 

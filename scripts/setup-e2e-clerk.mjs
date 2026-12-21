@@ -11,10 +11,8 @@
  *       E2E_CLERK_USER_EMAIL / E2E_CLERK_USER_PASSWORD) via `gh secret set`,
  *      passing values over stdin so they never hit shell history or argv.
  *
- * Usage (run from the repo root, in your own terminal):
- *   node scripts/setup-e2e-clerk.mjs pk_test_... sk_test_...
- * or via env vars (keeps keys out of the command line entirely):
- *   E2E_SETUP_PK=pk_test_... E2E_SETUP_SK=sk_test_... node scripts/setup-e2e-clerk.mjs
+ * Run from the repo root with E2E_SETUP_PK and E2E_SETUP_SK supplied by
+ * a secret manager or hidden terminal prompts. See docs/E2E.md.
  *
  * Keys live at https://dashboard.clerk.com → Zagafy app → make sure the
  * DEVELOPMENT instance is selected → Configure → API Keys.
@@ -26,30 +24,24 @@ import { randomBytes } from 'node:crypto';
 const TEST_EMAIL = 'e2e+clerk_test@zagafy.com';
 const CLERK_API = 'https://api.clerk.com/v1';
 
-const pk = process.argv[2] || process.env.E2E_SETUP_PK || '';
-const sk = process.argv[3] || process.env.E2E_SETUP_SK || '';
-
 function fail(msg) {
   console.error(`\n✗ ${msg}`);
   process.exit(1);
 }
 
-if (!pk || !sk) {
-  fail(
-    'Missing keys.\n  Usage: node scripts/setup-e2e-clerk.mjs pk_test_... sk_test_...\n' +
-    '  (or set E2E_SETUP_PK / E2E_SETUP_SK env vars)',
-  );
-}
-if (!pk.startsWith('pk_test_')) {
-  fail(`Publishable key must be a DEVELOPMENT-instance key (pk_test_…), got "${pk.slice(0, 8)}…". Never use pk_live for E2E.`);
-}
-if (!sk.startsWith('sk_test_')) {
-  fail(`Secret key must be a DEVELOPMENT-instance key (sk_test_…), got "${sk.slice(0, 8)}…". Never use sk_live for E2E.`);
+if (process.argv.length !== 2) fail('Do not pass keys on the command line. See docs/E2E.md.');
+const pk = process.env.E2E_SETUP_PK || '';
+const sk = process.env.E2E_SETUP_SK || '';
+delete process.env.E2E_SETUP_PK;
+delete process.env.E2E_SETUP_SK;
+if (!/^pk_test_[A-Za-z0-9_=-]+$/.test(pk) || !/^sk_test_[A-Za-z0-9_-]+$/.test(sk)) {
+  fail('Only development E2E_SETUP_PK and E2E_SETUP_SK are allowed. See docs/E2E.md.');
 }
 
 async function clerk(path, init = {}) {
   const res = await fetch(`${CLERK_API}${path}`, {
     ...init,
+    redirect: 'error',
     headers: {
       Authorization: `Bearer ${sk}`,
       'Content-Type': 'application/json',
@@ -77,19 +69,23 @@ console.log(`→ Ensuring test user ${TEST_EMAIL} exists on the development inst
 const { res: findRes, body: found } = await clerk(
   `/users?email_address=${encodeURIComponent(TEST_EMAIL)}`,
 );
-if (!findRes.ok) fail(`Clerk API lookup failed (${findRes.status}): ${JSON.stringify(found)}`);
+if (!findRes.ok) fail(`Clerk API lookup failed (${findRes.status})`);
 
-if (Array.isArray(found) && found.length > 0) {
+if (!Array.isArray(found) || found.length > 1) fail('Unexpected lookup result. Verify the test account.');
+if (found.length === 1) {
+  if (!found[0].email_addresses?.some(({ email_address }) => email_address === TEST_EMAIL)) {
+    fail('Unexpected account. Refusing password rotation.');
+  }
   const userId = found[0].id;
-  console.log(`→ User exists (${userId}); rotating its password…`);
-  const { res: patchRes, body: patched } = await clerk(`/users/${userId}`, {
+  console.log('→ Rotating the test user password…');
+  const { res: patchRes } = await clerk(`/users/${userId}`, {
     method: 'PATCH',
     body: JSON.stringify({ password, skip_password_checks: true }),
   });
-  if (!patchRes.ok) fail(`Password rotation failed (${patchRes.status}): ${JSON.stringify(patched)}`);
+  if (!patchRes.ok) fail(`Password rotation failed (${patchRes.status})`);
   console.log('✓ password rotated');
 } else {
-  const { res: createRes, body: created } = await clerk('/users', {
+  const { res: createRes } = await clerk('/users', {
     method: 'POST',
     body: JSON.stringify({
       email_address: [TEST_EMAIL],
@@ -99,8 +95,8 @@ if (Array.isArray(found) && found.length > 0) {
       skip_password_checks: true,
     }),
   });
-  if (!createRes.ok) fail(`User creation failed (${createRes.status}): ${JSON.stringify(created)}`);
-  console.log(`✓ test user created (${created.id})`);
+  if (!createRes.ok) fail(`User creation failed (${createRes.status})`);
+  console.log('✓ test user created');
 }
 
 // 2. Set the four repo secrets.
@@ -111,7 +107,7 @@ setSecret('E2E_CLERK_USER_EMAIL', TEST_EMAIL);
 setSecret('E2E_CLERK_USER_PASSWORD', password);
 
 console.log(
-  '\n✓ Done. The next pull request\'s e2e job will boot with Clerk auth enabled\n' +
+  '\n✓ Done. The next eligible owner pull request\'s e2e job will boot with Clerk auth enabled\n' +
   '  and sign in as the test user. (The generated password lives only in the\n' +
   '  GitHub secret — rerun this script any time to rotate it.)',
 );

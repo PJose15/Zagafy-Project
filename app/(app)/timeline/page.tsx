@@ -1,8 +1,11 @@
 'use client';
 
+import { IndexLink } from '@/components/story/story-index';
+import { entryKey, removeEntry } from '@/lib/folio/story-index';
 import { useStory, TimelineEvent, CanonStatus } from '@/lib/store';
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { useRecordSave } from '@/hooks/use-record-save';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { Plus, Trash2, Edit3, Save, X, Clock } from 'lucide-react';
 import { strikeFade, strikeLine } from '@/lib/animations';
@@ -20,16 +23,19 @@ const markerColorByCanon: Record<string, string> = {
 
 export default function TimelinePage() {
   const t = useTranslations('timeline');
+  const bible = useTranslations('bible');
   const tStatus = useTranslations('canonStatus');
   const tCommon = useTranslations('common');
-  const { state, updateField } = useStory();
+  const { state, setState } = useStory();
   const { confirm } = useConfirm();
   const { toast } = useToast();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<Partial<TimelineEvent>>({});
   const [isNewItem, setIsNewItem] = useState(false);
+  const { saving, commit, saveError, clearError } = useRecordSave();
   useUnsavedChanges(editingId !== null);
 
+  const displayed = isNewItem ? [...state.timeline_events, editForm as TimelineEvent] : state.timeline_events;
   const handleAddEvent = () => {
     const newEvent: TimelineEvent = {
       id: crypto.randomUUID(),
@@ -38,28 +44,25 @@ export default function TimelinePage() {
       impact: '',
       canonStatus: 'draft',
     };
-    updateField('timeline_events', [...state.timeline_events, newEvent]);
     setEditingId(newEvent.id);
     setEditForm(newEvent);
     setIsNewItem(true);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!editingId) return;
     if (!editForm.description?.trim()) return;
-    const updated = state.timeline_events.map((e) =>
+    const updated = displayed.map((e) =>
       e.id === editingId ? { ...e, ...editForm } : e
     );
-    updateField('timeline_events', updated as TimelineEvent[]);
+    if (!await commit({ ...state, timeline_events: updated as TimelineEvent[] })) return;
     setEditingId(null);
     setIsNewItem(false);
     toast(t('savedToast'), 'success');
   };
 
   const handleCancel = () => {
-    if (isNewItem && editingId) {
-      updateField('timeline_events', state.timeline_events.filter(e => e.id !== editingId));
-    }
+    clearError();
     setEditingId(null);
     setIsNewItem(false);
   };
@@ -73,17 +76,18 @@ export default function TimelinePage() {
       variant: 'danger',
     });
     if (!confirmed) return;
-    updateField('timeline_events', state.timeline_events.filter((e) => e.id !== id));
+    setState(prev => removeEntry(prev, entryKey('event', id)));
     toast(t('deletedToast'), 'success');
   };
 
   return (
     <div className="p-4 md:p-8 max-w-4xl mx-auto space-y-8">
+      <IndexLink kind="event" />
       <CarvedHeader
         title={t('title')}
         subtitle={t('subtitle')}
         actions={
-          <BrassButton onClick={handleAddEvent} icon={<Plus size={18} />}>
+          <BrassButton disabled={!!editingId} onClick={handleAddEvent} icon={<Plus size={18} />}>
             {t('addEvent')}
           </BrassButton>
         }
@@ -102,7 +106,7 @@ export default function TimelinePage() {
           />
         </div>
         <AnimatePresence>
-          {state.timeline_events.map((event, index) => (
+          {displayed.map((event, index) => (
             <motion.div
               key={event.id}
               initial={{ opacity: 0, y: 20 }}
@@ -125,7 +129,7 @@ export default function TimelinePage() {
                 <AnimatePresence mode="wait" initial={false}>
                 {editingId === event.id ? (
                   <motion.div
-                    key="edit"
+                    key="edit" inert={saving} aria-busy={saving}
                     initial={{ opacity: 0, y: 6 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -6 }}
@@ -137,7 +141,7 @@ export default function TimelinePage() {
                       value={editForm.date || ''}
                       onChange={(e) => setEditForm({ ...editForm, date: e.target.value })}
                       className="font-mono text-brass-500"
-                      placeholder={t('datePlaceholder')}
+                      autoFocus placeholder={t('datePlaceholder')}
                     />
                     <ParchmentTextarea
                       value={editForm.description || ''}
@@ -151,8 +155,9 @@ export default function TimelinePage() {
                       className="h-20"
                       placeholder={t('impactPlaceholder')}
                     />
-                    <div className="flex items-center gap-3 pt-2">
-                      <ParchmentSelect
+                    {saveError && <p className="record-error" role="alert">{saveError}</p>}
+                    <div className="record-actions flex flex-wrap items-center gap-3 pt-2">
+                      <ParchmentSelect aria-label={bible('canonStatusAria')}
                         value={editForm.canonStatus || 'draft'}
                         onChange={(e) => setEditForm({ ...editForm, canonStatus: e.target.value as CanonStatus })}
                       >
@@ -165,7 +170,7 @@ export default function TimelinePage() {
                       <InkStampButton variant="ghost" size="sm" onClick={handleCancel} icon={<X size={16} />}>
                         {tCommon('cancel')}
                       </InkStampButton>
-                      <InkStampButton variant="primary" size="sm" onClick={handleSave} icon={<Save size={16} />}>
+                      <InkStampButton variant="primary" size="sm" disabled={!editForm.description?.trim()} onClick={handleSave} icon={<Save size={16} />}>
                         {tCommon('save')}
                       </InkStampButton>
                     </div>
@@ -178,7 +183,7 @@ export default function TimelinePage() {
                     exit={{ opacity: 0, y: -6 }}
                     transition={{ duration: 0.18, ease: 'easeOut' }}
                   >
-                    <div className="flex items-start justify-between mb-2">
+                    <div className="flex flex-wrap items-start justify-between gap-2 mb-2 [overflow-wrap:anywhere]">
                       <div className="flex items-center gap-2">
                         <span className="font-mono text-sm text-brass-500 bg-brass-400/10 px-2 py-1 rounded">{event.date}</span>
                         {event.canonStatus && (
@@ -192,6 +197,7 @@ export default function TimelinePage() {
                             setEditForm(event);
                           }}
                           className="p-1.5 text-sepia-600 hover:text-brass-500 hover:bg-sepia-300/20 rounded-md transition-colors"
+                          disabled={!!editingId}
                           aria-label={t('editAria', { date: event.date })}
                           title={t('editAria', { date: event.date })}
                         >
@@ -214,6 +220,7 @@ export default function TimelinePage() {
                         <p className="text-sm text-sepia-600">{event.impact}</p>
                       </div>
                     )}
+                    <IndexLink kind="event" entry={entryKey('event', event.id)} />
                   </motion.div>
                 )}
                 </AnimatePresence>
@@ -222,7 +229,7 @@ export default function TimelinePage() {
           ))}
         </AnimatePresence>
 
-        {state.timeline_events.length === 0 && (
+        {displayed.length === 0 && (
           <EmptyState variant="timeline" title={t('emptyTitle')} subtitle={t('emptySubtitle')} action={{ label: t('emptyAction'), onClick: handleAddEvent }} />
         )}
       </div>

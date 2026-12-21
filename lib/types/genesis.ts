@@ -80,7 +80,7 @@ export function isGenesisComplete(data: Partial<GenesisData>): data is GenesisDa
   return true;
 }
 
-export function createEmptyGenesis(): Partial<GenesisData> {
+export function createEmptyGenesis(): GenesisData {
   return {
     projectName: '',
     logline: '',

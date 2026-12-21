@@ -4,13 +4,15 @@ import { useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { motion, AnimatePresence } from 'motion/react';
+import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { useStory } from '@/lib/store';
+import { blankChapter, canSetUp } from '@/lib/folio/chapters';
+import { writeUrl } from '@/lib/folio/bookmark';
 import { convertGenesisToStory } from '@/lib/genesis-converter';
 import {
   GENESIS_STEPS,
   GENRE_OPTIONS,
   TONE_OPTIONS,
-  isGenesisComplete,
   createEmptyGenesis,
 } from '@/lib/types/genesis';
 import type { GenesisStep, GenesisData, AntagonistType } from '@/lib/types/genesis';
@@ -23,6 +25,8 @@ import { ChevronLeft, ChevronRight, Sparkles, X, UploadCloud } from 'lucide-reac
 export default function GenesisPage() {
   const router = useRouter();
   const t = useTranslations('genesis');
+  const f = useTranslations('folio');
+  const a = useTranslations('arrival');
   const stepLabel = (step: GenesisStep) => t(`steps.${step}.label`);
   const stepDescription = (step: GenesisStep) => t(`steps.${step}.description`);
   // Genre/tone options: the canonical English value stays in state (it is what
@@ -37,7 +41,15 @@ export default function GenesisPage() {
   const [turnDirection, setTurnDirection] = useState(1);
   const [showSummary, setShowSummary] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
-  const [data, setData] = useState(() => createEmptyGenesis());
+  const [initial] = useState(() => ({
+    ...createEmptyGenesis(),
+    projectName: state.title === 'Untitled Project' ? '' : state.title,
+  }));
+
+  const [data, setData] = useState<GenesisData>(initial);
+  const unsaved = useTranslations('unsavedChanges');
+  const dirty = data !== initial && !isCreating && canSetUp(state);
+  useUnsavedChanges(dirty);
 
   const currentStep = GENESIS_STEPS[stepIndex];
 
@@ -45,24 +57,13 @@ export default function GenesisPage() {
     setData(prev => ({ ...prev, [field]: value }));
   }, []);
 
-  const canAdvance = useCallback((): boolean => {
-    switch (currentStep) {
-      case 'name':
-        return (data.projectName?.trim().length ?? 0) > 0;
-      case 'logline':
-        return (data.logline?.trim().length ?? 0) > 0;
-      case 'genre-tone':
-        return (data.genres?.length ?? 0) > 0 && (data.tones?.length ?? 0) > 0;
-      case 'protagonist':
-        return (data.protagonist?.name?.trim().length ?? 0) > 0;
-      case 'antagonist':
-        return (data.antagonist?.name?.trim().length ?? 0) > 0;
-      case 'world':
-        return (data.world?.setting?.trim().length ?? 0) > 0;
-      default:
-        return false;
-    }
-  }, [currentStep, data]);
+  // A name is only needed when the author has actually started a character.
+  const { protagonist, antagonist } = data;
+  const namedProtagonist = Boolean(protagonist.name.trim()) || ![protagonist.description, protagonist.goal, protagonist.fear].some(s => s.trim());
+  const namedAntagonist = Boolean(antagonist.name.trim()) || ![antagonist.description, antagonist.motivation].some(s => s.trim());
+  const completeNames = namedProtagonist && namedAntagonist;
+  const canAdvance = () => Boolean(data.projectName.trim()) &&
+    (currentStep !== 'protagonist' || namedProtagonist) && (currentStep !== 'antagonist' || namedAntagonist);
 
   const handleNext = useCallback(() => {
     setTurnDirection(1);
@@ -89,15 +90,10 @@ export default function GenesisPage() {
   }, []);
 
   const handleCreate = useCallback(async () => {
-    if (!isGenesisComplete(data)) return;
+    if (!canSetUp(state) || !data.projectName.trim() || !completeNames || isCreating) return;
     setIsCreating(true);
-    const storyData = convertGenesisToStory(data);
-    const merged = { ...state, ...storyData } as typeof state;
-    localStorage.removeItem('zagafy_tour_completed');
-    // Persist BEFORE navigating so GenesisGuard sees the saved project and
-    // doesn't bounce the dashboard straight back to Genesis (the old race).
-    // Navigate only on success — a failed persist would otherwise land on a
-    // dashboard showing none of the just-entered story.
+    const chapter = blankChapter(f('chapter', { number: 1 }));
+    const merged = { ...state, ...convertGenesisToStory(data), chapters: [chapter] };
     try {
       await saveNow(merged);
     } catch {
@@ -105,8 +101,8 @@ export default function GenesisPage() {
       toast(t('saveError'), 'error');
       return;
     }
-    router.replace('/');
-  }, [data, state, saveNow, router, toast, t]);
+    router.replace(writeUrl(chapter.id));
+  }, [data, state, saveNow, router, toast, t, f, completeNames, isCreating]);
 
   const toggleGenre = useCallback((genre: string) => {
     setData(prev => {
@@ -128,26 +124,16 @@ export default function GenesisPage() {
     });
   }, []);
 
-  // Leave Genesis without completing it. Go to the dashboard if the active
-  // project already has content; otherwise to the project library (avoids the
-  // empty-project → GenesisGuard → /genesis redirect loop).
-  const exitGenesis = useCallback(() => {
-    const hasContent =
-      state.chapters.length > 0 ||
-      state.characters.length > 0 ||
-      (state.synopsis?.trim().length ?? 0) > 0 ||
-      (!!state.title && state.title !== 'Untitled Project');
-    router.replace(hasContent ? '/' : '/projects');
-  }, [state, router]);
-
-  const handleSkip = exitGenesis;
+  const exitGenesis = () => {
+    if (!dirty || window.confirm(unsaved('confirmLeave'))) router.replace('/');
+  };
 
   // Import an existing manuscript instead of building from scratch. The import
   // page merges into the active project; this is the escape for writers who
   // already have a novel and shouldn't be forced to start from zero.
-  const goImport = useCallback(() => {
-    router.push('/import');
-  }, [router]);
+  const goImport = () => {
+    if (!dirty || window.confirm(unsaved('confirmLeave'))) router.push('/import');
+  };
 
   // World rules management
   const addWorldRule = useCallback(() => {
@@ -172,7 +158,17 @@ export default function GenesisPage() {
     });
   }, []);
 
-  if (showSummary && isGenesisComplete(data)) {
+  if (!canSetUp(state) && !isCreating) {
+    return (
+      <section className="folio desk-page">
+        <h1>{state.title}</h1>
+        <p className="my-5">{a('existing')}</p>
+        <button className="f-button primary" onClick={exitGenesis}>{f('desk')}</button>
+      </section>
+    );
+  }
+
+  if (showSummary) {
     return (
       <div className="min-h-screen flex items-center justify-center p-8 relative">
         <button
@@ -219,7 +215,7 @@ export default function GenesisPage() {
           <p className="text-sm text-sepia-600">{t('tagline')}</p>
           <button
             onClick={goImport}
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-brass-700 hover:text-brass-900 transition-colors mt-1"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-sepia-800 underline underline-offset-4 hover:text-brass-900 transition-colors mt-1"
           >
             <UploadCloud size={15} aria-hidden="true" /> {t('importInstead')}
           </button>
@@ -300,6 +296,10 @@ export default function GenesisPage() {
                   <ParchmentInput
                     value={data.projectName ?? ''}
                     onChange={(e) => updateField('projectName', e.target.value)}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter' && !e.nativeEvent.isComposing && canAdvance()) handleNext();
+                    }}
+                    aria-label={stepLabel('name')}
                     placeholder={t('placeholders.name')}
                     autoFocus
                     data-testid="genesis-name-input"
@@ -490,10 +490,20 @@ export default function GenesisPage() {
           </motion.div>
         </AnimatePresence>
 
+        {stepIndex > 0 && (
+          <div className="folio text-center">
+            <p className="text-sm mb-3">{a('optional')}</p>
+            <button className="f-button primary mx-auto" disabled={isCreating || !canAdvance() || !completeNames} onClick={handleCreate}>
+              {a('start')}
+            </button>
+          </div>
+        )}
+
         {/* Navigation */}
         <div className="flex items-center justify-between">
           <button
-            onClick={stepIndex === 0 ? handleSkip : handleBack}
+            onClick={stepIndex === 0 ? exitGenesis : handleBack}
+            disabled={isCreating}
             className="flex items-center gap-1 text-sm text-sepia-600 hover:text-sepia-700 transition-colors"
           >
             <ChevronLeft size={16} />
@@ -502,7 +512,7 @@ export default function GenesisPage() {
 
           <BrassButton
             onClick={handleNext}
-            disabled={!canAdvance()}
+            disabled={isCreating || !canAdvance()}
             icon={stepIndex === GENESIS_STEPS.length - 1 ? undefined : <ChevronRight size={16} />}
           >
             {stepIndex === GENESIS_STEPS.length - 1 ? t('review') : t('next')}

@@ -27,7 +27,7 @@ function notifySameTab(): void {
 function subscribe(callback: () => void): () => void {
   if (typeof window === 'undefined') return () => {};
   const handler = (e: StorageEvent) => {
-    if (e.key === STORAGE_KEY) callback();
+    if (e.key === STORAGE_KEY || e.key === null) callback();
   };
   window.addEventListener('storage', handler);
   sameTabListeners.add(callback);
@@ -61,14 +61,15 @@ function subscribeDnt(_callback: () => void): () => void {
 export function useAnalyticsConsent(): {
   consent: ConsentState;
   dnt: boolean;
-  setConsent: (next: 'granted' | 'denied') => void;
+  setConsent: (next: 'granted' | 'denied') => boolean;
 } {
   const consent = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const dnt = useSyncExternalStore(subscribeDnt, getDntSnapshot, getDntServerSnapshot);
 
   const setConsent = useCallback((next: 'granted' | 'denied') => {
-    writeConsent(next);
+    const saved = writeConsent(next);
     notifySameTab();
+    return saved;
   }, []);
 
   return { consent, dnt, setConsent };

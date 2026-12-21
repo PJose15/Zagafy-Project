@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { act, render, screen, fireEvent, cleanup } from '@testing-library/react';
 import React from 'react';
 import { CalendarHeatmap } from '@/components/writing-map/calendar-heatmap';
 import type { WritingSession } from '@/lib/types/writing-session';
@@ -44,6 +44,18 @@ describe('CalendarHeatmap', () => {
 
     const cells = screen.getAllByRole('gridcell');
     expect(cells.length).toBeGreaterThan(300);
+  });
+
+  it('stays on the local calendar after midnight, with keyboard access to previous weeks', () => {
+    vi.setSystemTime(new Date(2026, 11, 31, 23, 50));
+    render(<CalendarHeatmap sessions={[]} />);
+    expect(screen.getByLabelText('2026-12-31: 0 words').tabIndex).toBe(0);
+    vi.setSystemTime(new Date(2027, 0, 1, 0, 5));
+    act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    const today = screen.getByLabelText('2027-01-01: 0 words');
+    expect(today.tabIndex).toBe(0);
+    fireEvent.keyDown(today, { key: 'ArrowLeft' });
+    expect(document.activeElement).toBe(screen.getByLabelText('2026-12-25: 0 words'));
   });
 
   it('renders mostly empty cells when no sessions', () => {

@@ -3,67 +3,19 @@ import { gotoApp } from './helpers/auth';
 import AxeBuilder from '@axe-core/playwright';
 
 test.describe('Accessibility (WCAG 2.2 AA)', () => {
-  test('dashboard has no critical a11y violations', async ({ page }) => {
-    await gotoApp(page, '/');
-    await page.waitForLoadState('networkidle');
-    const results = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag22aa'])
-      .analyze();
-    // Gate the E2E smoke suite on CRITICAL violations (matches this suite's
-    // name). Serious AA issues — e.g. secondary-text contrast on the sepia
-    // palette — are tracked as design-system follow-ups, not merge blockers.
-    expect(results.violations.filter(v => v.impact === 'critical')).toEqual([]);
-  });
-
-  test('genesis page has no critical a11y violations', async ({ page }) => {
-    await page.goto('/genesis');
-    await page.waitForLoadState('networkidle');
-    const results = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag22aa'])
-      .analyze();
-    // Gate the E2E smoke suite on CRITICAL violations (matches this suite's
-    // name). Serious AA issues — e.g. secondary-text contrast on the sepia
-    // palette — are tracked as design-system follow-ups, not merge blockers.
-    expect(results.violations.filter(v => v.impact === 'critical')).toEqual([]);
-  });
-
-  test('settings page has no critical a11y violations', async ({ page }) => {
-    await gotoApp(page, '/');
-    const settingsLink = page.locator('[href*="settings"]');
-    if (await settingsLink.count() > 0) {
-      await settingsLink.first().click();
+  for (const path of ['/', '/genesis', '/settings', '/manuscript', '/flow', '/canon', '/story-brain', '/import', '/write', '/welcome']) {
+    test(`${path} has no serious or critical accessibility violations`, async ({ page }) => {
+      if (path === '/welcome') await page.goto(path);
+      else await gotoApp(page, path);
+      await expect(page).toHaveURL(path);
+      await expect(page.locator('#main-content')).toBeVisible();
       await page.waitForLoadState('networkidle');
-    }
-    const results = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag22aa'])
-      .analyze();
-    // Gate the E2E smoke suite on CRITICAL violations (matches this suite's
-    // name). Serious AA issues — e.g. secondary-text contrast on the sepia
-    // palette — are tracked as design-system follow-ups, not merge blockers.
-    expect(results.violations.filter(v => v.impact === 'critical')).toEqual([]);
-  });
-
-  test('manuscript page has no critical a11y violations', async ({ page }) => {
-    await gotoApp(page, '/manuscript');
-    await page.waitForLoadState('networkidle');
-    const results = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag22aa'])
-      .analyze();
-    // Gate the E2E smoke suite on CRITICAL violations (matches this suite's
-    // name). Serious AA issues — e.g. secondary-text contrast on the sepia
-    // palette — are tracked as design-system follow-ups, not merge blockers.
-    expect(results.violations.filter(v => v.impact === 'critical')).toEqual([]);
-  });
-
-  test('flow mode page has no critical a11y violations', async ({ page }) => {
-    await gotoApp(page, '/flow');
-    await page.waitForLoadState('networkidle');
-    const results = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag22aa'])
-      .analyze();
-    // Gate the E2E smoke suite on CRITICAL violations (matches this suite's
-    // name). Serious AA issues — e.g. secondary-text contrast on the sepia
-    // palette — are tracked as design-system follow-ups, not merge blockers.
-    expect(results.violations.filter(v => v.impact === 'critical')).toEqual([]);
-  });
+      const { violations } = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze();
+      const failures = violations.filter(v => v.impact === 'critical' || v.impact === 'serious')
+        .map(v => ({ rule: v.id, targets: v.nodes.map(n => n.target) }));
+      expect(failures).toEqual([]);
+    });
+  }
 });

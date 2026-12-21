@@ -8,20 +8,27 @@ import Stripe from 'stripe';
  * genuinely need Stripe will throw if the secret key is unset.
  */
 
-let cached: Stripe | null = null;
+let cached: { key: string; client: Stripe } | null = null;
+
+/** Standard, restricted and temporary claimable sandbox secrets. */
+export function isStripeTestKey(key: string | undefined): boolean {
+  return typeof key === 'string' && /^(?:sk|rk|rkcs)_test_[A-Za-z0-9_-]+$/.test(key);
+}
 
 export function stripe(): Stripe {
-  if (cached) return cached;
   const key = process.env.STRIPE_SECRET_KEY;
-  if (!key) {
+  if (!key || !isStripeConfigured()) {
     throw new Error(
       'STRIPE_SECRET_KEY is not set. Add it to .env.local for billing features.',
     );
   }
-  cached = new Stripe(key);
-  return cached;
+  if (cached?.key === key) return cached.client;
+  const client = new Stripe(key, { timeout: 10_000, maxNetworkRetries: 1 });
+  cached = { key, client };
+  return client;
 }
 
 export function isStripeConfigured(): boolean {
-  return Boolean(process.env.STRIPE_SECRET_KEY);
+  const key = process.env.STRIPE_SECRET_KEY;
+  return process.env.ZAGAFY_STAGING === 'true' ? isStripeTestKey(key) : Boolean(key);
 }

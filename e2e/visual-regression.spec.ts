@@ -11,11 +11,7 @@ import { gotoApp } from './helpers/auth';
  * platform-specific — CI needs linux-generated baselines, produced by the
  * .github/workflows/visual-baselines.yml workflow (see docs/E2E.md).
  *
- * Navigation: each page is opened DIRECTLY via its URL rather than by clicking
- * sidebar links from '/'. In a fresh CI project the dashboard's GenesisGuard
- * redirects '/' to /genesis, whose full-height onboarding overlay intercepted
- * the old sidebar-click navigation (causing click-timeout failures). Direct
- * navigation renders each page deterministically from empty story data.
+ * Visit each page directly and pin the appearance for reproducible captures.
  *
  * Flake hardening: every screenshot disables animations and hides the caret;
  * navigation waits for networkidle. Captures render from stored story data, not
@@ -29,9 +25,19 @@ const SCREENSHOT_OPTIONS = {
 } as const;
 
 test.describe('Visual regression', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('zagafy_workspace', JSON.stringify({ light: 'day' }));
+    });
+  });
+
+  test('first visit to the writing desk', async ({ page }) => {
+    await gotoApp(page, '/');
+    await expect(page.getByRole('button', { name: 'Blank page' })).toBeVisible();
+    await expect(page).toHaveScreenshot('writing-desk.png', SCREENSHOT_OPTIONS);
+  });
+
   test('genesis (first-run) page', async ({ page }) => {
-    // The empty-project onboarding screen — what a brand-new user actually sees
-    // (GenesisGuard redirects an empty dashboard here).
     await gotoApp(page, '/genesis');
     await page.waitForLoadState('networkidle');
     await expect(page).toHaveScreenshot('genesis.png', SCREENSHOT_OPTIONS);

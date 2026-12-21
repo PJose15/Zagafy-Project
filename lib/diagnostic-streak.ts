@@ -1,3 +1,4 @@
+import { workspaceLocal } from '@/lib/storage/workspace-storage';
 const STORAGE_KEY = 'zagafy_diagnostic_streak';
 
 interface StreakData {
@@ -11,7 +12,7 @@ function getToday(): string {
 
 function readStreak(): StreakData {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = workspaceLocal.getItem(STORAGE_KEY);
     if (!raw) return { count: 0, lastDate: '' };
     const parsed = JSON.parse(raw);
     if (
@@ -30,7 +31,7 @@ function readStreak(): StreakData {
 }
 
 function writeStreak(data: StreakData): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  workspaceLocal.setItem(STORAGE_KEY, JSON.stringify(data));
 }
 
 export function incrementStreak(): number {
@@ -67,5 +68,5 @@ export function getStreak(): number {
 }
 
 export function resetStreak(): void {
-  localStorage.removeItem(STORAGE_KEY);
+  workspaceLocal.removeItem(STORAGE_KEY);
 }

@@ -30,6 +30,8 @@ export type CoachHeteronymVoice = Pick<Heteronym, 'name' | 'voice' | 'styleNote'
 export type StoryCoachError = 'apiError' | 'networkError';
 
 interface StoryCoachRefreshOptions {
+  projectId?: string;
+  coachMemory?: boolean;
   focusLens?: string;
   chapterContent?: string;
   chapterTitle?: string;
@@ -76,7 +78,7 @@ export function useStoryCoach(): UseStoryCoachReturn {
     chapterId: string,
     options?: StoryCoachRefreshOptions
   ) => {
-    const cacheKey = `${chapterId}::${options?.focusLens ?? 'all'}`;
+    const cacheKey = JSON.stringify([options?.projectId, chapterId, options?.focusLens ?? 'all', !!options?.coachMemory]);
     const cached = sessionCache.get(cacheKey);
     if (cached && !options?.force) {
       const filtered = cached.insights.filter(i => !dismissedRef.current.has(i.id));
@@ -96,13 +98,14 @@ export function useStoryCoach(): UseStoryCoachReturn {
     // MP-11: pull top writer insights for personalization (best-effort).
     let writerInsightsPrompt: string | undefined;
     try {
-      const top = await topWriterInsights();
+      const top = options?.coachMemory ? await topWriterInsights() : [];
       const formatted = formatInsightsForPrompt(top);
       if (formatted) writerInsightsPrompt = formatted;
     } catch {
       // ignore
     }
 
+    if (controller.signal.aborted) return;
     fetch('/api/story-coach', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -144,7 +147,7 @@ export function useStoryCoach(): UseStoryCoachReturn {
         // MP-11: fold each coach observation into the long-term writer
         // memory. observe() is idempotent on duplicate observations and
         // just bumps evidenceCount.
-        for (const ins of parsed) {
+        if (options?.coachMemory) for (const ins of parsed) {
           const category = LENS_TO_CATEGORY[ins.lens];
           if (!category) continue;
           observe({ category, observation: ins.observation }).catch(() => {

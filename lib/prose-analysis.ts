@@ -17,7 +17,7 @@ const WEAK_PHRASES = [
   'in order to', 'due to the fact',
 ];
 
-const OVERUSED_WORDS = ['very', 'really', 'just', 'quite', 'rather', 'somewhat', 'basically', 'literally'];
+const OVERUSED_WORDS = /\b(?:very|really|just|quite|rather|somewhat|basically|literally)\b/gi;
 
 const PASSIVE_PATTERN = /\b(was|were|been|being|is|are)\s+([\w]+ed|[\w]+en|[\w]+t)\b/gi;
 
@@ -25,9 +25,10 @@ export function analyzeText(text: string): ProseIssue[] {
   if (!text.trim()) return [];
   const issues: ProseIssue[] = [];
 
+  const lower = text.toLowerCase();
   // Awkward phrases
   for (const phrase of WEAK_PHRASES) {
-    let idx = text.toLowerCase().indexOf(phrase);
+    let idx = lower.indexOf(phrase);
     while (idx !== -1) {
       issues.push({
         category: 'awkward-phrase',
@@ -38,14 +39,19 @@ export function analyzeText(text: string): ProseIssue[] {
         endIndex: idx + phrase.length,
         text: text.slice(idx, idx + phrase.length),
       });
-      idx = text.toLowerCase().indexOf(phrase, idx + 1);
+      idx = lower.indexOf(phrase, idx + 1);
     }
   }
 
-  // Overused words (3+ times within 500 chars)
-  for (const word of OVERUSED_WORDS) {
-    const regex = new RegExp(`\\b${word}\\b`, 'gi');
-    const matches = [...text.matchAll(regex)];
+  // Collect exact offsets in one pass. Never interpret manuscript text as a pattern.
+  const repeats = new Map<string, RegExpMatchArray[]>();
+  for (const hit of text.matchAll(OVERUSED_WORDS)) {
+    const word = hit[0].toLowerCase();
+    const list = repeats.get(word);
+    if (list) list.push(hit);
+    else repeats.set(word, [hit]);
+  }
+  for (const [word, matches] of repeats) {
     if (matches.length >= 3) {
       // Report on 3rd+ occurrence
       for (let i = 2; i < matches.length; i++) {
@@ -64,10 +70,12 @@ export function analyzeText(text: string): ProseIssue[] {
   }
 
   // Pacing: paragraphs >200 words = dense
-  const paragraphs = text.split(/\n\s*\n/);
-  let offset = 0;
+  // Preserve offsets when paragraph separators contain spaces or CRLF.
+  const paragraphs = text.matchAll(/(?:^|\r?\n[ \t]*\r?\n)([\s\S]*?)(?=\r?\n[ \t]*\r?\n|$)/g);
   let consecutiveShort = 0;
-  for (const para of paragraphs) {
+  for (const paragraph of paragraphs) {
+    const para = paragraph[1];
+    const offset = paragraph.index + paragraph[0].length - para.length;
     const wc = para.trim().split(/\s+/).filter(Boolean).length;
     if (wc > 200) {
       issues.push({
@@ -97,13 +105,10 @@ export function analyzeText(text: string): ProseIssue[] {
     } else {
       consecutiveShort = 0;
     }
-    offset += para.length + 2; // +2 for \n\n
   }
 
   // Passive voice
-  let match;
-  const passiveRegex = new RegExp(PASSIVE_PATTERN.source, 'gi');
-  while ((match = passiveRegex.exec(text)) !== null) {
+  for (const match of text.matchAll(PASSIVE_PATTERN)) {
     issues.push({
       category: 'passive-voice',
       severity: 'low',
